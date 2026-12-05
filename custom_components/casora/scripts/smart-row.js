@@ -79,6 +79,8 @@ const SORT_DELAY_MS = 2500; // hold time before a state change triggers a sort
 const QUIET_MS = 2000;
 // Load phase of a row: until then late colours (modules, sensors) still sort; afterwards the order holds.
 const SETTLE_MS = 10000;
+// A state change no tile of the row watches: one look at the row this long after the first one (#227).
+const UNWATCHED_MS = 5000;
 // Module fertig (casora-local-loaded): nach den beiden Neuzeichnungen (06: sofort, nach 1,5 s) jede
 // Reihe in der Ladephase gleich nachsortieren (_settleSort). Ein Listener für alle Reihen.
 if (!window._casoraRowSettle) {
@@ -354,6 +356,52 @@ function slimNavConfig(el) {
   return found && found.slim_home !== false ? found : null;
 }
 
+// ── Phone Home builds its room sections later (w02-02) ─────────────────────────
+// The phone's Home row carries every room's header and tile row, hidden by casora-mobile-nav (_slimHome): with
+// 30 rooms that was ~200 button-cards drawn while the page loads, none of them seen. Those cards are now made
+// after the load (DEFER_AFTER_MS past casora-local-loaded, a few per idle slot), or at once when something needs
+// them: a filter (room or category page, whose overlay reads the section configs), the phone hub
+// (window.casoraBuildDeferred) or the row's own filter change. Their wrappers (data-idx, slim marks) exist from
+// the start. Pure rule, same as _slimHome in 04-navigation.js: the cards from a room's (or the scenes') header up
+// to the next other header, and scene rows.
+const DEFER_AFTER_MS = 1500;
+function slimDeferIndices(cards, nav, tr) {
+  const out = new Set();
+  if (!nav || nav.slim_home === false || !Array.isArray(cards)) return out;
+  if (!cards.some((c) => c && c.type === 'custom:casora-filter-overlay')) return out;
+  const t = tr || ((x) => x);
+  const names = new Set(['Szenen', 'Scenes', t('Szenen')]);
+  (nav.rooms || []).forEach((r) => { if (r && r.name) names.add(r.name); });
+  let hiding = false;
+  cards.forEach((c, i) => {
+    const tl = tplList(c);
+    if (tl.includes('casora_mobile_header')) hiding = names.has(c.name);
+    if (hiding || tl.includes('casora_scene_row')) out.add(i);
+  });
+  return out;
+}
+// The indices of one room's section: its header up to the next header (a room page needs no other room).
+function sectionIndices(cards, name) {
+  const out = new Set();
+  let on = false;
+  (cards || []).forEach((c, i) => {
+    if (tplList(c).includes('casora_mobile_header')) on = c.name === name;
+    if (on) out.add(i);
+  });
+  return out;
+}
+window._casoraSlimDefer = slimDeferIndices;
+window._casoraSlimSection = sectionIndices;
+// Builds every row's postponed cards now (synchronous: the card elements and their configs are there on return);
+// with a room name only that room's section, the rest keeps coming on idle.
+window.casoraBuildDeferred = function (room) {
+  let n = 0;
+  (window._casoraSmartRows || []).forEach((r) => {
+    if (r._deferred && r._deferred.size) n += r._buildDeferred(null, room ? sectionIndices(r._config.cards, room) : null);
+  });
+  return n;
+};
+
 class CasoraSmartRow extends HTMLElement {
   constructor() {
     super();
@@ -384,6 +432,7 @@ class CasoraSmartRow extends HTMLElement {
 
   connectedCallback() {
     (window._casoraSmartRows = window._casoraSmartRows || new Set()).add(this);
+    if (this._deferred && this._deferred.size) this._scheduleDeferred();
     if (!this._onVisChange) {
       this._onVisChange = (ev) => {
         const el = ev.composedPath ? ev.composedPath()[0] : ev.target;
@@ -741,6 +790,7 @@ class CasoraSmartRow extends HTMLElement {
     if (this._vizRetry1) { clearTimeout(this._vizRetry1); this._vizRetry1 = null; }
     if (this._vizRetry2) { clearTimeout(this._vizRetry2); this._vizRetry2 = null; }
     if (this._vizSweep)  { clearTimeout(this._vizSweep);  this._vizSweep  = null; }
+    if (this._calmT)     { clearTimeout(this._calmT);     this._calmT     = null; }
     if (this._casoraEdgesFn) window.removeEventListener('resize', this._casoraEdgesFn);
     if (this._casoraRo) this._casoraRo.disconnect();
   }
@@ -785,6 +835,7 @@ class CasoraSmartRow extends HTMLElement {
       }, { once: true });
     }
     hass = F ? F.apply(hass) : hass;
+    const prev = this._hass;
     this._hass = hass;
 
     if (!this._cardsCreated) {
@@ -792,11 +843,38 @@ class CasoraSmartRow extends HTMLElement {
       return;
     }
 
+    // A room or category page reads the hidden sections: build them before the page's overlay gets this hass.
+    if (this._deferred && this._deferred.size) {
+      const f = hass && hass.states && hass.states['input_select.casora_mobile_filter'];
+      if (f && f.state && f.state !== 'all') {
+        // A room page reads its own section only; a category page (lights, climate …) reads every room.
+        const nav = /^room_/.test(f.state) ? slimNavConfig(this) : null;
+        const room = nav && (nav.rooms || []).find((r) => r && r.key === f.state);
+        this._buildDeferred(null, room && room.name ? sectionIndices(this._config.cards, room.name) : null);
+      }
+    }
+
     for (const card of this._cards) {
       if (card) card.hass = hass;
     }
 
     if (!this._initialized) return;
+
+    // #227: every state change in the house arrives here. Each one re-checked the whole row five times (this
+    // frame, 100/250/500 ms, 1.5 s), every check a forced style recalculation: with a busy house that was a
+    // layout per state change on Home, all day. A change no tile of this row watches gets one calm look instead.
+    if (!this._hassMatters(prev, hass)) {
+      if (!this._calmT) {
+        this._calmT = setTimeout(() => {
+          this._calmT = null;
+          if (!this._initialized || !this.isConnected) return;
+          this._updateWrapperVisibility();
+          this._updateSort();
+          this._autoSize();
+        }, UNWATCHED_MS);
+      }
+      return;
+    }
 
     if (!this._rafId) {
       this._rafId = requestAnimationFrame(() => {
@@ -815,6 +893,29 @@ class CasoraSmartRow extends HTMLElement {
         if (this._initialized && this.isConnected) this._updateSort();
       }, 1500);
     }
+  }
+
+  // Can this hass change what the row shows or how it is sorted? Yes unless every tile is a button-card that
+  // tells which entities it watches (_monitoredEntities, button-card 7) and none of those, nor the tile's own
+  // entity / active_entities, changed since the hass before. Anything unknown counts as yes.
+  _hassMatters(prev, hass) {
+    if (!prev || !hass || prev === hass || !prev.states || !hass.states) return true;
+    // Load phase: tiles colour late (modules arrive after the cards), keep looking on every update.
+    if (!this._sortSettled()) return true;
+    if (this._scrollMode && window._casoraFilter && window._casoraFilter.get() !== this._lastKnownFilter) return true;
+    for (const k in hass) if (k !== 'states' && hass[k] !== prev[k]) return true;
+    const a = prev.states, b = hass.states, cards = this._cards || [], cfgs = this._config.cards;
+    if (cards.length < cfgs.length) return true;
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i], mon = card && card._monitoredEntities;
+      if (!card || card.localName !== 'button-card' || !Array.isArray(mon) || !card._initialSetupComplete) return true;
+      for (let j = 0; j < mon.length; j++) if (a[mon[j]] !== b[mon[j]]) return true;
+      const cfg = resolveCardConfig(cfgs[i]);
+      if (cfg && typeof cfg.entity === 'string' && a[cfg.entity] !== b[cfg.entity]) return true;
+      const act = cfg && cfg.active_entities;
+      if (Array.isArray(act)) for (let j = 0; j < act.length; j++) if (a[act[j]] !== b[act[j]]) return true;
+    }
+    return false;
   }
 
   // WebKit reports display:none for everything inside a hidden subtree.
@@ -1098,6 +1199,38 @@ class CasoraSmartRow extends HTMLElement {
     }, 500);
   }
 
+  // The empty-room line. Only an admin may open the Studio (fam-07): others get the plain line "Noch keine Geräte",
+  // no plus, no link (Prüfrunde u10-01: a child tapped it and HA sent them to another dashboard without a word).
+  _buildEmptyHint() {
+    const tr = window.casoraTr || ((x) => x);
+    const u = this._hass && this._hass.user;
+    const admin = u ? u.is_admin !== false : (!window.casoraIsAdmin || window.casoraIsAdmin());
+    const hint = document.createElement('div');
+    hint.className = 'empty-hint';
+    if (!admin) {
+      hint.classList.add('plain');
+      hint.innerHTML = '<span></span>';
+      hint.lastChild.textContent = tr('Noch keine Geräte');
+      return hint;
+    }
+    hint.setAttribute('role', 'link');
+    hint.innerHTML = '<ha-icon icon="mdi:plus"></ha-icon><span></span>';
+    hint.lastChild.textContent = tr('Noch keine Geräte – im Studio hinzufügen');
+    hint.addEventListener('click', () => {
+      const seg = (window.location.pathname || '').split('/').filter(Boolean);
+      window.location.assign('/casora-studio' + (seg[1] ? '/' + seg[1] : '')
+        + (seg[0] ? '?dash=' + encodeURIComponent(seg[0]) : ''));
+    });
+    return hint;
+  }
+
+  // A row without tiles gets the empty line, on the phone (scroll mode) too: the phone's "Favoriten" after "Leer
+  // beginnen" was a bare heading with no way on (Prüfrunde u01-04). Room sections on the phone home are hidden by the
+  // bottom nav, the room and category pages build their own grids, so it shows where the desktop row shows it.
+  _wantsEmptyHint() {
+    return !((this._config && this._config.cards) || []).length;
+  }
+
   // True when the empty-room hint exists and the design shows it (--casora-empty-row-display).
   _emptyHintShown() {
     const h = this._emptyHint;
@@ -1185,6 +1318,68 @@ class CasoraSmartRow extends HTMLElement {
   }
 
   get hass() { return this._hass; }
+
+  // Resolves once the row has made its cards and wrappers (_init done; at once if it is). The phone hub reads a
+  // room row right after casoraBuildDeferred made it, before its own build ran (w02-02).
+  whenBuilt() {
+    if (this._cardsCreated) return Promise.resolve();
+    return new Promise((r) => { (this._builtWaiters = this._builtWaiters || []).push(r); });
+  }
+
+  _markBuilt() {
+    const w = this._builtWaiters;
+    this._builtWaiters = null;
+    if (w) w.forEach((r) => r());
+  }
+
+  // Builds postponed cards (slimDeferIndices) in config order; budgetMs null = all now, else stop after that long;
+  // only = a set of indices to build (the rest stays postponed). Returns how many were built.
+  _buildDeferred(budgetMs, only) {
+    const d = this._deferred;
+    if (!d || !d.size || !this._helpers) return 0;
+    const t0 = performance.now();
+    let n = 0;
+    for (const i of [...d].sort((a, b) => a - b)) {
+      if (only && !only.has(i)) continue;
+      if (budgetMs != null && n && performance.now() - t0 > budgetMs) break;
+      d.delete(i);
+      const wrapper = this._wrappers[i];
+      if (!wrapper) continue;
+      let card = null;
+      try {
+        card = this._helpers.createCardElement(this._config.cards[i]);
+      } catch (e) {
+        console.warn('casora-smart-row: failed to create card', this._config.cards[i], e);
+      }
+      if (!card) continue;
+      this._cards[i] = card;
+      this._haCards[i] = null;
+      // The boot veil's dots stay the wrapper's last child (_bootMark).
+      const dots = wrapper.querySelector && wrapper.querySelector(':scope > .casora-boot-wait');
+      wrapper.insertBefore(card, dots || null);
+      if (this._hass) card.hass = this._hass;
+      n++;
+    }
+    return n;
+  }
+
+  // After the load: the postponed cards a few at a time while the browser is idle.
+  _scheduleDeferred() {
+    if (!this._deferred || !this._deferred.size || this._deferPending) return;
+    this._deferPending = true;
+    const idle = window.requestIdleCallback
+      ? (fn) => window.requestIdleCallback(fn, { timeout: 2000 })
+      : (fn) => setTimeout(fn, 50);
+    const step = () => {
+      if (!this.isConnected || !this._deferred.size) { this._deferPending = false; return; }
+      this._buildDeferred(8);
+      if (this._deferred.size) idle(step);
+      else this._deferPending = false;
+    };
+    const start = () => setTimeout(() => idle(step), DEFER_AFTER_MS);
+    if (window._casoraLocalLoaded) start();
+    else window.addEventListener('casora-local-loaded', start, { once: true });
+  }
 
   // Verdeckt ab der ersten Überschrift, solange Home am Handy noch nicht aufgeräumt ist (siehe oben).
   _bootSetup() {
@@ -1309,19 +1504,14 @@ class CasoraSmartRow extends HTMLElement {
     this.shadowRoot.appendChild(track);
     this._container = container;
     this._bootSetup();
+    // Phone Home: the hidden room sections are built after the load (slimDeferIndices).
+    this._deferred = new Set();
+    this._deferIdx = this._scrollMode
+      ? slimDeferIndices(this._config.cards, slimNavConfig(this), window.casoraTr) : new Set();
     // Raum ohne Kacheln (Fix-Runde 1, A-16): dezente Leerzeile mit Weg ins Studio. Sichtbar nur,
     // wenn das Design --casora-empty-row-display setzt (Weich); sonst bleibt die Fläche leer wie bisher.
-    if (!(this._config.cards || []).length && !this._scrollMode) {
-      const hint = document.createElement('div');
-      hint.className = 'empty-hint';
-      hint.setAttribute('role', 'link');
-      hint.innerHTML = '<ha-icon icon="mdi:plus"></ha-icon><span></span>';
-      hint.lastChild.textContent = (window.casoraTr || ((x) => x))('Noch keine Geräte – im Studio hinzufügen');
-      hint.addEventListener('click', () => {
-        const seg = (window.location.pathname || '').split('/').filter(Boolean);
-        window.location.assign('/casora-studio' + (seg[1] ? '/' + seg[1] : '')
-          + (seg[0] ? '?dash=' + encodeURIComponent(seg[0]) : ''));
-      });
+    if (this._wantsEmptyHint()) {
+      const hint = this._buildEmptyHint();
       container.appendChild(hint);
       this._emptyHint = hint;
     }
@@ -1331,9 +1521,10 @@ class CasoraSmartRow extends HTMLElement {
 
     // Sort disabled: render in config order, no detection or reordering.
     if (!this._sortEnabled) {
-      this._cards = this._config.cards.map((cfg) => {
+      this._cards = this._config.cards.map((cfg, i) => {
         // Same rule as the sorted path below: an off card is never built.
         if (isCardDisabled(cfg, this._scrollMode, this._hass && this._hass.user)) return null;
+        if (this._deferIdx.has(i)) { this._deferred.add(i); return null; }
         try {
           const card = this._helpers.createCardElement(cfg);
           card.hass = this._hass;
@@ -1372,6 +1563,8 @@ class CasoraSmartRow extends HTMLElement {
       this._initialized  = true;
       this._initializing = false;
       this._updateWrapperVisibility();
+      this._markBuilt();
+      this._scheduleDeferred();
       return;
     }
 
@@ -1390,7 +1583,9 @@ class CasoraSmartRow extends HTMLElement {
       const cfg = this._config.cards[i];
       let card = null;
       const off = isCardDisabled(cfg, this._scrollMode, this._hass && this._hass.user);
-      if (!off) {
+      const later = !off && this._deferIdx.has(i);
+      if (later) this._deferred.add(i);
+      if (!off && !later) {
         try {
           card = this._helpers.createCardElement(cfg);
         } catch (e) {
@@ -1449,6 +1644,8 @@ class CasoraSmartRow extends HTMLElement {
 
     this._cardsCreated = true;
     this._initializing = false;
+    this._markBuilt();
+    this._scheduleDeferred();
 
     container.addEventListener('pointerdown', () => {
       if (this._sortTimer !== null) this._scheduleSort();
@@ -2096,6 +2293,7 @@ class CasoraSmartRow extends HTMLElement {
         -webkit-tap-highlight-color: transparent;
       }
       .empty-hint ha-icon { --mdc-icon-size: 20px; color: var(--casora-tone-general, currentColor); }
+      .empty-hint.plain { cursor: default; padding-left: 24px; }
 
       .card-wrapper {
         flex: 0 0 var(--casora-entity-col-width-current, var(--casora-entity-col-width-desktop, 300px));

@@ -213,7 +213,9 @@ const MODULES = [
   '03-popups',
   '05-standard-medien',
   '05-weich-mehr',
+  '06a-kalender-filter',
   '06-kalender',
+  '06-abfall-fetch',
   '07-weich-spezial',
   '08-weich-kompakt',
   '08-weich-szenen',
@@ -260,8 +262,15 @@ const MODULES = [
   '47-media-extra',
   '48-energie-verlauf',
   '49-adaptive-lighting',
+  '49-security-detectors',
   '50-floor',
+  '50-smart-meter',
+  '50-waste-out',
   '51-plex-recent',
+  '51-smart-heating',
+  '52-assist-show',
+  '52-klingel-moment',
+  '52-photo-weather',
 ];
 
 const START_MODULES = MODULES.slice(0, 5);

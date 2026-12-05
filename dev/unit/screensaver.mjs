@@ -63,6 +63,27 @@ assert.ok(S.dayShare(new Date('2026-11-10T16:42:00'), t.rise, t.set) > 0.9, 'by 
 t = S.sunTimes(sun('below_horizon', '2026-11-11T07:24:00', '2026-11-11T17:03:00'), new Date('2026-11-10T22:00:00'));
 assert.equal(S.dayShare(new Date('2026-11-10T22:00:00'), t.rise, t.set), null, 'evening: night');
 assert.equal(S.sunTimes({ states: {} }, new Date()), null, 'no sun entity');
+t = S.sunTimes(sun('above_horizon', '2026-12-04T07:20:00Z', '2026-12-04T15:30:00Z'), new Date('2026-12-04T07:19:40Z'));
+assert.equal(S.dayShare(new Date('2026-12-04T07:19:40Z'), t.rise, t.set), null, '20 s before sunrise, state already up: night');
+// HA flips the state and the attributes at different moments: every minute of a day, the state up to 10 min early or late,
+// the sun sits where it truly is (null by night) and the night keeps its span.
+const DAY = 864e5, MIN = 6e4, DAYS = [-1, 0, 1, 2];
+const onDay = (hm, k) => Date.parse('2026-06-21T' + hm + ':00Z') + k * DAY;
+// sun.sun as HA shows it: the coming rise and set, the state flipped flipMin minutes late (early if negative).
+const haSun = (now, rise, set, flipMin) => {
+  const next = (hm) => new Date(onDay(hm, DAYS.find((k) => onDay(hm, k) > now))).toISOString();
+  const up = DAYS.some((k) => onDay(rise, k) + flipMin * MIN <= now && now < onDay(set, k) + flipMin * MIN);
+  return sun(up ? 'above_horizon' : 'below_horizon', next(rise), next(set));
+};
+for (const [rise, set] of [['07:20', '15:30'], ['03:30', '19:45']]) {
+  for (const flipMin of [-10, 0, 10]) for (let m = 0; m < 1440; m++) {
+    const now = onDay('00:00', 0) + m * MIN, times = S.sunTimes(haSun(now, rise, set, flipMin), new Date(now));
+    const share = S.dayShare(now, times.rise, times.set), why = ' (rise ' + rise + ', minute ' + m + ', state flip ' + flipMin + ' min)';
+    if (onDay(rise, 0) <= now && now < onDay(set, 0)) assert.ok(share != null && Math.abs(share - (now - onDay(rise, 0)) / (onDay(set, 0) - onDay(rise, 0))) < 0.01, 'day share' + why);
+    else assert.equal(share, null, 'night' + why);
+    if (share == null) assert.notEqual(S.nightSpan(now, times.rise, times.set), null, 'night span' + why);
+  }
+}
 
 // Drawn landscapes: ten, each a closed picture, the same every time.
 assert.equal(S.SCENES.length, 10);
@@ -101,7 +122,7 @@ assert.equal(clockOf('12', 'de-DE'), '4:42', 'own 12-hour format wins');
 assert.ok(/class="cs-time">4:42</.test(S.html('himmel', S.context({ hass: { ...hass, locale: { time_format: 'language', language: 'en' } }, now: new Date('2026-11-10T16:42:00'), sun: null, rooms: [] }))),
   'the HA user language first, as the dashboard clock (use_12h in the templates)');
 h = S.html('himmel', ctx({ now: new Date('2026-11-10T22:00:00') }));
-assert.ok(!/cs-sun/.test(h) && /Nacht/.test(h), 'sky at night: no sun');
+assert.ok(!/cs-sun/.test(h) && /bis Sonnenaufgang/.test(h), 'sky at night: no sun, the middle counts to sunrise (#229)');
 h = S.html('himmel', ctx({ sun: null, wx: null }));
 assert.ok(/16:42/.test(h) && !/cs-arc/.test(h) && !/cs-wx/.test(h), 'sky without sun entity and weather: the time alone');
 h = S.html('land', ctx());
@@ -130,11 +151,12 @@ h = S.html('wetter', ctx({ hourly, daily }));
 assert.ok(/data-kind="wetter"/.test(h) && /cs-curve/.test(h) && /<rect /.test(h) && (h.match(/cs-wd"/g) || []).length === 5 && /11°/.test(h), 'weather: curve, rain, five days');
 assert.ok(/data-kind="wetter"/.test(S.html('wetter', ctx({ hourly: [], daily: [] }))) && !/cs-curve/.test(S.html('wetter', ctx({ hourly: [], daily: [] }))), 'weather without forecast: now alone');
 assert.ok(/data-kind="himmel"/.test(S.html('wetter', ctx({ wx: null }))), 'no weather entity: the sky');
-h = S.html('linie', ctx({ events }));
-assert.ok(/Zahnarzt/.test(h) && /cs-past/.test(h) && /cs-next/.test(h) && /in 1 Std\. 48 Min\./.test(h) && /cs-now/.test(h), 'day line: past, next, now');
+// The day line shows three hours back and fifteen ahead (#233, more in screensaver_dayline.mjs).
+h = S.html('linie', ctx({ events, now: new Date('2026-11-10T11:00:00') }));
+assert.ok(/Zahnarzt/.test(h) && /cs-past/.test(h) && /cs-lead/.test(h) && /in 7 Std\. 30 Min\./.test(h) && /cs-now/.test(h), 'day line: past, next, now');
 assert.ok(!/<i>"|Elternabend <i>/.test(h) && /Elternabend &lt;i&gt;/.test(h), 'appointment titles are escaped');
 h = S.html('linie', ctx({ events: [] }));
-assert.ok(/Heute nichts mehr/.test(h) && /Heute keine Termine/.test(h), 'day line without appointments');
+assert.ok(/Heute keine Termine/.test(h) && !/cs-ev/.test(h), 'day line without appointments');
 h = S.html('woche', ctx({ events, daily, bins: [{ label: 'Restmüll', days: 1 }] }));
 assert.ok((h.match(/class="cs-col[ "]/g) || []).length === 7 && /cs-today/.test(h) && /Restmüll/.test(h) && /ganztägig/.test(h) && /2 Termine · 1 Abholung/.test(h) && !/Zahnarzt/.test(h), 'week: seven days, events, waste; what is over today is gone');
 // #171: a waste integration gives the same pickup as a calendar event and as a sensor; it shows once.
@@ -204,6 +226,8 @@ assert.deepEqual(J(S.rooms(pcfg, null, false, { url }).map((r) => r.url)), ['/p/
 assert.deepEqual(J(S.rooms(pcfg, null, true, { url }).map((r) => r.url)), ['/p/bad-night.jpg', '/p/flur.jpg', '/p/kueche.jpg'], 'dark: the night photo');
 assert.deepEqual(J(S.rooms(pcfg, null, false, { url, only: ['kueche', 'bad'] }).map((r) => r.name)), ['Bad', 'Küche'], 'only the picked ones');
 assert.equal(S.rooms(pcfg, null, false, { url, only: [] }).length, 3, 'none picked: all');
+// #258: the picked photo is no room photo any more (the room got another one): all, as the Studio says, not none.
+assert.equal(S.rooms(pcfg, null, false, { url, only: ['weg'] }).length, 3, 'picked photo gone: all');
 assert.deepEqual(J(S.vars(pcfg).casora_screensaver_photos), ['bad', 'kueche'], 'the pick is a dashboard setting');
 const cx = S.context({ hass: { states: {} }, config: pcfg, vars: S.vars(pcfg), photoUrl: url, kind: 'fotos', now: new Date(2026, 10, 11, 12, 0) });
 assert.deepEqual(J(cx.rooms.map((r) => r.name)), ['Bad', 'Küche'], 'the context passes resolver and pick on');
@@ -216,3 +240,135 @@ const studio = ['casora-panel.js', 'casora-panel-settings.js', 'casora-panel-b.j
 const clash = [...own].filter((c) => c !== 'cs-sv' && new RegExp('\\.' + c + '(?![\\w-])[^;(){}"\'=]*\\{').test(studio));
 assert.deepEqual(clash, [], 'saver classes also styled by the Studio');
 console.log('ok screensaver');
+
+// ── Reading distance (owner, 20.11.2026: the screensavers looked cheap, the texts were tiny) ─────────────────────
+// A wall tablet is read from across the room: no text under 19 units (a unit = 1/820 of the shorter side).
+{
+  const sizes = [...S.CSS.matchAll(/font-size:([\d.]+)cqmin/g)].map((m) => Number(m[1]) * 8.2);
+  assert.ok(sizes.length > 60, 'the sizes are read from the stylesheet');
+  const small = sizes.filter((n) => n < 18.99);
+  assert.deepEqual(small, [], 'no text smaller than 19 units');
+  // Every screensaver has one thing that is big (the time, the temperature, the words, the title, the month).
+  for (const sel of ['.cs-top .cs-time', '.sv-bar .cs-time', '.cs-words', '.cs-wnow b', '.cs-sum b', '.cs-left .cs-time', '.cs-km', '.cs-meta h2']) {
+    const m = S.CSS.match(new RegExp(sel.replace(/[.\s]/g, (c) => (c === '.' ? '\\.' : '\\s')) + '\\{[^}]*?font-size:([\\d.]+)cqmin'));
+    assert.ok(m && Number(m[1]) * 8.2 >= 75, sel + ' is big');
+  }
+  // The grounds of their own are light by day and deep by night, and deep with a dark theme.
+  const day = new Date('2026-11-10T13:00:00'), night = new Date('2026-11-10T22:00:00');
+  const sunT = { rise: Date.parse('2026-11-10T07:22:00'), set: Date.parse('2026-11-10T17:05:00') };
+  const base = (now, dark) => ({ now, dark: !!dark, sun: sunT, hass: null, vars: {}, wx: { temp: 11, text: 'Sonnig', icon: '/casora_assets/weather/clear-day.svg' }, rooms: [], cals: [], cams: [],
+    hourly: [], daily: [], events: [], bins: [], bell: [], people: [], media: null, energy: { solar: 900, grid: -200, battery: 0, soc: null, hasSolar: true, hasBattery: false, house: 700 } });
+  for (const k of ['wort', 'linie', 'woche', 'energie', 'ruhe', 'kalender']) {
+    assert.match(S.html(k, base(day)), new RegExp('class="cs-sv cs-' + k + ' cs-light'), k + ': light by day');
+    assert.match(S.html(k, base(night)), new RegExp('class="cs-sv cs-' + k + ' cs-dark'), k + ': deep by night');
+    assert.match(S.html(k, base(day, true)), new RegExp('class="cs-sv cs-' + k + ' cs-dark'), k + ': deep with a dark theme');
+  }
+  assert.ok(!/cs-light/.test(S.html('wetter', base(day))) && /cs-wetter cs-dark/.test(S.html('wetter', base(night))), 'weather: the sky by day, deep by night');
+  assert.match(S.html('wetter', Object.assign(base(day), { wx: { temp: 6, text: 'Regen', icon: '/casora_assets/weather/rain-fill.svg' } })), /cs-wetter cs-grey/, 'weather under clouds: a greyer sky');
+  // The house at rest stands in the middle while nothing asks for anyone.
+  assert.match(S.html('ruhe', base(day)), /cs-calm/);
+  const busy = S.html('ruhe', Object.assign(base(day), { bell: [{ tone: 'warn', label: 'Fenster offen', sub: 'Bad' }] }));
+  assert.ok(/cs-busy/.test(busy) && !/cs-calm/.test(busy), 'something asks for someone: not in the middle');
+  // The sky by night: stars and the moon on the sun's path.
+  assert.ok(Math.abs(S.nightShare(Date.parse('2026-11-10T17:05:00'), sunT.rise, sunT.set)) < 1e-9 && S.nightShare(day, sunT.rise, sunT.set) === null, 'the night starts at sunset');
+  const mid = S.nightShare(Date.parse('2026-11-11T00:13:30'), sunT.rise, sunT.set);
+  assert.ok(mid > 0.49 && mid < 0.51, 'half the night');
+  assert.ok(/cs-moon/.test(S.html('himmel', base(night))) && /cs-stars/.test(S.html('himmel', base(night))) && !/cs-moon/.test(S.html('himmel', base(day))), 'moon and stars only by night');
+  // Energy: the dots run the way the power goes.
+  const en = (e) => S.html('energie', Object.assign(base(day), { energy: Object.assign({ solar: 900, grid: 0, battery: 0, soc: 50, hasSolar: true, hasBattery: true, house: 700 }, e) }));
+  assert.ok(/cs-fl cs-r cs-rev/.test(en({ grid: 400 })) && /cs-fl cs-r"/.test(en({ grid: -400 })), 'grid: towards the house while buying, away while feeding in');
+  assert.ok(/cs-fl cs-l"/.test(en({ battery: 300 })) && /cs-fl cs-l cs-rev/.test(en({ battery: -300 })), 'battery: towards the house while it gives, away while it charges');
+  // Music without a cover: a note instead of an empty plate.
+  assert.match(S.html('musik', Object.assign(base(day), { media: { title: 'A', artist: 'B', where: 'C', cover: '', dur: 100, pos: 10 } })), /class="cs-cover"><svg/);
+}
+console.log('screensaver: reading distance ok');
+// Energy: the balance row is centred like the flow above it (owner, 20.11.2026: it was bound to the left).
+assert.match(S.CSS, /\.cs-bal div\{[^}]*text-align:center/, 'energy balance values centred');
+console.log('screensaver: energy balance centred');
+// #229: by night the moon takes the path from tonight's sunset to the coming sunrise, and the two end labels name
+// exactly those two ends (they kept the sun's day times: sunrise left, sunset right).
+{
+  const sunT = { rise: Date.parse('2026-11-10T07:22:00'), set: Date.parse('2026-11-10T17:05:00') };
+  const at = (iso, sun) => S.html('himmel', S.context({ hass, now: new Date(iso), sun: sun || sunT, wx: null, rooms: [] }));
+  const ends = (html) => [...html.match(/class="cs-ends">(.*?)<\/div>/)[1].matchAll(/<span>(.*?)<\/span>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
+  assert.deepEqual(ends(at('2026-11-10T13:00:00')), ['Aufgang 07:22', 'Noch 4 Std. 5 Min. Tageslicht', 'Untergang 17:05'], 'day: sunrise … sunset, as before');
+  assert.deepEqual(ends(at('2026-11-10T21:00:00')), ['Untergang 17:05', 'Noch 10 Std. 22 Min. bis Sonnenaufgang', 'Aufgang 07:22'], 'evening: tonight\'s sunset left, the coming sunrise right');
+  assert.deepEqual(ends(at('2026-11-10T06:40:00')), ['Untergang 17:05', 'Noch 42 Min. bis Sonnenaufgang', 'Aufgang 07:22'], 'after midnight: the same night, still sunset … sunrise');
+  const span = S.nightSpan(Date.parse('2026-11-10T21:00:00'), sunT.rise, sunT.set);
+  assert.deepEqual([span.start, span.end], [sunT.set, sunT.rise + 86400000], 'the night\'s two ends are the ones the moon\'s share is measured between');
+  assert.equal(S.nightSpan(Date.parse('2026-11-10T13:00:00'), sunT.rise, sunT.set), null, 'no night by day');
+}
+console.log('screensaver: sky labels by night ok');
+// #231: the Calendar screensaver can show two calendar weeks instead of the month (casora_screensaver_calendar_range
+// '2w'); the month stays the default, the event fetch follows the grid, a day shows as many titles as it has room for.
+{
+  const TWO = { casora_screensaver_calendar_range: '2w' };
+  const mon = { locale: { first_weekday: 'monday', time_format: '24' }, themes: {}, states: {} }, sunFirst = { ...mon, locale: { first_weekday: 'sunday', time_format: '24' } };
+  const ymd = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-');
+  const sat = new Date('2026-11-21T08:00:00'), last = new Date('2026-11-30T08:00:00');
+  // The month stays what it was without the setting (nobody's layout changes on update).
+  assert.deepEqual([ymd(S.calGrid(sat, mon, {}).start), S.calGrid(sat, mon, {}).weeks], ['2026-10-26', 6], 'default: the month');
+  assert.deepEqual([ymd(S.calGrid(sat, mon, { casora_screensaver_calendar_range: 'x' }).start), S.calGrid(sat, mon, {}).two], ['2026-10-26', undefined], 'unknown value: the month');
+  // Two weeks: this week and the next from the locale's first weekday.
+  assert.deepEqual([ymd(S.calGrid(sat, mon, TWO).start), S.calGrid(sat, mon, TWO).weeks], ['2026-11-16', 2], '21 Nov, Monday first: 16–29 Nov');
+  assert.equal(ymd(S.calGrid(last, mon, TWO).start), '2026-11-30', '30 Nov is a Monday: 30 Nov – 13 Dec');
+  assert.equal(ymd(S.calGrid(sat, sunFirst, TWO).start), '2026-11-15', 'Sunday first: from the 15th');
+  assert.equal(ymd(S.calGrid(new Date('2026-11-22T08:00:00'), mon, TWO).start), '2026-11-16', 'a Sunday belongs to the week that began on Monday');
+  // The fetch asks for exactly the grid: fourteen days from the week's first day.
+  {
+    const asked = [];
+    const hassApi = { ...mon, states: { 'calendar.a': { state: 'off', attributes: {} } }, callApi: (m, p) => { asked.push(p); return new Promise(() => {}); } };
+    S.context({ hass: hassApi, now: sat, kind: 'kalender', vars: { ...TWO, casora_screensaver_calendars: ['calendar.a'] }, sun: null, wx: null, rooms: [] });
+    assert.equal(asked.length, 1);
+    const q = new URL('http://x/' + asked[0]).searchParams;
+    assert.deepEqual([ymd(new Date(q.get('start'))), ymd(new Date(q.get('end')))], ['2026-11-16', '2026-11-30'], 'the fetch covers the two weeks');
+  }
+  // What is drawn: fourteen days, none greyed as another month, the titles with their time.
+  const at = (d, h, m) => +new Date(2026, 10, d, h, m);
+  const ev = (d, h, m, title) => ({ title, start: at(d, h, m), end: at(d, h, m) + 3600000, allDay: false });
+  const events = [ev(21, 8, 30, 'A1'), ev(21, 10, 0, 'A2'), ev(21, 12, 0, 'A3'), ev(21, 18, 0, 'A4'),
+    ev(24, 8, 0, 'B1'), ev(24, 9, 0, 'B2'), ev(24, 10, 0, 'B3'), ev(24, 11, 0, 'B4'), ev(24, 12, 0, 'B5'),
+    { title: 'Ganz <b>', start: at(26, 0, 0), end: at(27, 0, 0), allDay: true }];
+  const draw = (vars, now) => S.html('kalender', S.context({ hass: mon, now: now || sat, vars, events, sun: null, wx: null, rooms: [] }));
+  const two = draw(TWO), month = draw({});
+  const cells = (html) => html.split('<div class="cs-kd').slice(1);
+  assert.equal(cells(two).length, 14, 'fourteen days');
+  assert.equal(cells(month).length, 42, 'the month: all its weeks, as before');
+  assert.ok(/cs-kg cs-k2/.test(two) && !/cs-k2|cs-ke2|cs-kr/.test(month) && !/cs-kout/.test(two), 'two weeks has its own layout and no days of another month');
+  assert.deepEqual(cells(two).map((c) => Number(c.match(/<b>(\d+)<\/b>/)[1])), [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+  const day = (html, n) => cells(html).find((c) => new RegExp('<b>' + n + '</b>').test(c));
+  const titles = (c) => [...c.matchAll(/<em data-no-i18n>(.*?)<\/em>/g)].map((m) => m[1]);
+  assert.deepEqual(titles(day(two, 21)), ['A1', 'A2', 'A3', 'A4'], 'four appointments: four titles');
+  assert.ok(!/cs-kmore/.test(day(two, 21)), 'never a bare +1 where the title fits');
+  assert.deepEqual(titles(day(two, 24)), ['B1', 'B2', 'B3'], 'five appointments: three titles …');
+  assert.match(day(two, 24), /cs-kmore">\+2</, '… and +2');
+  assert.match(day(two, 21), /<em data-no-i18n>A1<\/em><small>08:30<\/small>/, 'each title with its time');
+  assert.match(day(two, 26), /<em data-no-i18n>Ganz &lt;b&gt;<\/em><small>ganztägig<\/small>/, 'all day, and the title is escaped');
+  assert.deepEqual(titles(day(month, 21)), ['A1'], 'the month of six weeks keeps one title');
+  // The header names the span, in every language through Intl, also across a month and a year boundary.
+  const clean = (t) => t.replace(/[\u2009\u202f\u00a0]/g, ' ');
+  const head = (html) => clean(html.match(/class="cs-km cs-kr"[^>]*>(.*?)</)[1]);
+  const LOCS = { de: 'de-DE', en: 'en-GB', nl: 'nl-NL', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', pt: 'pt-PT', pl: 'pl-PL', nb: 'nb-NO' };
+  for (const [l, tag] of Object.entries(LOCS)) {
+    win.casoraLocale = () => tag;
+    const same = head(draw(TWO)), cross = head(draw(TWO, last)), year = head(draw(TWO, new Date('2026-12-30T08:00:00')));
+    const fmt = (o, d) => new Intl.DateTimeFormat(tag, o).formatToParts(d).find((p) => p.type === 'month').value;
+    const nov = new Date(2026, 10, 16), dec = new Date(2026, 11, 13);
+    assert.ok(/16/.test(same) && /29/.test(same) && same.toLowerCase().split(fmt({ day: 'numeric', month: 'long' }, nov).toLowerCase()).length === 2, l + ': one month, named once: ' + same);
+    assert.ok(/30/.test(cross) && /13/.test(cross), l + ': both days across the month boundary: ' + cross);
+    if (!/^\d+\/\d+ . \d+\/\d+$/.test(cross)) assert.ok(cross.toLowerCase().includes(fmt({ day: 'numeric', month: 'short' }, nov).toLowerCase()) && cross.toLowerCase().includes(fmt({ day: 'numeric', month: 'short' }, dec).toLowerCase()), l + ': both months: ' + cross);
+    assert.ok(/28/.test(year) && /10/.test(year) && !/2026|2027/.test(year + cross + same), l + ': across the year, no year in the title: ' + year);
+  }
+  win.casoraLocale = () => 'de-DE';
+  assert.equal(head(draw(TWO)), '16.–29. November');
+  assert.equal(head(draw(TWO, last)), '30. Nov. – 13. Dez.');
+  win.casoraLocale = () => 'en-GB';
+  assert.match(head(draw(TWO)), /^16 ?– ?29 November$/);
+  delete win.casoraLocale;
+  // The size of the span follows its length (the stylesheet fits it beside the clock) and never goes under 56 units.
+  assert.match(two, /class="cs-km cs-kr" style="--cs-n:\d+"/);
+  const fit = S.CSS.match(/\.cs-km\.cs-kr\{[^}]*font-size:clamp\(([\d.]+)cqmin/);
+  assert.ok(fit && Number(fit[1]) * 8.2 >= 55.9, 'the span stays big');
+  assert.equal(S.vars({ views: [{ cards: [{ variables: TWO }] }] }).casora_screensaver_calendar_range, '2w', 'read from the hero card');
+}
+console.log('screensaver: calendar two weeks ok');

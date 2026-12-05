@@ -3,7 +3,7 @@
 // eigene Ansicht im selben Popup: Empfehlung (Aussage, Begründung, Preis-Skala Tief → jetzt → Hoch),
 // „Typischer Tag“ als Säulen, die besten 3 als Kacheln, Karte „In der Nähe“ (HAs eigene Karte mit Umkreis
 // und Preis-Pillen; ohne sie die schlichte Punktkarte), Umschalter Günstigste/Nächste/Offen mit Liste,
-// Quellenhinweis „Daten: Tankerkönig, CC BY 4.0“.
+// Quellenhinweis „Daten: Tankerkönig, CC BY 4.0“ (with the Fuel Prices integration: „Daten: Fuel Prices“).
 // Daten: Sensor sensor.casora_tanken_<auto>_<kraftstoff> (tanken.py), Attribut car_device_id = Gerät
 // des Autos. Ohne Sensor (nicht eingerichtet, E-Auto, Kraftstoff „aus“) gibt es keine Zeile.
 // Markenlogos werden zur Laufzeit geladen (nicht im Repo, nur Adressen); unbekannte Marken: farbige
@@ -16,8 +16,11 @@
   var FUEL = { e5: 'Super E5', e10: 'Super E10', diesel: 'Diesel' };
   var loc = function () { return window.casoraLocale ? window.casoraLocale() : 'de-DE'; };
   var fmt = function (n, d) { return Number(n).toLocaleString(loc(), { minimumFractionDigits: d, maximumFractionDigits: d }); };
-  // Zwei Nachkommastellen reichen (Wunsch 09.10.2026), die Zehntel-Cent-„9“ fällt weg.
-  var price = function (p) { return fmt(p, 2); };
+  // Two decimals (the tenth-of-a-cent „9“ drops), except the Fuel Prices integration: it delivers a real third decimal.
+  // The source decides, never the digits.
+  var decimalsFor = function (source) { return source === 'fuel_prices' ? 3 : 2; };
+  // Bound once per view in info(): I.fmt(p) formats a price; no call site needs to know the source.
+  var priceFor = function (source) { return function (p) { return fmt(p, decimalsFor(source)); }; };
   var km = function (d) { return fmt(d, 1) + ' km'; };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var GAS = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M19.77,7.23L19.78,7.22L16.06,3.5L15,4.56L17.11,6.67C16.17,7.03 15.5,7.93 15.5,9A2.5,2.5 0 0,0 18,11.5C18.36,11.5 18.69,11.42 19,11.29V18.5A1,1 0 0,1 18,19.5A1,1 0 0,1 17,18.5V14A2,2 0 0,0 15,12H14V5A2,2 0 0,0 12,3H6A2,2 0 0,0 4,5V21H14V13.5H15.5V18.5A2.5,2.5 0 0,0 18,21A2.5,2.5 0 0,0 20.5,18.5V9C20.5,8.31 20.22,7.68 19.77,7.23M12,10H6V5H12V10M18,10A1,1 0 0,1 17,9A1,1 0 0,1 18,8A1,1 0 0,1 19,9A1,1 0 0,1 18,10Z'/%3E%3C/svg%3E";
@@ -50,13 +53,13 @@
     var n = parseFloat(st && st.state);
     return { price: isNaN(n) ? null : n, fuel: FUEL[a.fuel] || a.fuel || '', stations: Array.isArray(a.stations) ? a.stations : [],
       typical: Array.isArray(a.typical) ? a.typical : null, low: a.low, high: a.high, learn: a.learn_days_left,
-      radius: a.radius_km, origin: a.origin, center: Array.isArray(a.center) && a.center.length === 2 && a.center[0] != null ? a.center : null, updated: a.updated, error: a.error, source: a.source, count: a.count };
+      radius: a.radius_km, origin: a.origin, center: Array.isArray(a.center) && a.center.length === 2 && a.center[0] != null ? a.center : null, updated: a.updated, error: a.error, source: a.source, fmt: priceFor(a.source), decimals: decimalsFor(a.source), count: a.count };
   };
 
   // ── Empfehlung (rein rechnerisch, dev/unit/tanken_empfehlung.mjs) ─────────
   // o: price (günstigste offene jetzt), typical (24 Stundenmittel oder null), hour (0–23), tank (%),
   //    range (km), learn (Resttage der Lernphase), fuel (Anzeigename).
-  // → { kind: lernen|keine|knapp|warten|jetzt|egal, tone: good|warn|neutral, eyebrow, title, text, short, hour }
+  // → { kind: lernen|keine|knapp|ohne|warten|jetzt|egal, tone: good|warn|neutral, eyebrow, title, text, short, hour }
   K.advice = function (o) {
     o = o || {};
     var fuel = o.fuel || 'Kraftstoff';
@@ -73,6 +76,8 @@
         text: why + 'Warten lohnt sich nicht.', short: 'Tank knapp' };
     }
     var T = o.typical, h = o.hour;
+    // No day curve after the learning days (too few hours filled): no tip, no text.
+    if (!T) return { kind: 'ohne', tone: 'neutral', eyebrow: '', title: '', text: '', short: '' };
     var cur = T && T[h] != null ? T[h] : null;
     var best = null, bh = null;
     // Die nächsten 12 Stunden, nur zu üblichen Tankzeiten (6 bis 22 Uhr).
@@ -130,9 +135,9 @@
     var sub;
     if (I.error && !I.stations.length) sub = 'Abruf gestört';
     else if (I.price == null && !I.stations.length) sub = 'Preise werden geladen';
-    else sub = I.fuel + ' · ' + adviceFor(p, states, I).short;
+    else sub = [I.fuel, adviceFor(p, states, I).short].filter(Boolean).join(' · ');
     return { icon: 'mdi:gas-station', iconTone: 'accent', label: 'Tanken', sub: sub,
-      value: I.price != null ? 'ab ' + price(I.price) + ' €' : '—', page: 'tanken|' + (p || '') };
+      value: I.price != null ? 'ab ' + I.fmt(I.price) + ' €' : '—', page: 'tanken|' + (p || '') };
   };
   (window._casoraPages || (window._casoraPages = {})).tanken = function (arg) { K.open(arg || null); };
   K.row = function (p, states) {
@@ -272,7 +277,6 @@
     }
     return '<div ' + wrap + 'background:' + color(s) + '" data-logo="kuerzel">' + abbr(true) + '</div>';
   };
-  var sup = function (p) { return esc(price(p)); };
   var short = function (n) {
     // „Freie Tankstelle Mühlweg“ → „Mühlweg“: Gattungswörter weg, letztes Wort bleibt.
     var w = String(n || '').split(/\s+/).filter(function (x) { return !/^(freie|tankstelle|tankpunkt|tankhof|autohof|stadttankstelle)$/i.test(x); });
@@ -306,7 +310,7 @@
       out += '<div class="ct-scale" style="position:relative;height:8px;border-radius:99px;margin:18px 9px 8px;background:linear-gradient(90deg,' + k.GOOD + ',#E2BE5A 55%,' + k.BAD + ')">'
         + '<i style="position:absolute;top:-5px;left:' + pos + '%;width:18px;height:18px;box-sizing:border-box;border-radius:50%;background:#fff;border:3px solid ' + k.T.ink + ';transform:translateX(-50%)"></i></div>'
         + '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:500;color:' + k.SUB + ';font-variant-numeric:tabular-nums;margin:0 2px">'
-        + '<span>' + esc(price(lo)) + ' € Tief</span><span style="font-weight:700;color:' + k.T.ink + '">jetzt ' + esc(price(I.price)) + ' €</span><span>' + esc(price(hi)) + ' € Hoch</span></div>';
+        + '<span>' + esc(I.fmt(lo)) + ' € Tief</span><span style="font-weight:700;color:' + k.T.ink + '">jetzt ' + esc(I.fmt(I.price)) + ' €</span><span>' + esc(I.fmt(hi)) + ' € Hoch</span></div>';
     }
     return out + '</div>';
   };
@@ -327,7 +331,7 @@
     return out;
   };
   var day = function (I, A, k) {
-    if (!I.typical || A.kind === 'lernen' || !dayPoints(I, k).length) return '';
+    if (!I.typical || A.kind === 'lernen' || A.kind === 'ohne' || !dayPoints(I, k).length) return '';
     return '<div class="ct-day" style="background:' + k.ROW + ';border-radius:' + k.RAD + ';padding:18px 14px 8px;">'
       + '<div style="font-size:var(--casora-h15-fs,17px);font-weight:var(--casora-h15-fw,700);letter-spacing:var(--casora-h15-ls,-0.01em);text-transform:var(--casora-h15-tt,none);color:var(--casora-h15-c, var(--casora-popup-tiles-text-primary, var(--primary-text-color)));padding:0 6px;text-align:left">'
       + '<span>Typischer Tag</span><span> · </span><span>Ø 14 Tage</span></div>'
@@ -337,7 +341,7 @@
   var mountDay = function (I) {
     var slot = V && V.inner.querySelector('.ct-day-chart');
     if (!slot) return;
-    var cfg = { type: 'custom:casora-chart', kind: 'bar', points: dayPoints(I, tok()), unit: '€', decimals: 2, height: 120 };
+    var cfg = { type: 'custom:casora-chart', kind: 'bar', points: dayPoints(I, tok()), unit: '€', decimals: I.decimals, height: 120 };
     customElements.whenDefined('casora-chart').then(function () {
       if (!slot.isConnected) return;
       var el = document.createElement('casora-chart');
@@ -353,7 +357,7 @@
     return '<div class="ct-top" style="display:grid;grid-template-columns:repeat(' + s.length + ',minmax(0,1fr));gap:10px">' + s.map(function (x, i) {
       return '<div style="min-width:0;background:' + (i ? k.ROW : k.TINT(k.GOOD)) + ';border-radius:' + k.RAD + ';padding:14px 8px 12px;text-align:center">'
         + '<div style="display:flex;justify-content:center;margin-bottom:8px">' + K.mark(x, 38, k.dark) + '</div>'
-        + '<div style="font-size:17px;font-weight:800;color:' + k.T.ink + ';font-variant-numeric:tabular-nums">' + sup(x.p) + '</div>'
+        + '<div style="font-size:17px;font-weight:800;color:' + k.T.ink + ';font-variant-numeric:tabular-nums">' + esc(I.fmt(x.p)) + '</div>'
         + '<div style="font-size:12.5px;font-weight:600;color:' + k.T.ink + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">' + esc(short(x.n)) + '</div>'
         + '<div style="font-size:12px;font-weight:500;color:' + k.SUB + '">' + (x.d != null ? esc(km(x.d)) : '&nbsp;') + '</div></div>';
     }).join('') + '</div>';
@@ -438,7 +442,7 @@
     });
     var shadow = onMap ? ' style="filter:drop-shadow(0 1px 2px rgba(0,0,0,' + (k.dark ? '.5' : '.22') + '))"' : '';
     placed.slice().reverse().forEach(function (q) {
-      var b = q.g.best, m = isMin(b), t = price(b.p);
+      var b = q.g.best, m = isMin(b), t = I.fmt(b.p);
       s += '<g class="ct-pin"' + shadow + '><rect x="' + f1(q.x - pw / 2) + '" y="' + f1(q.y - ph / 2) + '" width="' + pw + '" height="' + ph + '" rx="' + ph / 2 + '" fill="'
         + (m ? k.GOOD : (k.dark ? '#4A423B' : '#FFFDF9')) + '"/>'
         + '<text x="' + f1(q.x) + '" y="' + f1(q.y + 1) + '" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="700" ' + FONT + ' fill="' + (m ? '#fff' : (k.dark ? '#EEE8E1' : '#3A322B')) + '">'
@@ -504,10 +508,14 @@
     + '.leaflet-control-attribution a{color:inherit!important}';
   // HA 2026.10: ha-map zeichnet direkt mit MapLibre (kein Leaflet mehr, m._engine._map). Gleiche Schnittstelle
   // wie Leaflet für syncMap; MapLibre zählt Zoom in 512er-Kacheln (eine Stufe weniger als Leaflet).
-  var mlOf = function (m) { return m && !m.leafletMap && m._engine && m._engine._map && m._engine._map.project ? m._engine._map : null; };
+  // #253: without WebGL2 HA 2026.10+ falls back to Leaflet inside the same engine (m._engine.leafletMap); before 2026.10
+  // Leaflet sat on m.leafletMap. Both places, or the map stayed empty and gave up for the dot map.
+  var leafOf = function (m) { return (m && (m.leafletMap || (m._engine && m._engine.leafletMap))) || null; };
+  var mlOf = function (m) { return m && !leafOf(m) && m._engine && m._engine._map && m._engine._map.project ? m._engine._map : null; };
   var lmOf = function (m) {
     if (!m) return null;
-    if (m.leafletMap) return m.leafletMap;
+    var lf = leafOf(m);
+    if (lf) return lf;
     var ml = mlOf(m);
     if (!ml) return null;
     return {
@@ -517,8 +525,34 @@
       containerPointToLatLng: function (pt) { var q = ml.unproject(pt); return { lat: q.lat, lng: q.lng }; },
     };
   };
-  // Shared with the map tile (44-landkarte.js): whether HA's map service exists, loading ha-map, its MapLibre map.
-  window._casoraHaMap = { ok: mapOk, defined: haMapDefined, ml: mlOf };
+  // One ha-map element, set up once for every Casora map: HA's connection (outside HA's own context there is no token),
+  // the theme, the properties and style in o, and, as soon as the engine shows, its gestures off and o.ml / o.leaf
+  // (CSS text) in the shadow root, one style element per map. o.hass (optional) is the caller's hass, else the page's.
+  // hook() is polled by the caller (it sets up the first engine it sees, once); it returns { ml, lf }.
+  // Without o.leaf the Leaflet engine is left alone and lf stays null.
+  var ML_GESTURES = ['dragPan', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'touchZoomRotate', 'keyboard', 'dragRotate', 'touchPitch'];
+  var LEAF_GESTURES = ['dragging', 'touchZoom', 'doubleClickZoom', 'scrollWheelZoom', 'boxZoom', 'keyboard', 'tap'];
+  var haMapCreate = function (o) {
+    var ha = document.querySelector('home-assistant'), hass = o.hass || (ha && ha.hass);
+    var m = document.createElement('ha-map'), hooked = false;
+    if (hass) m._connection = { connection: hass.connection, hassUrl: function (u) { return hass.hassUrl(u); } };
+    m.themeMode = o.theme;
+    Object.assign(m, o.props);
+    m.style.cssText = o.style;
+    var hook = function () {
+      var ml = mlOf(m), lf = o.leaf == null ? null : leafOf(m), e = ml || lf;
+      if (e && !hooked) {
+        hooked = true;
+        (ml ? ML_GESTURES : LEAF_GESTURES).forEach(function (x) { if (e[x] && e[x].disable) e[x].disable(); });
+        var css = ml ? o.ml : o.leaf;
+        if (css && m.shadowRoot) { var st = document.createElement('style'); st.textContent = css; m.shadowRoot.appendChild(st); }
+      }
+      return { ml: ml, lf: lf };
+    };
+    return { el: m, hook: hook };
+  };
+  // Shared with the map tile (44-landkarte.js): whether HA's map service exists, loading ha-map, creating one.
+  window._casoraHaMap = { ok: mapOk, defined: haMapDefined, create: haMapCreate };
   var hmStyleMl = '.maplibregl-canvas{filter:var(--ct-filter,none)}.maplibregl-ctrl-top-left,.maplibregl-ctrl-top-right,.maplibregl-ctrl-scale{display:none!important}'
     + '.maplibregl-ctrl-attrib{font-size:9px!important;line-height:1.3!important;padding:1px 6px!important;border-radius:8px 0 0 0;background:var(--ct-att-bg)!important;color:var(--ct-att-fg)!important}'
     + '.maplibregl-ctrl-attrib a{color:inherit!important}.maplibregl-ctrl-attrib-button{display:none!important}';
@@ -533,23 +567,17 @@
     haMapDefined().then(function (ok) {
       if (V !== v || !layer.isConnected) return;
       if (!ok) { layer.dataset.state = 'fehler'; return; }
-      var ha = document.querySelector('home-assistant'), hass = ha && ha.hass;
-      var m = document.createElement('ha-map');
-      // Verbindung wie aus HAs Kontext (der Popup liegt evtl. außerhalb); ohne sie gäbe es kein Token.
-      if (hass) m._connection = { connection: hass.connection, hassUrl: function (u) { return hass.hassUrl(u); } };
-      m.themeMode = v.hmDark ? 'dark' : 'light';
-      m.zoom = 13;
-      m.style.cssText = 'display:block;width:100%;height:100%;border-radius:inherit;overflow:hidden;';
+      var hmap = haMapCreate({ theme: v.hmDark ? 'dark' : 'light', props: { zoom: 13 }, ml: hmStyleMl, leaf: hmStyle,
+        style: 'display:block;width:100%;height:100%;border-radius:inherit;overflow:hidden;' });
+      var m = hmap.el;
       layer.insertBefore(m, layer.firstChild);
       hm.el = m;
       var t0 = Date.now();
       var wait = setInterval(function () {
         if (V !== v || !m.isConnected) { clearInterval(wait); return; }
-        var lm = m.leafletMap, mlx = mlOf(m);
+        var eng = hmap.hook(), lm = eng.lf, mlx = eng.ml;
         if (mlx && !hm.hooked) {
           hm.hooked = true;
-          ['dragPan', 'scrollZoom', 'boxZoom', 'doubleClickZoom', 'touchZoomRotate', 'keyboard', 'dragRotate', 'touchPitch'].forEach(function (x) { if (mlx[x] && mlx[x].disable) mlx[x].disable(); });
-          var st2 = document.createElement('style'); st2.textContent = hmStyleMl; if (m.shadowRoot) m.shadowRoot.appendChild(st2);
           hm.ml = mlx;
           // Nur wirklich geladene Kacheln zählen (bei gestörtem Dienst bleibt es bei 0 → Punktkarte).
           mlx.on('data', function (e) { if (e && e.tile && (!e.tile.state || e.tile.state === 'loaded')) hm.tiles++; });
@@ -560,10 +588,8 @@
         }
         if (lm && !hm.hooked) {
           hm.hooked = true;
-          ['dragging', 'touchZoom', 'doubleClickZoom', 'scrollWheelZoom', 'boxZoom', 'keyboard', 'tap'].forEach(function (x) { if (lm[x] && lm[x].disable) lm[x].disable(); });
           if (lm.zoomControl) lm.zoomControl.remove();
           lm.options.zoomSnap = 0;
-          var st = document.createElement('style'); st.textContent = hmStyle; m.shadowRoot.appendChild(st);
           // Kacheln zählen: Vektorkarte (MapLibre) bzw. Rasterkacheln.
           lm.eachLayer(function (l) {
             var ml = l.getMaplibreMap && l.getMaplibreMap();
@@ -669,7 +695,7 @@
     var out = UI.group(rows.map(function (x, i) {
       return { image: LEAD + i, imageFit: 'cover', label: x.n || x.b || '?',
         sub: [x.d != null ? km(x.d) : null, x.o ? 'offen' : 'zu'].filter(Boolean).join(' · '), subTone: x.o ? null : 'warn',
-        value: price(x.p) + ' €' };
+        value: I.fmt(x.p) + ' €' };
     }), null).replace(/<img src="casora-tank-logo:(\d+)"[^>]*>/g, function (m, i) { return K.mark(rows[+i], 38, dark); });
     if (more) out += '<div style="font-size:12.5px;font-weight:500;text-align:center;margin-top:10px;color:var(--casora-soft-sub, inherit)">und ' + more + ' weitere</div>';
     if (!s.length) out = UI.group([{ icon: 'mdi:gas-station-off-outline', iconTone: 'rgba(255,255,255,0.18)', label: 'Gerade keine offen' }], null);
@@ -692,21 +718,25 @@
     var I = info(states[id]), k = tok(), A = adviceFor(p, states, I);
     var sp = function (px) { return '<div style="height:' + px + 'px"></div>'; };
     var n = I.stations.length;
-    var head = UI.line(I.price != null ? 'ab ' + price(I.price) + ' €' : 'Noch keine Preise',
+    var head = UI.line(I.price != null ? 'ab ' + I.fmt(I.price) + ' €' : 'Noch keine Preise',
       wide && n ? [I.fuel, n === 1 ? '1 Tankstelle' + (I.radius ? ' in ' + fmt(I.radius, 0) + ' km' : '') : n + ' Tankstellen' + (I.radius ? ' in ' + fmt(I.radius, 0) + ' km' : '')] : [I.fuel]) + sp(20);
     var foot = '<div class="ct-src" style="font-family:' + k.T.font + ';font-size:12px;font-weight:500;color:' + k.SUB + ';text-align:center;padding:2px 6px 0;">'
       // Je Teil ein eigener Text (die Übersetzung arbeitet je Textstück).
       + [I.fuel, I.radius ? 'Umkreis ' + fmt(I.radius, 0) + ' km um ' + (I.origin === 'car' ? 'das Auto' : 'Zuhause') : null,
-        stamp(I.updated) ? 'Stand ' + stamp(I.updated) : null, 'Daten: Tankerkönig, CC BY 4.0'].filter(Boolean)
+        stamp(I.updated) ? 'Stand ' + stamp(I.updated) : null,
+        I.source === 'fuel_prices' ? 'Daten: Fuel Prices' : 'Daten: Tankerkönig, CC BY 4.0'].filter(Boolean)
         .map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('<span> · </span>') + '</div>';
     if (!n) {
-      var why = I.error ? 'Tankerkönig antwortet gerade nicht: ' + I.error : 'Casora fragt alle 10 Minuten, die ersten Preise kommen gleich.';
+      // Only the key source polls on its own (every 10 minutes); the integrations have nothing to promise.
+      var why = I.error ? 'Tankerkönig antwortet gerade nicht: ' + I.error
+        : I.source === 'key' ? 'Casora fragt alle 10 Minuten, die ersten Preise kommen gleich.' : '';
       return '<div style="font-family:' + k.T.font + '">' + head
         + '<div class="ct-empty" style="max-width:520px;margin:0 auto;background:' + k.ROW + ';border-radius:' + k.RAD + ';padding:24px;text-align:center">'
         + '<div style="font-size:16px;font-weight:700;color:' + k.T.ink + '">' + (I.error ? 'Tankpreise gerade nicht abrufbar' : 'Preise werden geladen') + '</div>'
-        + '<div style="font-size:13px;font-weight:500;color:' + k.SUB + ';line-height:1.45;margin-top:6px">' + esc(why) + '</div></div>' + sp(18) + foot + '</div>';
+        + (why ? '<div style="font-size:13px;font-weight:500;color:' + k.SUB + ';line-height:1.45;margin-top:6px">' + esc(why) + '</div>' : '')
+        + '</div>' + sp(18) + foot + '</div>';
     }
-    var L = UI.label('Empfehlung') + verdict(A, I, k) + (day(I, A, k) ? sp(10) + day(I, A, k) : '') + sp(18) + UI.label('Am günstigsten') + top3(I, k);
+    var L = (A.kind === 'ohne' ? '' : UI.label('Empfehlung') + verdict(A, I, k) + (day(I, A, k) ? sp(10) + day(I, A, k) : '') + sp(18)) + UI.label('Am günstigsten') + top3(I, k);
     var m = map(I, k, wide ? 220 : 200, bw ? (wide ? (bw - 26) / 2 : bw) : 0);
     var seg = '<div class="ct-seg">' + UI.segments(SORTS.map(function (s) { return { label: s[1], active: s[0] === sort }; }), null) + '</div>';
     var R = UI.label('In der Nähe') + (m ? m + sp(12) : '') + seg + sp(12) + '<div class="ct-list">' + list(I, sort) + '</div>';

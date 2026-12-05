@@ -49,6 +49,7 @@ Bis zur Wahl gilt der heutige Stand der Nachbarstellen, nicht die Empfehlung.
 | Nicht verfügbar | Unavailable | „Unavailable“ roh | HA-Zustand unavailable |
 | Offline | Offline | „Nicht verfügbar“ und „?“ an Unter-Badges | Kamera, Schloss (Gerät weg); Unter-Badges, deren Sensor unavailable/unknown ist: gedämpft, Symbol der Art, „Offline“ (Entscheidung 01.11.2026, Test `badge_offline.mjs`); Kacheln: „Offline · seit 2 Std.“ in Warnfarbe mit gestricheltem Rand (V2 14.11.2026, `casora_offline` in `casora_entity`, Test `tile_offline.mjs`) |
 | Hat geklingelt / Bewegung erkannt / Ruhig | Someone rang / Motion detected / All quiet | „Klingel“ als Zustand (bleibt Popup-Titel) | Kamera-Hinweis auf Kachel und Badges |
+| „<Name> erkannt“ (der Name gehört dem Auslöser in Home Assistant, z. B. ein Personenname) | „<name> detected“ (nl „<name> gedetecteerd“) | „Erkannt“ ohne den Namen davor | Kamera-Kachel, Kamera-Badges, Kamera-Popup und Glocke (immer Name + „erkannt“) |
 | Nicht erreichbar | Unreachable | – | Dienste/Integrationen (Abfall, Pulse) |
 | Unbekannt | Unknown | – | HA-Zustand unknown |
 | Zuhause / Unterwegs | Home / Away | „Daheim“, „Abwesend“ für Personen | Personen-Badge |
@@ -74,6 +75,7 @@ Bis zur Wahl gilt der heutige Stand der Nachbarstellen, nicht die Empfehlung.
 | Meldung / Push-Meldung | alert / push notification | Benachrichtigung (nur HA-eigene) | „Keine Meldungen“ |
 | Handy | phone | Telefon, Smartphone, Mobil | „Handy-Layout“ |
 | Desktop / Tablet | desktop / tablet | Computer, PC | „Desktop-Einstellungen“ |
+| Wandtablet | wall tablet | Wand-Tablet | „Was ein Wandtablet zeigt, wenn es niemand berührt“ (Mehrzahl Wandtablets) |
 | Szene | scene | Stimmung | „Szene speichern“ |
 | Lampe (Gerät) / Beleuchtung (Bereich) | lamp / lighting | Leuchte, Licht für ein einzelnes Gerät in Popups (Entscheidung 03.11.2026) | Licht-Popup: Titel „Beleuchtung“, Liste „Lampen im Raum · 2 von 5 an“, Rad „Ø von 3 Lampen“, Haus „Räume · 4 von 17 Lampen an“ |
 | Design | design | Theme (nur „Hemma-Theme“ als Eigenname) | „Design wechseln“ |

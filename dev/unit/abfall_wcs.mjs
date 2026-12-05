@@ -8,6 +8,8 @@
 //     is not repeated on every render (5 s, 15 s, then every minute; opening the popup tries at once)
 //   - Studio: a bin picked without a name keeps its name, a corrected pick takes the new name, an
 //     emptied name gets it back; the waste tile mirrors the global "Calendar in the waste popup" switch
+//   Also pins the finder contract (00-finder.js#waste) for the Studio's trash_calendar.
+// @deckt: custom_components/casora/scripts/local/00-finder.js#waste
 //   node dev/unit/abfall_wcs.mjs
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
@@ -40,6 +42,7 @@ globalThis.fetch = () => Promise.reject(new Error('offline'));
 window.casoraStateFit = (t) => t;
 
 new Function(read('custom_components/casora/scripts/local/00-finder.js'))();
+new Function(read('custom_components/casora/scripts/local/06-abfall-fetch.js'))();
 const D = window.casoraDevice;
 const T = JSON.parse(read('dashboards/casora/button_card_templates.json'));
 const body = (s) => s.trim().replace(/^\[\[\[/, '').replace(/\]\]\]$/, '');
@@ -82,6 +85,45 @@ function wcs({ place = null, rename = {}, bins = BINS, ha211 = false } = {}) {
 const labels = (W) => W.bins.map((b) => b.label).sort();
 const binOf = (W, label) => W.bins.find((b) => b.label === label);
 window.CASORA_SETTINGS = {};
+
+// ── Finder contract, pinned here (not a regression test): the calendar is only known through trash_calendar ─
+{
+  // A calendar without a waste platform or name: only the configured id can name it.
+  const CAL = 'calendar.side_calendar';
+  const hc = { states: { [CAL]: { entity_id: CAL, state: 'off', attributes: { friendly_name: 'Side Calendar' } } },
+    entities: { [CAL]: { entity_id: CAL, platform: 'remote_calendar', name: 'Side Calendar' } }, devices: {} };
+  assert.equal(D.waste(hc, {}).calendar, null, 'no waste calendar detected by name or platform');
+  assert.equal(D.waste(hc, { trash_calendar: CAL }).calendar, CAL, 'the configured trash_calendar is taken');
+  assert.equal(D.waste(hc, {}).calendar, null, 'trash_calendar does not leak into the next call');
+  console.log('abfall_wcs: finder contract ok');
+}
+
+// Upstream's rule: an empty trash_calendar in a tile falls back to the saved waste calendar. Only the Studio
+// draft path (_casora_calendar_draft) reads the draft value, so a cleared draft uses automatic discovery.
+{
+  const saved = 'calendar.side_calendar', detected = 'calendar.collection';
+  const h = {
+    states: {
+      [saved]: { entity_id: saved, state: 'off', attributes: { friendly_name: 'Side Calendar' } },
+      [detected]: { entity_id: detected, state: 'off', attributes: { friendly_name: 'Collection calendar' } },
+    },
+    entities: {
+      [saved]: { entity_id: saved, platform: 'remote_calendar', name: 'Side Calendar' },
+      [detected]: { entity_id: detected, platform: 'waste_collection_schedule', name: 'Collection calendar' },
+    },
+    devices: {},
+  };
+  window.CASORA_SETTINGS = { waste: { calendar: saved } };
+  assert.equal(D.waste(h, { trash_calendar: '' }).calendar, saved, 'empty string falls back to the saved waste calendar');
+  assert.equal(D.waste(h, { trash_calendar: null }).calendar, saved, 'null falls back to the saved waste calendar');
+  assert.equal(D.waste(h, {}).calendar, saved, 'no value uses the saved waste calendar');
+  assert.equal(D.waste(h, { trash_calendar: null, _casora_calendar_draft: true }).calendar, detected,
+    'cleared draft bypasses the saved value but preserves automatic waste discovery');
+  assert.equal(D.waste(h, { trash_calendar: detected, _casora_calendar_draft: true }).calendar, detected,
+    'the draft waste calendar is read');
+  window.CASORA_SETTINGS = {};
+  console.log('abfall_wcs: cleared calendar override uses automatic discovery');
+}
 
 // ── A: names without the place ────────────────────────────────────────────────
 {
@@ -217,7 +259,6 @@ window.CASORA_SETTINGS = {};
 
   // A failed fetch is not repeated on every render: again after 5 s, 15 s, then every minute.
   // Opening the popup tries at once (a short outage must not leave it loading).
-  delete window._casoraTrashFetch;
   window._casoraTrashCal = null; window._casoraTrashBusy = false; window._casoraTrashFail = null;
   window.CASORA_SETTINGS = { waste: { calendar: LIVE } };
   let calls = 0, up = false;

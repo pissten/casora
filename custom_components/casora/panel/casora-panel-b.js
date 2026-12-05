@@ -152,6 +152,10 @@
        the rule "list header off on tablet" – the page stood there without a title. */
     :host(.bmode.split.narrow:not(.flow):not(.phone)) .insphead:has(> .cs-head, > .cu-head, > .cv-head) { display:flex !important; }
     :host(.bmode.split.narrow:not(.flow):not(.phone)) .inspector:has(> .insphead > .cs-head, > .insphead > .cu-head, > .insphead > .cv-head) { padding-top:0 !important; }
+    /* The room list's header too (Prüfrunde d05-05): B's toolbar names the dashboard, not the room, so on a tablet
+       the inspector lost its title ("Home", "Photo, badges, tiles and popups …") and kept 72px of empty space. */
+    :host(.bmode.split.narrow:not(.flow):not(.phone)) .insphead:has(> .navrow > .detailbar.listbar) { display:flex !important; }
+    :host(.bmode.split.narrow:not(.flow):not(.phone)) .inspector:has(> .insphead > .navrow > .detailbar.listbar) { padding-top:0 !important; }
 
     /* Workspace: elements show that they are clickable. */
     :host(.bmode) .card.map [data-mk], :host(.bmode) .card.map [data-pv],
@@ -258,8 +262,9 @@
       background:var(--bar-solid, var(--casora-studio-bar-solid, rgb(242,242,247)));
       box-shadow:0 -10px 40px rgba(0,0,0,.25);
     }
-    /* Dark: --bar-solid only exists in light – the sheet stayed light gray, headings and ✕ white on it. */
-    :host(.bmode.phone:not(.is-light)) .inspector { background:var(--pane-solid, #1d1f25); }
+    /* The phone's sheet is opaque in both modes: in dark --bar-solid only exists in light (the sheet stayed light gray,
+       headings and ✕ white on it), in light it is 96 % and the preview's texts showed through (Prüfrunde u03-10). */
+    :host(.bmode.phone) .inspector { background:var(--pane-solid, #1d1f25); }
     :host(.bmode.phone.binsp) .inspector { display:flex !important; animation:bSheetIn .24s var(--ease, ease); }
     :host(.bmode.phone) .inspector .sheet { overflow-y:auto; max-height:calc(84dvh - 70px); }
     :host(.bmode.phone) .inspector::before {
@@ -341,17 +346,6 @@
 
     P._bOn = function () {
       try { return localStorage.getItem(LEGACY) !== "1"; } catch (e) { return true; }
-    };
-
-    P._bSetOn = function (on) {
-      try { if (on) localStorage.removeItem(LEGACY); else localStorage.setItem(LEGACY, "1"); } catch (e) { /* session only */ }
-      this._bOpen = false;
-      this._bApply();
-      if (this._state) {
-        this._renderForm();
-        this._rebuildPreview();
-      }
-      this._bRefit();
     };
 
     // The layout changed: refit the preview.

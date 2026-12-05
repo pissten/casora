@@ -1,15 +1,5 @@
 {
   "exact": {
-    "Tage": "days",
-    "neue Folgen": "new episodes",
-    "1 neu": "1 new",
-    "Neu hinzugefügt": "Recently added",
-    "Fußboden": "Floor",
-    "Fußbodentemperatur": "Floor temperature",
-    "Anforderung": "Demand",
-    "Adaptives Licht": "Adaptive lighting",
-    "Adaptives Licht pausieren": "Pause adaptive lighting",
-    "Adaptives Licht fortsetzen": "Resume adaptive lighting",
     "Nur ansehen": "View only",
     "Nur ansehen – hier wird nichts geschaltet": "View only – nothing switches here",
     "Alle Änderungen": "All changes",
@@ -70,6 +60,7 @@
     "Oder Modus wählen": "Or choose a mode",
     "Code eingeben": "Enter code",
     "Code falsch": "Wrong code",
+    "Erst Code eingeben": "Enter the code first",
     "Alarmanlage ausgeschaltet": "Alarm system off",
     "Die Alarmanlage wurde ausgelöst": "The alarm went off",
     "Verlass das Haus oder brich ab": "Leave the house or cancel",
@@ -380,6 +371,7 @@
     "Licht": "Light",
     "Licht nicht erreichbar": "Light unreachable",
     "Licht offline": "Light offline",
+    "Feuchte gut": "Humidity good",
     "Luft gut": "Air is good",
     "Luft zu feucht": "Air too humid",
     "Luft zu trocken": "Air too dry",
@@ -469,7 +461,7 @@
     "Saugt & wischt Raum": "Vacuuming & mopping room",
     "Schalte alle Lichter aus": "Turn off all lights",
     "Scharfschaltung läuft": "Arming",
-    "Schlafzimmer Fenster ist offen": "Bedroom window is open",
+    "Fenster ist offen": "Window is open",
     "Schließen": "Close",
     "Zurück": "Back",
     "Schließt": "Closing",
@@ -1434,6 +1426,7 @@
     "Zum Dock": "Dock",
     "Smart wählt Saugstärke und Wischen je Raum selbst.": "Smart picks suction and mopping for each room by itself.",
     "Kein Bild": "No image",
+    "Zeichnet auf": "Recording",
     "Zu": "Close",
     "Auf": "Open",
     "Position": "Position",
@@ -1579,6 +1572,7 @@
     "Casora fragt alle 10 Minuten, die ersten Preise kommen gleich.": "Casora asks every 10 minutes, the first prices are on their way.",
     "Gerade keine offen": "None open right now",
     "Daten: Tankerkönig, CC BY 4.0": "Data: Tankerkönig, CC BY 4.0",
+    "Daten: Fuel Prices": "Data: Fuel Prices",
     "Umkreis": "Radius",
     "bis": "to",
     "Ø pro Tag": "Ø per day",
@@ -2820,7 +2814,7 @@
     "Wartet auf deinen Assistenten …": "Waiting for your assistant…",
     "Dein Assistent hat nicht rechtzeitig geantwortet": "Your assistant did not answer in time",
     "Zu viele offene Aufträge für deinen Assistenten": "Too many open jobs for your assistant",
-    "Der Auftrag für deinen Assistenten wurde abgebrochen": "The job for your assistant was cancelled",
+    "Der Auftrag für deinen Assistenten wurde abgebrochen": "The job for your assistant was canceled",
     "Neustart: der Auftrag für deinen Assistenten ist verfallen": "Restart: the job for your assistant was lost",
     "Claude prüft das Rad …": "Claude is checking the bike…",
     "Claude wertet die Heizwoche aus …": "Claude is analyzing the heating week…",
@@ -2964,9 +2958,98 @@
     "Wohlfühlbereich": "Comfort range",
     "feucht": "humid",
     "Lüften nicht nötig": "No need to ventilate",
-    "Optimal": "Optimal"
+    "Optimal": "Optimal",
+    "Melder offline": "Detector offline",
+    "Gas": "Gas",
+    "Rauchmelder": "Smoke detectors",
+    "Wassermelder": "Water detectors",
+    "Keine Bewegungsmelder gefunden": "No motion sensors found",
+    "Keine Melder gefunden": "No detectors found",
+    "Wenn niemand zuhause ist": "When nobody is home",
+    "Bewegungsmelder": "Motion sensors",
+    "Meldet": "Reporting",
+    "Alles trocken": "All dry",
+    "Alles normal": "All normal",
+    "Rauchmelder offline": "Smoke detector offline",
+    "Wassermelder offline": "Water detector offline",
+    "Gasmelder": "Gas detectors",
+    "Solarerzeugung": "Solar production",
+    "Stromzähler": "Electricity meter",
+    "Gaszähler": "Gas meter",
+    "Kosten": "Cost",
+    "Grundgebühr": "Standing charge",
+    "Gesamtkosten": "Total cost",
+    "Strom und Gas": "Electricity and gas",
+    "Rausgestellt": "Put out",
+    "Müll ist rausgestellt": "Waste is put out",
+    "Kachel bis zur nächsten Abholung ausgeblendet": "Tile hidden until the next pickup",
+    "Update gesperrt": "Update blocked",
+    "Zu tun": "To do",
+    "Release-Notes": "Release notes",
+    "Software-Updates": "Software updates",
+    "✓ Freigegeben": "✓ Approved",
+    "erst lesen": "read first",
+    "automatisch": "automatic",
+    "automatische Updates": "automatic updates",
+    "Zurückholen": "Bring back",
+    "Höchsttemperatur": "Maximum temperature",
+    "Sommer": "Summer",
+    "Außerhalb der Heizzeit": "Outside the heating season",
+    "Ventilbewegung": "Valve exercise",
+    "Alle weit weg": "Everyone far away",
+    "Unterwegs in der Nähe": "Out nearby",
+    "Raum leer": "Room empty",
+    "Sensor ausgefallen": "Sensor failed",
+    "Früher Start": "Early start",
+    "Früher Stopp": "Early stop",
+    "Draußen warm": "Warm outside",
+    "Alle Tage": "All days",
+    "Werktage": "Workdays",
+    "Wochenende": "Weekend",
+    "Tagesprofile": "Day profiles",
+    "Gilt für jeden Tag mit diesem Profil": "Applies to every day with this profile",
+    "Kein aktives Profil an diesem Tag: der Raum hält den Frostschutz.": "No active profile on this day: the room keeps the frost protection.",
+    "Der Zeitplan kommt aus einem Zeitplan-Helfer und wird dort bearbeitet.": "The schedule comes from a schedule helper and is edited there.",
+    "Der Zeitplan hat einen Fehler, bitte in Smart Heating Control prüfen.": "The schedule has an error, please check it in Smart Heating Control.",
+    "Entscheidung": "Decision",
+    "Am Gerät eingestellt": "Set on the device",
+    "Bis zum nächsten Wechsel": "Until the next change",
+    "Wartet": "Waiting",
+    "Ein Profil braucht mindestens ein Zeitfenster": "A profile needs at least one time slot",
+    "Der Zeitplan wurde inzwischen geändert, bitte noch einmal bearbeiten": "The schedule has changed in the meantime, please edit it again",
+    "Neuerungen auf Englisch": "What's new, in English",
+    "Werktag": "Workday",
+    "Homeoffice": "Home office",
+    "Noch keine Geräte": "No devices yet",
+    "Für alle ausblenden": "Hide for everyone",
+    "Tage": "days",
+    "neue Folgen": "new episodes",
+    "1 neu": "1 new",
+    "Neu hinzugefügt": "Recently added",
+    "Fußboden": "Floor",
+    "Fußbodentemperatur": "Floor temperature",
+    "Anforderung": "Demand",
+    "Adaptives Licht": "Adaptive lighting",
+    "Adaptives Licht pausieren": "Pause adaptive lighting",
+    "Adaptives Licht fortsetzen": "Resume adaptive lighting"
   },
   "patterns": [
+    [
+      "^(\\d+) Rauchmelder offline$",
+      "{1} smoke detectors offline"
+    ],
+    [
+      "^(\\d+) Wassermelder offline$",
+      "{1} water detectors offline"
+    ],
+    [
+      "^(\\d+) Melder offline$",
+      "{1} detectors offline"
+    ],
+    [
+      "^(\\d+) Melder$",
+      "{1} detectors"
+    ],
     [
       "^Teilweise geschlossen · Ø (\\d+) %$",
       "Partly closed · Ø {1}%"
@@ -3201,11 +3284,11 @@
     ],
     [
       "^(.+) unscharf$",
-      "{1} disarmed"
+      "{=1} disarmed"
     ],
     [
       "^(.+) scharf · (.+)$",
-      "{1} armed · {2}"
+      "{=1} armed · {2}"
     ],
     [
       "^Wartet seit (.+)$",
@@ -3357,67 +3440,67 @@
     ],
     [
       "^(.+) Update verfügbar$",
-      "{1} update available"
+      "{=1} update available"
     ],
     [
       "^(.+) hat das Haus verlassen$",
-      "{1} left home"
+      "{=1} left home"
     ],
     [
       "^(.+) ist angekommen$",
-      "{1} arrived home"
+      "{=1} arrived home"
     ],
     [
       "^(.+) ist gekippt$",
-      "{1} is tilted"
+      "{=1} is tilted"
     ],
     [
       "^(.+) ist gleich fertig$",
-      "{1} is almost done"
+      "{=1} is almost done"
     ],
     [
       "^(.+) läuft$",
-      "{1} running"
+      "{=1} running"
     ],
     [
       "^(.+) hat geklingelt$",
-      "{1} rang the doorbell"
+      "{=1} rang the doorbell"
     ],
     [
       "^(.+) hat fertig gereinigt$",
-      "{1} finished cleaning"
+      "{=1} finished cleaning"
     ],
     [
       "^(.+) reinigt$",
-      "{1} cleaning"
+      "{=1} cleaning"
     ],
     [
       "^(.+) ist auf der Arbeit$",
-      "{1} is at work"
+      "{=1} is at work"
     ],
     [
       "^(.+) ist im (.+)$",
-      "{1} is at {2}"
+      "{=1} is at {=2}"
     ],
     [
       "^(.+) ist in der (.+)$",
-      "{1} is at {2}"
+      "{=1} is at {=2}"
     ],
     [
       "^(.+) ist am (.+)$",
-      "{1} is at {2}"
+      "{=1} is at {=2}"
     ],
     [
       "^(.+) ist bei (.+)$",
-      "{1} is at {2}"
+      "{=1} is at {=2}"
     ],
     [
       "^(.+) umgeschaltet auf (.+)$",
-      "{1} switched to {2}"
+      "{=1} switched to {2}"
     ],
     [
       "^(.+) aktiv · (Zuhause|Abwesend|Nacht|Urlaub|Bypass)$",
-      "{1} active · {2}"
+      "{=1} active · {2}"
     ],
     [
       "^Alarm scharf – (.+)$",
@@ -3425,43 +3508,43 @@
     ],
     [
       "^(.+) braucht Wasser$",
-      "{1} needs water"
+      "{=1} needs water"
     ],
     [
       "^(.+) steht zu nass$",
-      "{1} is too wet"
+      "{=1} is too wet"
     ],
     [
       "^(.+) braucht Dünger$",
-      "{1} needs fertilizer"
+      "{=1} needs fertilizer"
     ],
     [
       "^(.+) ist überdüngt$",
-      "{1} is over-fertilized"
+      "{=1} is over-fertilized"
     ],
     [
       "^(.+) braucht mehr Licht$",
-      "{1} needs more light"
+      "{=1} needs more light"
     ],
     [
       "^(.+) bekommt zu viel Sonne$",
-      "{1} gets too much sun"
+      "{=1} gets too much sun"
     ],
     [
       "^(.+) steht zu kalt$",
-      "{1} is too cold"
+      "{=1} is too cold"
     ],
     [
       "^(.+) steht zu warm$",
-      "{1} is too warm"
+      "{=1} is too warm"
     ],
     [
       "^(.+) steht in zu trockener Luft$",
-      "{1}: air too dry"
+      "{=1}: air too dry"
     ],
     [
       "^(.+) steht in zu feuchter Luft$",
-      "{1}: air too humid"
+      "{=1}: air too humid"
     ],
     [
       "^(\\d+) Reinigungen$",
@@ -3485,7 +3568,7 @@
     ],
     [
       "^(.+) entriegelt$",
-      "{1} unlocked"
+      "{=1} unlocked"
     ],
     [
       "^Gestern, (.+)$",
@@ -4077,7 +4160,7 @@
     ],
     [
       "^(.+) ist offen$",
-      "{1} is open"
+      "{=1} is open"
     ],
     [
       "^(.+) nachfüllen$",
@@ -4193,11 +4276,11 @@
     ],
     [
       "^(.+) ausgeschaltet$",
-      "{1} turned off"
+      "{=1} turned off"
     ],
     [
       "^(.+) ausgelöst$",
-      "{1} triggered"
+      "{=1} triggered"
     ],
     [
       "^Vor (\\d+) Min\\.$",
@@ -4425,11 +4508,11 @@
     ],
     [
       "^(.+) Akku fast leer$",
-      "{1} battery almost empty"
+      "{=1} battery almost empty"
     ],
     [
       "^(.+) Akku schwach$",
-      "{1} battery low"
+      "{=1} battery low"
     ],
     [
       "^(\\d+) Wiedergaben$",
@@ -5333,7 +5416,7 @@
     ],
     [
       "^(.+) braucht Aufmerksamkeit$",
-      "{1} needs attention"
+      "{=1} needs attention"
     ],
     [
       "^KI: 1 Breaking Change$",
@@ -5362,6 +5445,50 @@
     [
       "^Wohlfühlbereich (\\d+)–(\\d+) %$",
       "Comfort range {1}–{2}%"
+    ],
+    [
+      "^Strom (.+) · Gas (.+)$",
+      "Electricity {1} · Gas {2}"
+    ],
+    [
+      "^Strom (\\S*\\d\\S*(?: \\S+)?)$",
+      "Electricity {1}"
+    ],
+    [
+      "^Gas (\\S*\\d\\S*(?: \\S+)?)$",
+      "Gas {1}"
+    ],
+    [
+      "^geprüft (vor .+|gestern|gerade eben)$",
+      "checked {1}"
+    ],
+    [
+      "^✓ Freigegeben (vor .+|gestern|gerade eben)$",
+      "✓ Approved {1}"
+    ],
+    [
+      "^Update auf (.+)$",
+      "Update to {1}"
+    ],
+    [
+      "^Version (.+) übersprungen$",
+      "Version {1} skipped"
+    ],
+    [
+      "^Noch (\\d+) Std\\. (\\d+) Min\\. bis Sonnenaufgang$",
+      "{1} h {2} min until sunrise"
+    ],
+    [
+      "^Noch (\\d+) Min\\. bis Sonnenaufgang$",
+      "{1} min until sunrise"
+    ],
+    [
+      "^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) (\\d{1,2}:\\d\\d)$",
+      "{1} {2}"
+    ],
+    [
+      "^Wetterwarnung: (.+)$",
+      "Weather warning: {1}"
     ],
     [
       "^(\\d+) neu$",

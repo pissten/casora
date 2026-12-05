@@ -1,15 +1,5 @@
 {
   "exact": {
-    "Tage": "giorni",
-    "neue Folgen": "nuovi episodi",
-    "1 neu": "1 nuovo",
-    "Neu hinzugefügt": "Aggiunti di recente",
-    "Fußboden": "Pavimento",
-    "Fußbodentemperatur": "Temperatura del pavimento",
-    "Anforderung": "Richiesta",
-    "Adaptives Licht": "Illuminazione adattiva",
-    "Adaptives Licht pausieren": "Metti in pausa l'illuminazione adattiva",
-    "Adaptives Licht fortsetzen": "Riprendi l'illuminazione adattiva",
     "Nur ansehen": "Solo visualizzazione",
     "Nur ansehen – hier wird nichts geschaltet": "Solo visualizzazione – qui non si aziona nulla",
     "Alle Änderungen": "Tutte le modifiche",
@@ -70,6 +60,7 @@
     "Oder Modus wählen": "Oppure scegli una modalità",
     "Code eingeben": "Inserisci il codice",
     "Code falsch": "Codice errato",
+    "Erst Code eingeben": "Inserisci prima il codice",
     "Alarmanlage ausgeschaltet": "Allarme disattivato",
     "Die Alarmanlage wurde ausgelöst": "L'allarme è scattato",
     "Verlass das Haus oder brich ab": "Esci di casa o annulla",
@@ -380,6 +371,7 @@
     "Licht": "Luce",
     "Licht nicht erreichbar": "Luce non raggiungibile",
     "Licht offline": "Luce offline",
+    "Feuchte gut": "Umidità buona",
     "Luft gut": "Aria buona",
     "Luft zu feucht": "Aria troppo umida",
     "Luft zu trocken": "Aria troppo secca",
@@ -469,7 +461,7 @@
     "Saugt & wischt Raum": "Aspira e lava la stanza",
     "Schalte alle Lichter aus": "Spegni tutte le luci",
     "Scharfschaltung läuft": "Inserimento in corso",
-    "Schlafzimmer Fenster ist offen": "La finestra della camera da letto è aperta",
+    "Fenster ist offen": "La finestra è aperta",
     "Schließen": "Chiudi",
     "Zurück": "Indietro",
     "Schließt": "In chiusura",
@@ -1426,6 +1418,7 @@
     "Zum Dock": "Alla base",
     "Smart wählt Saugstärke und Wischen je Raum selbst.": "Smart sceglie da solo aspirazione e lavaggio per ogni stanza.",
     "Kein Bild": "Nessuna immagine",
+    "Zeichnet auf": "In registrazione",
     "Zu": "Chiudi",
     "Auf": "Apri",
     "Position": "Posizione",
@@ -1571,6 +1564,7 @@
     "Casora fragt alle 10 Minuten, die ersten Preise kommen gleich.": "Casora controlla ogni 10 minuti; i primi prezzi arrivano tra poco.",
     "Gerade keine offen": "Nessuno aperto ora",
     "Daten: Tankerkönig, CC BY 4.0": "Dati: Tankerkönig, CC BY 4.0",
+    "Daten: Fuel Prices": "Dati: Fuel Prices",
     "Umkreis": "Raggio",
     "bis": "fino a",
     "Ø pro Tag": "Ø al giorno",
@@ -2982,9 +2976,98 @@
     "Wohlfühlbereich": "Intervallo di comfort",
     "feucht": "umido",
     "Lüften nicht nötig": "Non serve arieggiare",
-    "Optimal": "Ottimale"
+    "Optimal": "Ottimale",
+    "Melder offline": "Rilevatore offline",
+    "Gas": "Gas",
+    "Rauchmelder": "Rilevatori di fumo",
+    "Wassermelder": "Rilevatori d’acqua",
+    "Keine Bewegungsmelder gefunden": "Nessun sensore di movimento trovato",
+    "Keine Melder gefunden": "Nessun rilevatore trovato",
+    "Wenn niemand zuhause ist": "Quando non c’è nessuno in casa",
+    "Bewegungsmelder": "Sensori di movimento",
+    "Meldet": "In allarme",
+    "Alles trocken": "Tutto asciutto",
+    "Alles normal": "Tutto normale",
+    "Rauchmelder offline": "Rilevatore di fumo offline",
+    "Wassermelder offline": "Rilevatore d’acqua offline",
+    "Gasmelder": "Rilevatori di gas",
+    "Solarerzeugung": "Produzione solare",
+    "Stromzähler": "Contatore elettrico",
+    "Gaszähler": "Contatore del gas",
+    "Kosten": "Costo",
+    "Grundgebühr": "Quota fissa",
+    "Gesamtkosten": "Costo totale",
+    "Strom und Gas": "Luce e gas",
+    "Rausgestellt": "Portato fuori",
+    "Müll ist rausgestellt": "Rifiuti portati fuori",
+    "Kachel bis zur nächsten Abholung ausgeblendet": "Scheda nascosta fino al prossimo ritiro",
+    "Update gesperrt": "Aggiornamento bloccato",
+    "Zu tun": "Da fare",
+    "Release-Notes": "Note di rilascio",
+    "Software-Updates": "Aggiornamenti software",
+    "✓ Freigegeben": "✓ Approvato",
+    "erst lesen": "leggere prima",
+    "automatisch": "automatico",
+    "automatische Updates": "aggiornamenti automatici",
+    "Zurückholen": "Ripristina",
+    "Höchsttemperatur": "Temperatura massima",
+    "Sommer": "Estate",
+    "Außerhalb der Heizzeit": "Fuori stagione di riscaldamento",
+    "Ventilbewegung": "Esercizio valvole",
+    "Alle weit weg": "Tutti lontani",
+    "Unterwegs in der Nähe": "Fuori, nelle vicinanze",
+    "Raum leer": "Stanza vuota",
+    "Sensor ausgefallen": "Sensore guasto",
+    "Früher Start": "Avvio anticipato",
+    "Früher Stopp": "Arresto anticipato",
+    "Draußen warm": "Caldo fuori",
+    "Alle Tage": "Tutti i giorni",
+    "Werktage": "Giorni feriali",
+    "Wochenende": "Fine settimana",
+    "Tagesprofile": "Profili giornalieri",
+    "Gilt für jeden Tag mit diesem Profil": "Vale per ogni giorno con questo profilo",
+    "Kein aktives Profil an diesem Tag: der Raum hält den Frostschutz.": "Nessun profilo attivo in questo giorno: la stanza mantiene la protezione antigelo.",
+    "Der Zeitplan kommt aus einem Zeitplan-Helfer und wird dort bearbeitet.": "Il programma proviene da un aiutante di programmazione e si modifica lì.",
+    "Der Zeitplan hat einen Fehler, bitte in Smart Heating Control prüfen.": "Il programma ha un errore, controllalo in Smart Heating Control.",
+    "Entscheidung": "Decisione",
+    "Am Gerät eingestellt": "Impostato sul dispositivo",
+    "Bis zum nächsten Wechsel": "Fino al prossimo cambio",
+    "Wartet": "In attesa",
+    "Ein Profil braucht mindestens ein Zeitfenster": "Un profilo ha bisogno di almeno una fascia",
+    "Der Zeitplan wurde inzwischen geändert, bitte noch einmal bearbeiten": "Il programma è cambiato nel frattempo, modificalo di nuovo",
+    "Neuerungen auf Englisch": "Novità in inglese",
+    "Werktag": "Giorno feriale",
+    "Homeoffice": "Smart working",
+    "Noch keine Geräte": "Ancora nessun dispositivo",
+    "Für alle ausblenden": "Nascondi per tutti",
+    "Tage": "giorni",
+    "neue Folgen": "nuovi episodi",
+    "1 neu": "1 nuovo",
+    "Neu hinzugefügt": "Aggiunti di recente",
+    "Fußboden": "Pavimento",
+    "Fußbodentemperatur": "Temperatura del pavimento",
+    "Anforderung": "Richiesta",
+    "Adaptives Licht": "Illuminazione adattiva",
+    "Adaptives Licht pausieren": "Metti in pausa l'illuminazione adattiva",
+    "Adaptives Licht fortsetzen": "Riprendi l'illuminazione adattiva"
   },
   "patterns": [
+    [
+      "^(\\d+) Rauchmelder offline$",
+      "{1} rilevatori di fumo offline"
+    ],
+    [
+      "^(\\d+) Wassermelder offline$",
+      "{1} rilevatori d’acqua offline"
+    ],
+    [
+      "^(\\d+) Melder offline$",
+      "{1} rilevatori offline"
+    ],
+    [
+      "^(\\d+) Melder$",
+      "{1} rilevatori"
+    ],
     [
       "^Teilweise geschlossen · Ø (\\d+) %$",
       "Parzialmente chiuso · Ø {1}%"
@@ -3219,11 +3302,11 @@
     ],
     [
       "^(.+) unscharf$",
-      "{1} disinserito"
+      "{=1} disinserito"
     ],
     [
       "^(.+) scharf · (.+)$",
-      "{1} inserito · {2}"
+      "{=1} inserito · {2}"
     ],
     [
       "^Wartet seit (.+)$",
@@ -3375,67 +3458,67 @@
     ],
     [
       "^(.+) Update verfügbar$",
-      "Aggiornamento di {1} disponibile"
+      "Aggiornamento di {=1} disponibile"
     ],
     [
       "^(.+) hat das Haus verlassen$",
-      "{1} ha lasciato casa"
+      "{=1} ha lasciato casa"
     ],
     [
       "^(.+) ist angekommen$",
-      "{1} è arrivato a casa"
+      "{=1} è arrivato a casa"
     ],
     [
       "^(.+) ist gekippt$",
-      "{1} è a ribalta"
+      "{=1} è a ribalta"
     ],
     [
       "^(.+) ist gleich fertig$",
-      "{1} sta per finire"
+      "{=1} sta per finire"
     ],
     [
       "^(.+) läuft$",
-      "{1} in funzione"
+      "{=1} in funzione"
     ],
     [
       "^(.+) hat geklingelt$",
-      "{1} ha suonato al campanello"
+      "{=1} ha suonato al campanello"
     ],
     [
       "^(.+) hat fertig gereinigt$",
-      "{1} ha finito di pulire"
+      "{=1} ha finito di pulire"
     ],
     [
       "^(.+) reinigt$",
-      "{1} sta pulendo"
+      "{=1} sta pulendo"
     ],
     [
       "^(.+) ist auf der Arbeit$",
-      "{1} è al lavoro"
+      "{=1} è al lavoro"
     ],
     [
       "^(.+) ist im (.+)$",
-      "{1} è in {2}"
+      "{=1} è in {=2}"
     ],
     [
       "^(.+) ist in der (.+)$",
-      "{1} è a {2}"
+      "{=1} è a {=2}"
     ],
     [
       "^(.+) ist am (.+)$",
-      "{1} è a {2}"
+      "{=1} è a {=2}"
     ],
     [
       "^(.+) ist bei (.+)$",
-      "{1} è da {2}"
+      "{=1} è da {=2}"
     ],
     [
       "^(.+) umgeschaltet auf (.+)$",
-      "{1} passato a {2}"
+      "{=1} passato a {2}"
     ],
     [
       "^(.+) aktiv · (Zuhause|Abwesend|Nacht|Urlaub|Bypass)$",
-      "{1} attivo · {2}"
+      "{=1} attivo · {2}"
     ],
     [
       "^Alarm scharf – (.+)$",
@@ -3443,43 +3526,43 @@
     ],
     [
       "^(.+) braucht Wasser$",
-      "{1} ha bisogno d'acqua"
+      "{=1} ha bisogno d'acqua"
     ],
     [
       "^(.+) steht zu nass$",
-      "{1} è troppo bagnata"
+      "{=1} è troppo bagnata"
     ],
     [
       "^(.+) braucht Dünger$",
-      "{1} ha bisogno di concime"
+      "{=1} ha bisogno di concime"
     ],
     [
       "^(.+) ist überdüngt$",
-      "{1} ha troppo concime"
+      "{=1} ha troppo concime"
     ],
     [
       "^(.+) braucht mehr Licht$",
-      "{1} ha bisogno di più luce"
+      "{=1} ha bisogno di più luce"
     ],
     [
       "^(.+) bekommt zu viel Sonne$",
-      "{1} prende troppo sole"
+      "{=1} prende troppo sole"
     ],
     [
       "^(.+) steht zu kalt$",
-      "{1} ha troppo freddo"
+      "{=1} ha troppo freddo"
     ],
     [
       "^(.+) steht zu warm$",
-      "{1} ha troppo caldo"
+      "{=1} ha troppo caldo"
     ],
     [
       "^(.+) steht in zu trockener Luft$",
-      "{1}: aria troppo secca"
+      "{=1}: aria troppo secca"
     ],
     [
       "^(.+) steht in zu feuchter Luft$",
-      "{1}: aria troppo umida"
+      "{=1}: aria troppo umida"
     ],
     [
       "^(\\d+) Reinigungen$",
@@ -3503,7 +3586,7 @@
     ],
     [
       "^(.+) entriegelt$",
-      "{1} sbloccata"
+      "{=1} sbloccata"
     ],
     [
       "^Gestern, (.+)$",
@@ -4095,7 +4178,7 @@
     ],
     [
       "^(.+) ist offen$",
-      "{1} è aperta"
+      "{=1} è aperta"
     ],
     [
       "^(.+) nachfüllen$",
@@ -4211,11 +4294,11 @@
     ],
     [
       "^(.+) ausgeschaltet$",
-      "{1} spento"
+      "{=1} spento"
     ],
     [
       "^(.+) ausgelöst$",
-      "{1} attivato"
+      "{=1} attivato"
     ],
     [
       "^Vor (\\d+) Min\\.$",
@@ -4443,11 +4526,11 @@
     ],
     [
       "^(.+) Akku fast leer$",
-      "{1} batteria quasi esaurita"
+      "{=1} batteria quasi esaurita"
     ],
     [
       "^(.+) Akku schwach$",
-      "{1} batteria scarica"
+      "{=1} batteria scarica"
     ],
     [
       "^(\\d+) Wiedergaben$",
@@ -5351,7 +5434,7 @@
     ],
     [
       "^(.+) braucht Aufmerksamkeit$",
-      "{1} richiede attenzione"
+      "{=1} richiede attenzione"
     ],
     [
       "^KI: 1 Breaking Change$",
@@ -5380,6 +5463,50 @@
     [
       "^Wohlfühlbereich (\\d+)–(\\d+) %$",
       "Intervallo di comfort {1}–{2} %"
+    ],
+    [
+      "^Strom (.+) · Gas (.+)$",
+      "Elettricità {1} · Gas {2}"
+    ],
+    [
+      "^Strom (\\S*\\d\\S*(?: \\S+)?)$",
+      "Elettricità {1}"
+    ],
+    [
+      "^Gas (\\S*\\d\\S*(?: \\S+)?)$",
+      "Gas {1}"
+    ],
+    [
+      "^geprüft (vor .+|gestern|gerade eben)$",
+      "controllato {1}"
+    ],
+    [
+      "^✓ Freigegeben (vor .+|gestern|gerade eben)$",
+      "✓ Approvato {1}"
+    ],
+    [
+      "^Update auf (.+)$",
+      "Aggiornamento a {1}"
+    ],
+    [
+      "^Version (.+) übersprungen$",
+      "Versione {1} saltata"
+    ],
+    [
+      "^Noch (\\d+) Std\\. (\\d+) Min\\. bis Sonnenaufgang$",
+      "Ancora {1} h {2} min all’alba"
+    ],
+    [
+      "^Noch (\\d+) Min\\. bis Sonnenaufgang$",
+      "Ancora {1} min all’alba"
+    ],
+    [
+      "^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) (\\d{1,2}:\\d\\d)$",
+      "{1} {2}"
+    ],
+    [
+      "^Wetterwarnung: (.+)$",
+      "Allerta meteo: {1}"
     ],
     [
       "^(\\d+) neu$",

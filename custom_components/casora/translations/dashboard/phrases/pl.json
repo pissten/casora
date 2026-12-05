@@ -1,15 +1,5 @@
 {
   "exact": {
-    "Tage": "dni",
-    "neue Folgen": "nowe odcinki",
-    "1 neu": "1 nowy",
-    "Neu hinzugefügt": "Ostatnio dodane",
-    "Fußboden": "Podłoga",
-    "Fußbodentemperatur": "Temperatura podłogi",
-    "Anforderung": "Zapotrzebowanie",
-    "Adaptives Licht": "Oświetlenie adaptacyjne",
-    "Adaptives Licht pausieren": "Wstrzymaj oświetlenie adaptacyjne",
-    "Adaptives Licht fortsetzen": "Wznów oświetlenie adaptacyjne",
     "Nur ansehen": "Tylko podgląd",
     "Nur ansehen – hier wird nichts geschaltet": "Tylko podgląd – tutaj nic się nie przełącza",
     "Alle Änderungen": "Wszystkie zmiany",
@@ -70,6 +60,7 @@
     "Oder Modus wählen": "Lub wybierz tryb",
     "Code eingeben": "Wpisz kod",
     "Code falsch": "Błędny kod",
+    "Erst Code eingeben": "Najpierw wpisz kod",
     "Alarmanlage ausgeschaltet": "Alarm wyłączony",
     "Die Alarmanlage wurde ausgelöst": "Alarm został uruchomiony",
     "Verlass das Haus oder brich ab": "Wyjdź z domu lub anuluj",
@@ -380,6 +371,7 @@
     "Licht": "Światło",
     "Licht nicht erreichbar": "Światło bez połączenia",
     "Licht offline": "Światło offline",
+    "Feuchte gut": "Wilgotność dobra",
     "Luft gut": "Powietrze dobre",
     "Luft zu feucht": "Powietrze za wilgotne",
     "Luft zu trocken": "Powietrze za suche",
@@ -469,7 +461,7 @@
     "Saugt & wischt Raum": "Odkurza i mopuje pokój",
     "Schalte alle Lichter aus": "Wyłącz wszystkie światła",
     "Scharfschaltung läuft": "Uzbrajanie",
-    "Schlafzimmer Fenster ist offen": "Okno w sypialni jest otwarte",
+    "Fenster ist offen": "Okno jest otwarte",
     "Schließen": "Zamknij",
     "Zurück": "Wstecz",
     "Schließt": "Zamyka się",
@@ -1426,6 +1418,7 @@
     "Zum Dock": "Do stacji",
     "Smart wählt Saugstärke und Wischen je Raum selbst.": "Smart sam dobiera moc ssania i mopowanie dla każdego pokoju.",
     "Kein Bild": "Brak obrazu",
+    "Zeichnet auf": "Nagrywanie",
     "Zu": "Zamknij",
     "Auf": "Otwórz",
     "Position": "Pozycja",
@@ -1571,6 +1564,7 @@
     "Casora fragt alle 10 Minuten, die ersten Preise kommen gleich.": "Casora pyta co 10 minut, pierwsze ceny pojawią się zaraz.",
     "Gerade keine offen": "Teraz żadna nie jest otwarta",
     "Daten: Tankerkönig, CC BY 4.0": "Dane: Tankerkönig, CC BY 4.0",
+    "Daten: Fuel Prices": "Dane: Fuel Prices",
     "Umkreis": "Promień",
     "bis": "do",
     "Ø pro Tag": "Ø dziennie",
@@ -2982,9 +2976,98 @@
     "Wohlfühlbereich": "Zakres komfortu",
     "feucht": "wilgotno",
     "Lüften nicht nötig": "Wietrzenie niepotrzebne",
-    "Optimal": "Optymalnie"
+    "Optimal": "Optymalnie",
+    "Melder offline": "Czujnik offline",
+    "Gas": "Gaz",
+    "Rauchmelder": "Czujniki dymu",
+    "Wassermelder": "Czujniki wody",
+    "Keine Bewegungsmelder gefunden": "Nie znaleziono czujników ruchu",
+    "Keine Melder gefunden": "Nie znaleziono czujników",
+    "Wenn niemand zuhause ist": "Gdy nikogo nie ma w domu",
+    "Bewegungsmelder": "Czujniki ruchu",
+    "Meldet": "Zgłasza",
+    "Alles trocken": "Wszędzie sucho",
+    "Alles normal": "Wszystko w normie",
+    "Rauchmelder offline": "Czujnik dymu offline",
+    "Wassermelder offline": "Czujnik wody offline",
+    "Gasmelder": "Czujniki gazu",
+    "Solarerzeugung": "Produkcja solarna",
+    "Stromzähler": "Licznik prądu",
+    "Gaszähler": "Licznik gazu",
+    "Kosten": "Koszt",
+    "Grundgebühr": "Opłata stała",
+    "Gesamtkosten": "Koszt całkowity",
+    "Strom und Gas": "Prąd i gaz",
+    "Rausgestellt": "Wystawione",
+    "Müll ist rausgestellt": "Śmieci są wystawione",
+    "Kachel bis zur nächsten Abholung ausgeblendet": "Kafelek ukryty do następnego odbioru",
+    "Update gesperrt": "Aktualizacja zablokowana",
+    "Zu tun": "Do zrobienia",
+    "Release-Notes": "Informacje o wydaniu",
+    "Software-Updates": "Aktualizacje oprogramowania",
+    "✓ Freigegeben": "✓ Zatwierdzono",
+    "erst lesen": "najpierw przeczytaj",
+    "automatisch": "automatycznie",
+    "automatische Updates": "automatyczne aktualizacje",
+    "Zurückholen": "Przywróć",
+    "Höchsttemperatur": "Temperatura maksymalna",
+    "Sommer": "Lato",
+    "Außerhalb der Heizzeit": "Poza sezonem grzewczym",
+    "Ventilbewegung": "Ćwiczenie zaworów",
+    "Alle weit weg": "Wszyscy daleko",
+    "Unterwegs in der Nähe": "Poza domem, w pobliżu",
+    "Raum leer": "Pokój pusty",
+    "Sensor ausgefallen": "Czujnik nie działa",
+    "Früher Start": "Wczesny start",
+    "Früher Stopp": "Wczesne zatrzymanie",
+    "Draußen warm": "Ciepło na zewnątrz",
+    "Alle Tage": "Wszystkie dni",
+    "Werktage": "Dni robocze",
+    "Wochenende": "Weekend",
+    "Tagesprofile": "Lista profili",
+    "Gilt für jeden Tag mit diesem Profil": "Dotyczy każdego dnia z tym profilem",
+    "Kein aktives Profil an diesem Tag: der Raum hält den Frostschutz.": "Brak aktywnego profilu w tym dniu: pokój utrzymuje ochronę przed zamarzaniem.",
+    "Der Zeitplan kommt aus einem Zeitplan-Helfer und wird dort bearbeitet.": "Harmonogram pochodzi z pomocnika harmonogramu i jest tam edytowany.",
+    "Der Zeitplan hat einen Fehler, bitte in Smart Heating Control prüfen.": "Harmonogram zawiera błąd, sprawdź go w Smart Heating Control.",
+    "Entscheidung": "Decyzja",
+    "Am Gerät eingestellt": "Ustawione na urządzeniu",
+    "Bis zum nächsten Wechsel": "Do następnej zmiany",
+    "Wartet": "Czeka",
+    "Ein Profil braucht mindestens ein Zeitfenster": "Profil potrzebuje co najmniej jednego przedziału",
+    "Der Zeitplan wurde inzwischen geändert, bitte noch einmal bearbeiten": "Harmonogram zmienił się w międzyczasie, edytuj go ponownie",
+    "Neuerungen auf Englisch": "Nowości po angielsku",
+    "Werktag": "Dzień roboczy",
+    "Homeoffice": "Praca zdalna",
+    "Noch keine Geräte": "Jeszcze brak urządzeń",
+    "Für alle ausblenden": "Ukryj dla wszystkich",
+    "Tage": "dni",
+    "neue Folgen": "nowe odcinki",
+    "1 neu": "1 nowy",
+    "Neu hinzugefügt": "Ostatnio dodane",
+    "Fußboden": "Podłoga",
+    "Fußbodentemperatur": "Temperatura podłogi",
+    "Anforderung": "Zapotrzebowanie",
+    "Adaptives Licht": "Oświetlenie adaptacyjne",
+    "Adaptives Licht pausieren": "Wstrzymaj oświetlenie adaptacyjne",
+    "Adaptives Licht fortsetzen": "Wznów oświetlenie adaptacyjne"
   },
   "patterns": [
+    [
+      "^(\\d+) Rauchmelder offline$",
+      "Czujniki dymu offline: {1}"
+    ],
+    [
+      "^(\\d+) Wassermelder offline$",
+      "Czujniki wody offline: {1}"
+    ],
+    [
+      "^(\\d+) Melder offline$",
+      "Czujniki offline: {1}"
+    ],
+    [
+      "^(\\d+) Melder$",
+      "Czujniki: {1}"
+    ],
     [
       "^Teilweise geschlossen · Ø (\\d+) %$",
       "Częściowo zamknięte · Ø {1}%"
@@ -2999,7 +3082,7 @@
     ],
     [
       "^Gilt für alle (\\d+)$",
-      "Dotyczy wszystkich ({1})"
+      "Wszystkie ({1})"
     ],
     [
       "^Bauteil (\\d+) %$",
@@ -3219,11 +3302,11 @@
     ],
     [
       "^(.+) unscharf$",
-      "{1} rozbrojony"
+      "{=1} rozbrojony"
     ],
     [
       "^(.+) scharf · (.+)$",
-      "{1} uzbrojony · {2}"
+      "{=1} uzbrojony · {2}"
     ],
     [
       "^Wartet seit (.+)$",
@@ -3375,67 +3458,67 @@
     ],
     [
       "^(.+) Update verfügbar$",
-      "Dostępna aktualizacja: {1}"
+      "Dostępna aktualizacja: {=1}"
     ],
     [
       "^(.+) hat das Haus verlassen$",
-      "{1} – wyjście z domu"
+      "{=1} – wyjście z domu"
     ],
     [
       "^(.+) ist angekommen$",
-      "{1} – powrót do domu"
+      "{=1} – powrót do domu"
     ],
     [
       "^(.+) ist gekippt$",
-      "{1} uchylone"
+      "{=1} uchylone"
     ],
     [
       "^(.+) ist gleich fertig$",
-      "{1} zaraz skończy"
+      "{=1} zaraz skończy"
     ],
     [
       "^(.+) läuft$",
-      "{1} pracuje"
+      "{=1} pracuje"
     ],
     [
       "^(.+) hat geklingelt$",
-      "{1} dzwoni do drzwi"
+      "{=1} dzwoni do drzwi"
     ],
     [
       "^(.+) hat fertig gereinigt$",
-      "{1}: sprzątanie zakończone"
+      "{=1}: sprzątanie zakończone"
     ],
     [
       "^(.+) reinigt$",
-      "{1} sprząta"
+      "{=1} sprząta"
     ],
     [
       "^(.+) ist auf der Arbeit$",
-      "{1} w pracy"
+      "{=1} w pracy"
     ],
     [
       "^(.+) ist im (.+)$",
-      "{1}: {2}"
+      "{=1}: {=2}"
     ],
     [
       "^(.+) ist in der (.+)$",
-      "{1}: {2}"
+      "{=1}: {=2}"
     ],
     [
       "^(.+) ist am (.+)$",
-      "{1}: {2}"
+      "{=1}: {=2}"
     ],
     [
       "^(.+) ist bei (.+)$",
-      "{1}: {2}"
+      "{=1}: {=2}"
     ],
     [
       "^(.+) umgeschaltet auf (.+)$",
-      "{1} przełączono na {2}"
+      "{=1} przełączono na {2}"
     ],
     [
       "^(.+) aktiv · (Zuhause|Abwesend|Nacht|Urlaub|Bypass)$",
-      "{1} aktywny · {2}"
+      "{=1} aktywny · {2}"
     ],
     [
       "^Alarm scharf – (.+)$",
@@ -3443,43 +3526,43 @@
     ],
     [
       "^(.+) braucht Wasser$",
-      "{1} potrzebuje wody"
+      "{=1} potrzebuje wody"
     ],
     [
       "^(.+) steht zu nass$",
-      "{1} ma za dużo wody"
+      "{=1} ma za dużo wody"
     ],
     [
       "^(.+) braucht Dünger$",
-      "{1} potrzebuje nawozu"
+      "{=1} potrzebuje nawozu"
     ],
     [
       "^(.+) ist überdüngt$",
-      "{1} ma za dużo nawozu"
+      "{=1} ma za dużo nawozu"
     ],
     [
       "^(.+) braucht mehr Licht$",
-      "{1} potrzebuje więcej światła"
+      "{=1} potrzebuje więcej światła"
     ],
     [
       "^(.+) bekommt zu viel Sonne$",
-      "{1} ma za dużo słońca"
+      "{=1} ma za dużo słońca"
     ],
     [
       "^(.+) steht zu kalt$",
-      "{1}: za zimno"
+      "{=1}: za zimno"
     ],
     [
       "^(.+) steht zu warm$",
-      "{1}: za ciepło"
+      "{=1}: za ciepło"
     ],
     [
       "^(.+) steht in zu trockener Luft$",
-      "{1}: powietrze za suche"
+      "{=1}: powietrze za suche"
     ],
     [
       "^(.+) steht in zu feuchter Luft$",
-      "{1}: powietrze za wilgotne"
+      "{=1}: powietrze za wilgotne"
     ],
     [
       "^(\\d+) Reinigungen$",
@@ -3503,7 +3586,7 @@
     ],
     [
       "^(.+) entriegelt$",
-      "{1} odblokowane"
+      "{=1} odblokowane"
     ],
     [
       "^Gestern, (.+)$",
@@ -4095,7 +4178,7 @@
     ],
     [
       "^(.+) ist offen$",
-      "{1} otwarte"
+      "{=1} otwarte"
     ],
     [
       "^(.+) nachfüllen$",
@@ -4211,11 +4294,11 @@
     ],
     [
       "^(.+) ausgeschaltet$",
-      "{1} wyłączono"
+      "{=1} wyłączono"
     ],
     [
       "^(.+) ausgelöst$",
-      "{1} wyzwolony"
+      "{=1} wyzwolony"
     ],
     [
       "^Vor (\\d+) Min\\.$",
@@ -4443,11 +4526,11 @@
     ],
     [
       "^(.+) Akku fast leer$",
-      "{1}: bateria prawie pusta"
+      "{=1}: bateria prawie pusta"
     ],
     [
       "^(.+) Akku schwach$",
-      "{1}: słaba bateria"
+      "{=1}: słaba bateria"
     ],
     [
       "^(\\d+) Wiedergaben$",
@@ -5351,7 +5434,7 @@
     ],
     [
       "^(.+) braucht Aufmerksamkeit$",
-      "{1} wymaga uwagi"
+      "{=1} wymaga uwagi"
     ],
     [
       "^KI: 1 Breaking Change$",
@@ -5380,6 +5463,50 @@
     [
       "^Wohlfühlbereich (\\d+)–(\\d+) %$",
       "Zakres komfortu {1}–{2} %"
+    ],
+    [
+      "^Strom (.+) · Gas (.+)$",
+      "Prąd {1} · Gaz {2}"
+    ],
+    [
+      "^Strom (\\S*\\d\\S*(?: \\S+)?)$",
+      "Prąd {1}"
+    ],
+    [
+      "^Gas (\\S*\\d\\S*(?: \\S+)?)$",
+      "Gaz {1}"
+    ],
+    [
+      "^geprüft (vor .+|gestern|gerade eben)$",
+      "sprawdzono {1}"
+    ],
+    [
+      "^✓ Freigegeben (vor .+|gestern|gerade eben)$",
+      "✓ Zatwierdzono {1}"
+    ],
+    [
+      "^Update auf (.+)$",
+      "Aktualizacja do {1}"
+    ],
+    [
+      "^Version (.+) übersprungen$",
+      "Pominięto wersję {1}"
+    ],
+    [
+      "^Noch (\\d+) Std\\. (\\d+) Min\\. bis Sonnenaufgang$",
+      "Jeszcze {1} godz. {2} min do wschodu słońca"
+    ],
+    [
+      "^Noch (\\d+) Min\\. bis Sonnenaufgang$",
+      "Jeszcze {1} min do wschodu słońca"
+    ],
+    [
+      "^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) (\\d{1,2}:\\d\\d)$",
+      "{1} {2}"
+    ],
+    [
+      "^Wetterwarnung: (.+)$",
+      "Ostrzeżenie pogodowe: {1}"
     ],
     [
       "^(\\d+) neu$",

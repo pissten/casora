@@ -272,7 +272,7 @@
     + '.sw button[aria-selected=true]{background:var(--casora-soft-seg-on,#FFFDF9);color:var(--casora-soft-seg-on-ink,var(--cink));box-shadow:var(--casora-soft-seg-on-shadow,none)}'
     + '@media (hover:hover){.sw button[aria-selected=false]:hover{background:var(--casora-soft-row-hover,rgba(140,115,90,.11))}}'
     + '.sw button:focus-visible,svg:focus-visible{outline:2px solid var(--cacc);outline-offset:2px}'
-    + 'i{width:8px;height:8px;border-radius:50%;flex:none}.lg{display:flex;gap:14px;padding:0 var(--casora-chart-inset,6px) 6px;font-size:12px;color:var(--cink2)}.lg span{display:flex;align-items:center;gap:6px}.lv{font-weight:600;color:var(--cink);font-variant-numeric:tabular-nums}.lv:empty{display:none}'
+    + 'i{width:8px;height:8px;border-radius:50%;flex:none}.lg{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 var(--casora-chart-inset,6px) 6px;font-size:12px;color:var(--cink2)}.lg span{display:flex;align-items:center;gap:6px}.lv{font-weight:600;color:var(--cink);font-variant-numeric:tabular-nums}.lv:empty{display:none}'
     + 'svg{display:block;width:100%;overflow:visible;touch-action:pan-y;outline:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}'
     + 'text{font-size:11px;font-weight:500;fill:var(--cink3);font-variant-numeric:tabular-nums}.no{font-size:13px;fill:var(--cink3)}'
     + '.srt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}'
@@ -351,8 +351,10 @@
     }
     _load(force) {
       var c = this._c, h = this._h;
-      if (c && (c.points || c.stack)) { this._draw(); return; }
-      if (!c || !h || !h.connection || !c.series.length || !this.isConnected) { this._draw(); return; }
+      // Nothing to fetch: drawn now, and (like fetched data) looked at again in five minutes. Without the time
+      // stamp the hass setter came here on every state change in the house and rebuilt the whole chart (#227).
+      if (c && (c.points || c.stack)) { this._at = Date.now(); this._draw(); return; }
+      if (!c || !h || !h.connection || !c.series.length || !this.isConnected) { this._at = Date.now(); this._draw(); return; }
       var src = this._src(), per = this._per();
       var ids = c.series.map(function (s) { return s.entity; }).filter(function (e, i, a) { return a.indexOf(e) === i; });
       var key = c.series.map(rawKey).join(',') + '|' + c.span + '|' + src + '|' + (c.agg || '') + '|' + per + (c.kind === 'bar' || c.kind === 'heat' ? '|' + c.kind : '');

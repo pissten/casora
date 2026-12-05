@@ -304,9 +304,9 @@ window.CASORA_TILE_TYPES = [
         hint: "Optional. Another camera or image entity whose picture the tile shows. Without it, Casora uses a snapshot entity of the same camera if there is one (e.g. Reolink snapshots), otherwise this camera. The popup always shows this camera live." },
       // "Refresh image" (1.2.1): polling interval of the still image as a tile setting (casora-core.js casoraCamRefresh).
       { key: "refresh_s", label: "Refresh image", type: "select", advanced: true, tileLevel: true,
-        options: ["5", "", "30", "60"],
-        optionLabels: { "5": "Every 5 seconds", "": "Every 10 seconds", "30": "Every 30 seconds", "60": "Every 60 seconds" },
-        hint: "How often the tile fetches a new still image while it is visible. The tile says \"Up to date\" while the picture is fresh and shows its age in the warning color when the camera stops delivering." },
+        options: ["5", "", "30", "60", "0"],
+        optionLabels: { "5": "Every 5 seconds", "": "Every 10 seconds", "30": "Every 30 seconds", "60": "Every 60 seconds", "0": "Never" },
+        hint: "How often the tile fetches a new still image while it is visible. The tile says \"Up to date\" while the picture is fresh and shows its age in the warning color when the camera stops delivering. “Never” fetches one picture when the tile appears and then leaves the camera alone, for battery cameras." },
       { key: "alert_window_minutes", label: "Recent activity (minutes)", type: "number", advanced: true, group: "Popup",
         placeholder: "5", hint: "A dot marks a camera with activity in this window." },
       { key: "show_stream_variants", label: "Show stream variants", type: "bool", advanced: true, group: "Popup",
@@ -325,14 +325,20 @@ window.CASORA_TILE_TYPES = [
     classes: ["safety"], accept: "weather_warning",
     icon: "attention2", color: "var(--casora-color-orange, #FF9F0A)", fields: [
       ICON,
-      { key: "sensors", type: "list", label: "Warning sensors", domains: ["binary_sensor", "sensor"], classes: ["safety"], accept: "weather_warning",
+      { key: "sensors", type: "list", sortable: false, label: "Warning sensors", domains: ["binary_sensor", "sensor"], classes: ["safety"], accept: "weather_warning",
         placeholder: "Add a warning sensor", hint: "E.g. the NINA or Meteoalarm warnings or the DWD warning level for your town. The other warnings of the same device come along by themselves." },
       { ...TITLE, placeholder: "Warnings" },
     ] },
   { id: "casora_solar_tip", label: "Solar tip", template: "casora_solar_tip", domains: ["binary_sensor"], ownData: true,
     icon: "sun", color: "var(--casora-color-yellow, #FFCC00)", fields: [ICON, TITLE] },
+  // #235: on an outdoor room's page the popup charts the house's outdoor sensors and the room area's own; outdoor_sensors
+  // adds sensors by hand (a garden whose sensors sit in no area or another one).
   { id: "casora_vent", label: "Room climate", template: "casora_vent", domains: ["binary_sensor", "sensor"], ownData: true,
-    icon: "wind", color: "var(--casora-color-teal, #00C3D0)", fields: [ICON, TITLE] },
+    icon: "wind", color: "var(--casora-color-teal, #00C3D0)", fields: [ICON, TITLE,
+      { key: "outdoor_sensors", type: "list", label: "More outdoor sensors", domains: ["sensor"], classes: ["temperature"],
+        placeholder: "Add a temperature sensor",
+        hint: "For a garden, terrace or balcony: these temperature sensors join the chart in the popup, with the sensors of the room's area." },
+    ] },
   // E05 (test 2): the tile finds its bins and calendar itself. The calendar is the one field a newcomer needs, so it
   // comes first; the optional bin sensor sits under More and lists only waste sensors (accept "waste"), not every sensor.
   { id: "casora_trash", label: "Waste collection", template: "casora_trash", domains: ["sensor"], ownData: true,
@@ -493,8 +499,26 @@ window.CASORA_TILE_TYPES = [
     onlyIf: (hass) => !!(hass && hass.states && Object.keys(hass.states).some((id) => id.startsWith("sensor.")
       && ((hass.states[id].attributes || {}).device_class === "carbon_monoxide"))),
     community: { desc: "Carbon monoxide in ppm on the tile, the symbol in the color of its level: green, from 30 ppm yellow, from 50 orange, from 100 red. The popup shows the value in a ring with the four levels, the history of 24 hours and 7 days, what to do when it rises and when it was last raised, plus battery, self-test and alarm of the detector. For every CO sensor, e.g. Matter smoke and CO alarms.",
-      darkShots: true },
+      // The dark tile shot was taken mid-animation (Prüfrunde u02-13): only the popup has a dark image for now.
+      darkShots: "popup" },
     fields: [ICON, TITLE_NAME] },
+  // Smart meter (community card, card request 208): a smart meter's daily counters (Hildebrand Glow, Octopus Energy …):
+  // electricity and gas consumption (energy) and cost (monetary), standing charge and the day's total, found on the tile's
+  // integration (casoraSmartMeterFind in 00-finder.js). Tile: today's cost (or usage) of electricity and gas; popup: a day,
+  // week or month of usage and cost from the long-term statistics, with a chart (scripts/local/50-smart-meter.js).
+  { id: "casora_smart_meter", label: "Smart meter", template: "casora_smart_meter", domains: ["sensor"], classes: ["energy", "monetary", "gas"],
+    icon: "energy", color: "var(--casora-color-yellow, #FFD60A)", entityLabel: "Meter sensor", entityPlaceholder: "Your smart meter's sensor",
+    onlyIf: (hass) => !!(window.casoraSmartMeterFind && window.casoraSmartMeterFind.present(hass)),
+    community: { desc: "Today's electricity and gas cost side by side on the tile, or the usage in kWh. The popup shows the day, the week or the month: usage and cost of electricity and gas apart, standing charge and total, and a chart with bars per hour or day. Week and month come from Home Assistant's statistics of the daily counters. For smart meters without solar, e.g. Hildebrand Glow and Octopus Energy." },
+    fields: [ICON,
+      { key: "tile_value", label: "On the tile", type: "select", options: ["cost", "usage"], optionLabels: { cost: "Cost", usage: "Usage" } },
+      { key: "elec_energy_entity", label: "Electricity usage", domains: ["sensor"], classes: ["energy"], find: { smartmeter: "elec_energy_entity" }, group: "Electricity" },
+      { key: "elec_cost_entity", label: "Electricity cost", domains: ["sensor"], classes: ["monetary"], find: { smartmeter: "elec_cost_entity" }, group: "Electricity" },
+      { key: "gas_energy_entity", label: "Gas usage", domains: ["sensor"], classes: ["energy", "gas"], find: { smartmeter: "gas_energy_entity" }, group: "Gas" },
+      { key: "gas_cost_entity", label: "Gas cost", domains: ["sensor"], classes: ["monetary"], find: { smartmeter: "gas_cost_entity" }, group: "Gas" },
+      { key: "standing_entity", label: "Standing charge", domains: ["sensor"], classes: ["monetary"], find: { smartmeter: "standing_entity" }, group: "Cost" },
+      { key: "total_cost_entity", label: "Total cost", domains: ["sensor"], classes: ["monetary"], find: { smartmeter: "total_cost_entity" }, group: "Cost" },
+      TITLE_NAME] },
   // Heat pump (issue 132): a climate with program, hot water and compressor – thermostat tile underneath, own popup
   // (44-waermepumpe.js). Everything but the climate is optional; empty fields are found on the climate's device.
   { id: "casora_heat_pump", like: "thermostat", label: "Heat pump", template: "casora_heat_pump", domains: ["climate"],
@@ -532,6 +556,17 @@ window.CASORA_TILE_TYPES = [
       { key: "sparkline", label: "Trend on tile", type: "bool", advanced: true, tileLevel: true,
         hint: "A small line of the room temperature over the last 24 hours." },
       TITLE_NAME] },
+  // Smart Heating Control (community card, issue #240): a room of the HACS integration Smart Heating Control (domain
+  // advanced_climate), which has no climate entity – the tile's entity is the room's Decision sensor (casoraShcFind in
+  // 00-finder.js). Tile: room temperature, target and whether it heats; popup: the target on the dial (a manual change),
+  // Automatik and the levels as moons, a row opens the week (profiles with their days, switching the profile, editing a
+  // profile's slots) – scripts/local/51-smart-heating.js. Only offered when a room's Decision sensor is there.
+  { id: "casora_smart_heating", label: "Smart Heating Control", template: "casora_smart_heating", domains: ["sensor"],
+    icon: "smart_heating", color: "var(--casora-color-orange, #FF9F0A)", entityLabel: "Room", entityPlaceholder: "A room of Smart Heating Control",
+    onlyIf: (hass) => !!(window.casoraShcFind && window.casoraShcFind.present(hass)),
+    community: { desc: "Room temperature, target and whether the room heats on the tile. The popup sets the target as a manual change, goes back to automatic or picks a level, and shows the decision, the manual change and the house mode; a row opens the schedule: the week at a glance with each slot's level, switching the profile and editing a profile's time slots. For the rooms of the Smart Heating Control integration.",
+      needs: "advanced_climate", needsText: "For every room of Smart Heating Control", needsMissing: "Smart Heating Control integration not installed yet" },
+    fields: [ICON, TITLE_NAME] },
   // Chart (community card, card request #50): any numeric sensor with a state class (CPU load of System Monitor,
   // temperature, power, energy). Tile: value with unit and a 24 h sparkline; popup: Casora's own chart over
   // 24 h / 7 / 30 days / a year as a line or bars with up to four sensors and the statistics of the main one
@@ -577,9 +612,9 @@ window.CASORA_TILE_TYPES = [
         classes: { binary_sensor: ["connectivity"] }, advanced: true, placeholder: "This camera",
         hint: "Optional. Another camera or a connection sensor that tells whether the camera is reachable, e.g. when the picture comes through a proxy (go2rtc, Frigate, Scrypted) that stays ready although the camera is gone. Picture and popup stay with this camera." },
       { key: "refresh_s", label: "Refresh image", type: "select", advanced: true, tileLevel: true,
-        options: ["5", "", "30", "60"],
-        optionLabels: { "5": "Every 5 seconds", "": "Every 10 seconds", "30": "Every 30 seconds", "60": "Every 60 seconds" },
-        hint: "How often the tile fetches a new still image while it is visible. The tile says \"Up to date\" while the picture is fresh and shows its age in the warning color when the camera stops delivering." },
+        options: ["5", "", "30", "60", "0"],
+        optionLabels: { "5": "Every 5 seconds", "": "Every 10 seconds", "30": "Every 30 seconds", "60": "Every 60 seconds", "0": "Never" },
+        hint: "How often the tile fetches a new still image while it is visible. The tile says \"Up to date\" while the picture is fresh and shows its age in the warning color when the camera stops delivering. “Never” fetches one picture when the tile appears and then leaves the camera alone, for battery cameras." },
       // Frigate 2: live image instead of a still (23-frigate.js tileWatch) – only while visible and in front, else torn down.
       { key: "live_tile", label: "Live on the tile", type: "bool", boolDefault: false, advanced: true, tileLevel: true,
         hint: "Plays the muted live stream on the tile instead of the still image – only while the tile is visible and the page is open, so it uses more data only then. Without a stream (or if it fails) the tile keeps the still image." },
@@ -613,9 +648,9 @@ window.CASORA_TILE_TYPES = [
         placeholder: "Automatic",
         hint: "Optional. Another camera or image entity whose picture the tile shows. Without it, Casora uses a snapshot entity of the same camera if there is one (e.g. Reolink snapshots), otherwise this camera. The popup always shows this camera live." },
       { key: "refresh_s", label: "Refresh image", type: "select", advanced: true, tileLevel: true,
-        options: ["5", "", "30", "60"],
-        optionLabels: { "5": "Every 5 seconds", "": "Every 10 seconds", "30": "Every 30 seconds", "60": "Every 60 seconds" },
-        hint: "How often the tile fetches a new still image while it is visible. The tile says \"Ready\" while the picture is fresh and shows its age in the warning color when the doorbell stops delivering." },
+        options: ["5", "", "30", "60", "0"],
+        optionLabels: { "5": "Every 5 seconds", "": "Every 10 seconds", "30": "Every 30 seconds", "60": "Every 60 seconds", "0": "Never" },
+        hint: "How often the tile fetches a new still image while it is visible. The tile says \"Ready\" while the picture is fresh and shows its age in the warning color when the doorbell stops delivering. “Never” fetches one picture when the tile appears and then leaves the camera alone, for battery cameras." },
       { key: "talk", label: "Talk (experiment)", type: "bool", advanced: true, group: "Popup",
         hint: "Adds a Talk button under the live picture: your microphone goes to the doorbell through Home Assistant's own WebRTC connection. Only works over HTTPS, with the doorbell connected in your network (RTSP), and only if the doorbell accepts it – many Reolink doorbells don't. If it doesn't, the popup says so and listening keeps working." },
       // Second camera (#23): switcher on the live image in the popup; large image while listening/talking (tablet request).
@@ -744,7 +779,8 @@ window.CASORA_TILE_TYPES = [
 //   needs  – integration (domain) the card needs; if it is missing, a hint says so
 //   needsText / needsMissing – readable hint for it (otherwise "Needs <integration>")
 //   preview – preview image, otherwise /casora_assets/community/<id>.webp; popup image optional <id>-popup.webp
-//   darkShots – own preview images for the dark profile: <id>-dark.webp / <id>-popup-dark.webp (falls back to light)
+//   darkShots – own preview images for the dark profile: <id>-dark.webp / <id>-popup-dark.webp (falls back to light);
+//            "popup" – only the popup has a dark image, the tile shows the light one
 //   retired – card is discontinued: no longer in the community list (except for those who added it –
 //            there only "Remove") and never again in "Add a tile"; existing tiles keep
 //            working, the editor shows a hint. A later release can then delete the tile type and template.
@@ -768,7 +804,7 @@ window.CASORA_EXTRA_ICONS = Object.fromEntries([
   "window-closed", "heating_coil", "wind", "rooms", "soccer", "pulse", "lawn-mower", "coffee-maker", "paw",
   "coffee-espresso", "coffee-doppio", "coffee-cup", "coffee-cappuccino", "coffee-latte", "coffee-tall", "coffee-water",
   "coffee-milk", "coffee-tea", "chart", "velair", "list", "tasks", "grid", "cart", "universal", "kettle", "co", "heat_pump",
-  "coffee-milk", "coffee-tea", "chart", "velair", "list", "tasks", "grid", "cart", "universal", "kettle", "co", "map",
+  "coffee-milk", "coffee-tea", "chart", "velair", "list", "tasks", "grid", "cart", "universal", "kettle", "co", "map", "smart_heating",
 ].map((n) => [n, "/casora_assets/icons/" + n + ".svg"]));
 
 // Preview: show conditional cards (type: conditional) as the dashboard does –
@@ -873,11 +909,15 @@ window.CASORA_EXTRA_ICONS = Object.fromEntries([
   const OWN_DATA = new Set(["casora_trash"]);
   // T04 (test 2): lights and locks are the panel's own types (not in CASORA_TILE_TYPES), so the preview guessed
   // "Alle an"/"Entriegelt" while the dashboard counted "24 An"/"2 entriegelt" – their templates run here too.
-  ["casora_light", "casora_lock"].forEach((n) => OURS.add(n));
+  // u08-07: plants too (the preview said „Pflanze – Braucht Aufmerksamkeit“ beside the dashboard's „Yucca – Steht zu nass“).
+  // z3: media, cameras and covers likewise – the preview gave every TV, Apple TV, PlayStation and the cameras tile
+  // the speaker/doorbell fallback, and a blinds group "Geöffnet" where the dashboard says "Alle geöffnet".
+  const PANEL_OWN = ["casora_light", "casora_lock", "casora_plant", "casora_media", "casora_cameras", "casora_cover"];
+  PANEL_OWN.forEach((n) => OURS.add(n));
   const names = (t) => (Array.isArray(t) ? t : t ? [t] : []);
   const isOurs = (tile) => names(tile && tile.template).some((n) => OURS.has(n));
   // Also tile types with a template list (underfloor heating: casora_thermostat + casora_popup_fbh).
-  const OURS_ANY = new Set((window.CASORA_TILE_TYPES || []).flatMap((t) => names(t.template)));
+  const OURS_ANY = new Set((window.CASORA_TILE_TYPES || []).flatMap((t) => names(t.template)).concat(["casora_plant"]));
   const isOursAny = (tile) => names(tile && tile.template).some((n) => OURS_ANY.has(n));
 
   function resolve(templates, list, seen = new Set()) {
@@ -944,7 +984,9 @@ window.CASORA_EXTRA_ICONS = Object.fromEntries([
     // Football: text ("Sat 18:30 · vs …") from window._casoraFootball (scripts/local/11-fussball.js).
     if (!fussball && !window._casoraFootball && tn.includes("casora_football")) {
       fussball = true;
-      (window.casoraImportScript || ((p) => import("/casora_scripts/" + p)))("local/11-fussball.js").catch(() => {});
+      // After the finder: the football text takes its day words from window.casoraDayWord (00-finder.js).
+      const imp = window.casoraImportScript || ((p) => import("/casora_scripts/" + p));
+      imp("local/00-finder.js").catch(() => {}).then(() => imp("local/11-fussball.js")).catch(() => {});
     }
     if (medien || (window._casoraVent && window._casoraSolar)) return;
     if (!tn.some((n) => n === "casora_vent" || n === "casora_solar_tip")) return;
@@ -954,19 +996,118 @@ window.CASORA_EXTRA_ICONS = Object.fromEntries([
 
   // The house light tile (light_rooms_auto) counts the rooms' lights via window._casoraHouseLights, which reads the
   // dashboard's config – in the Studio the rooms being edited (casoraBasis.houseLights, the same rule).
+  // What the dashboard reads from its config, from the rooms being edited: the rooms' lights (Home's own view is no
+  // room there, as window._casoraHouseLights skips the first view) and Home's light badge.
+  const studioHouse = (rooms) => {
+    const B = window.casoraBasis;
+    const home = rooms.find((r) => r && r.path === "home") || rooms[0];
+    const others = rooms.length > 1 ? rooms.filter((r) => r !== home) : rooms;
+    return {
+      lights: (h) => B.houseLights(h, others),
+      // The house tile follows Home's light badge (window._casoraHomeLightVars): Home's variables being edited.
+      home: () => (window._casoraHomeLightVarsOf && home ? window._casoraHomeLightVarsOf(home.variables) : null),
+    };
+  };
   const withHouseLights = (rooms, fn) => {
     const B = window.casoraBasis;
     if (!rooms || !B || !B.houseLights) return fn();
     const was = window._casoraHouseLights, wasHome = window._casoraHomeLightVars;
-    window._casoraHouseLights = (h) => B.houseLights(h, rooms);
-    // The house tile follows Home's light badge (window._casoraHomeLightVars): Home's variables being edited.
-    const home = rooms.find((r) => r && r.path === "home") || rooms[0];
-    window._casoraHomeLightVars = () => (window._casoraHomeLightVarsOf && home ? window._casoraHomeLightVarsOf(home.variables) : null);
+    const sh = studioHouse(rooms);
+    window._casoraHouseLights = sh.lights;
+    window._casoraHomeLightVars = sh.home;
     try { return fn(); } finally {
       if (was === undefined) delete window._casoraHouseLights; else window._casoraHouseLights = was;
       if (wasHome === undefined) delete window._casoraHomeLightVars; else window._casoraHomeLightVars = wasHome;
     }
   };
+  // The popup preview is a live popup: its cards read the house's lights whenever a lamp changes, long after the
+  // call that opened it, so the two readers stay swapped while it is open (#206: the preview listed the tile's own
+  // lamps, the dashboard the rooms'). getRooms: the rooms being edited, null once the preview is gone (then the
+  // readers answer as before, also when off() was never reached).
+  let houseHeld = null;
+  window.casoraStudioHouseLights = {
+    on(getRooms) {
+      this.off();
+      const B = window.casoraBasis;
+      if (!B || !B.houseLights || typeof getRooms !== "function") return;
+      const was = window._casoraHouseLights, wasHome = window._casoraHomeLightVars;
+      const lights = (h) => { const r = getRooms(); return r ? studioHouse(r).lights(h) : was ? was(h) : { rooms: [], ids: [], subs: [] }; };
+      const home = () => { const r = getRooms(); return r ? studioHouse(r).home() : wasHome ? wasHome() : null; };
+      window._casoraHouseLights = lights;
+      window._casoraHomeLightVars = home;
+      houseHeld = { was, wasHome, lights, home };
+    },
+    off() {
+      const H = houseHeld;
+      houseHeld = null;
+      if (!H) return;
+      // Only what is still ours (the dashboard module loaded meanwhile sets its own).
+      if (window._casoraHouseLights === H.lights) { if (H.was === undefined) delete window._casoraHouseLights; else window._casoraHouseLights = H.was; }
+      if (window._casoraHomeLightVars === H.home) { if (H.wasHome === undefined) delete window._casoraHomeLightVars; else window._casoraHomeLightVars = H.wasHome; }
+    },
+  };
+  // The room a popup names above its title (casora-core.js roomLabelOf) is the dashboard's room of the tile's entity,
+  // window._casoraRoomOf, which reads the open dashboard's config – the Studio has none, so a device without an HA area
+  // said „Zuhause“ in the preview and „Waschküche“ on the dashboard (#279). While the preview is open the lookup reads
+  // the rooms being edited by the same rule: Home is no room, only an entity in exactly one room has one.
+  const studioRoomOf = (rooms) => {
+    const skip = /^(home|favoriten|favorites|zuhause)$/i;
+    const home = rooms.find((r) => r && r.path === "home") || rooms[0];
+    const map = {};
+    (rooms.length > 1 ? rooms.filter((r) => r !== home) : rooms).forEach((r) => {
+      const name = String((r && r.name) || "").trim();
+      if (!name || skip.test(name)) return;
+      (function walk(list, d) {
+        if (!Array.isArray(list) || d > 8) return;
+        list.forEach((c) => {
+          if (!c || typeof c !== "object") return;
+          if (typeof c.entity === "string" && !names(c.template).includes("casora_room")) {
+            const m = (map[c.entity] = map[c.entity] || []);
+            if (!m.includes(name)) m.push(name);
+          }
+          walk(c.cards, d + 1);
+        });
+      })(r.tiles, 0);
+    });
+    return (eid) => (eid && map[eid] && map[eid].length === 1 ? map[eid][0] : null);
+  };
+  let roomOfHeld = null;
+  window.casoraStudioRoomOf = {
+    on(getRooms) {
+      this.off();
+      if (typeof getRooms !== "function") return;
+      const was = window._casoraRoomOf;
+      // Built per call: the rooms change in place while they are edited (a few dozen tiles, cheap).
+      const lookup = (eid) => {
+        const r = getRooms();
+        return r ? studioRoomOf(r)(eid) : was ? was(eid) : null;
+      };
+      window._casoraRoomOf = lookup;
+      roomOfHeld = { was, lookup };
+    },
+    off() {
+      const H = roomOfHeld;
+      roomOfHeld = null;
+      if (!H || window._casoraRoomOf !== H.lookup) return;
+      if (H.was === undefined) delete window._casoraRoomOf; else window._casoraRoomOf = H.was;
+    },
+  };
+  // A thermostat's room temperature (window.casoraRoomTempOf) reads the dashboard's room headers – in the Studio the
+  // rooms being edited, Home ({ home }) last as on the dashboard (test round 26.11.2026 d02-06: the preview showed the
+  // thermostat's own 21,7°, the dashboard the room's 23,3°).
+  const studioTempRooms = (rooms) => {
+    const home = rooms.find((r) => r && r.path === "home") || rooms[0];
+    return rooms.map((r) => ({ vars: (r && r.variables) || {}, home: r === home }));
+  };
+  const withStudioRooms = (rooms, fn) => {
+    if (!Array.isArray(rooms)) return fn();
+    const was = window._casoraRoomTempSource;
+    window._casoraRoomTempSource = () => studioTempRooms(rooms);
+    try { return fn(); } finally {
+      if (was === undefined) delete window._casoraRoomTempSource; else window._casoraRoomTempSource = was;
+    }
+  };
+  window.casoraWithStudioRooms = withStudioRooms;
   window.casoraTileState = (tile, ent, hass, templates, rooms) => withHouseLights(rooms, () => tileState(tile, ent, hass, templates));
   const tileState = (tile, ent, hass, templates) => {
     // Entity list and Mehr (#59) have no entity: their text comes from the dashboard module.
@@ -1041,13 +1182,48 @@ window.CASORA_EXTRA_ICONS = Object.fromEntries([
 
   // Name as on the dashboard (name of the template chain, e.g. casora_entity: the entity's display name,
   // warning tile "Warnings"). Empty (no entity, depending on the design) → the preview keeps the name of the
-  // tile type. null = nothing of its own.
+  // tile type. A default name without an entity is translated like on the dashboard. null = nothing of its own.
   window.casoraTileName = (tile, ent, hass, templates) => {
     if (!tile || tile.name || !isOursAny(tile)) return null;
     try {
       const tpl = resolve(templates, tile.template);
       const v = run(tpl.name, ctxFor(tile, ent, hass, tpl));
-      return typeof v === "string" && v.trim() && !v.includes("<") ? v.trim() : null;
+      if (typeof v !== "string" || !v.trim() || v.includes("<")) return null;
+      // Without an entity the name comes from the template (usually its fixed German casora_default_name, also
+      // when read through a variable). Translate it as the dashboard does, so the preview and the name field's
+      // placeholder match. An entity's own name is a device name and stays as it is.
+      return !ent && typeof window.casoraTr === "function" ? window.casoraTr(v.trim()) : v.trim();
+    } catch (e) {
+      return null;
+    }
+  };
+
+  // z3: casora_entity's state "casora_offline" (dashed warning rim, "Offline" in the warning colour, no switch) with
+  // the template chain's variables – show_offline: false (cameras tile) opts out there and here. Needs casoraTileOffline
+  // (casora-core.js); without it nothing is marked, as before.
+  window.casoraTileIsOffline = (tile, ent, hass, templates) => {
+    if (!ent || !isOurs(tile) || typeof window.casoraTileOffline !== "function") return false;
+    try {
+      const tpl = resolve(templates, tile.template);
+      if (tpl.variables.show_offline === undefined) return false;  // not a casora_entity tile
+      const ctx = ctxFor(tile, ent, hass, tpl);
+      if (ctx.variables.show_offline === false) return false;
+      return !!window.casoraTileOffline(ent, ctx.states, ctx.variables);
+    } catch (e) {
+      return false;
+    }
+  };
+
+  // z3: the club crest of the football tile, from its template's entity_picture (window._casoraFootball, loaded by
+  // needMedien) – the preview showed the grey ball where the dashboard shows the logo. A plain Casora icon is no crest.
+  const ART_TEMPLATES = new Set(["casora_football"]);
+  window.casoraTileArtUrl = (tile, ent, hass, templates) => {
+    if (!ent || !names(tile && tile.template).some((n) => ART_TEMPLATES.has(n))) return null;
+    try {
+      const tpl = resolve(templates, tile.template);
+      const url = run(tpl.entity_picture, ctxFor(tile, ent, hass, tpl));
+      if (!url || typeof url !== "string" || url.includes("[[[") || /\/casora_assets\/icons\/|^data:image\/svg\+xml/.test(url)) return null;
+      return url;
     } catch (e) {
       return null;
     }
@@ -1133,6 +1309,11 @@ window.CASORA_EXTRA_ICONS = Object.fromEntries([
       if (f.find.heatpump) {
         const HF = window.casoraHeatPumpFind;
         return (HF && HF.field(hass, tile.entity, f.find.heatpump)) || null;
+      }
+      // Smart meter (card request 208): the same meter the card uses, on the tile's integration.
+      if (f.find.smartmeter) {
+        const SF = window.casoraSmartMeterFind;
+        return (SF && SF.field(hass, tile.entity, f.find.smartmeter)) || null;
       }
       // Fridge: the shared fridge finder (Liebherr, Home Connect, generic) and its field.
       if (f.find.fridge) {

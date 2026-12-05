@@ -289,7 +289,7 @@
       var it = byId[id];
       if (it && String(it.to) !== String(a.latest_version)) it = null;
       var key = !it ? 'none' : it.status === 'running' ? 'running' : it.status === 'error' ? 'error' : (LV[it.level] ? it.level : 'unknown');
-      return { id: id, it: it, key: key, name: h.nameOf ? h.nameOf(id) : (a.friendly_name || id) };
+      return { id: id, it: it, key: key, name: h.nameOf ? h.nameOf(id) : ((window.casoraEntityName ? window.casoraEntityName.of(null, id, a.friendly_name) : a.friendly_name) || id) };
     }).sort(function (x, y) { return (RANK[x.key] - RANK[y.key]) || x.name.localeCompare(y.name); });
 
     window._casoraUpdAiSweep();
@@ -348,7 +348,9 @@
       if (it.affects && it.affects.length) body += '<div class="lb">Betrifft bei dir</div><ul>' + it.affects.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
       if (it.todo && it.todo.length) body += '<div class="lb">Zu tun</div><ul>' + it.todo.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
       var src = it.source && /^https?:\/\//.test(it.source) ? '<a class="hua-link" href="' + esc(it.source) + '" target="_blank" rel="noopener">Release-Notes</a>' : '';
-      var when = it.checked && x.key !== 'none' ? esc((x.key === 'running' ? 'läuft seit ' : 'geprüft ') + ago(it.checked)) : '';
+      // The time is an element of its own: as bare text after the link it was „ · geprüft vor 3 Std.“, and a text that
+      // starts with the separator matches no phrase (#175).
+      var when = it.checked && x.key !== 'none' ? '<span>' + esc((x.key === 'running' ? 'läuft seit ' : 'geprüft ') + ago(it.checked)) + '</span>' : '';
       var needAck = (x.key === 'breaking' || x.key === 'action');
       if (needAck && !it.ack) {
         body += '<div class="hn">Zum Freigeben oben in der Update-Zeile auf „Freigeben“ tippen und bestätigen.</div>';
@@ -507,6 +509,11 @@
       o.demand = pick(/_pi_heating_demand$/);
     }
     var fn = (states[id] && states[id].attributes.friendly_name) || id;
+    // HA 2026.11+: a user-given entity name carries the device's name in front („Flur Fußbodenheizung Flur“). When the
+    // friendly name is exactly „<device> <own name>“, the row takes the own name (docs/ha-annahmen.md, FriendlyName).
+    // Any such name, not only a doubled one as casoraEntityName shows it: the row names the room, the kind word goes below.
+    var own = window.casoraEntityName ? window.casoraEntityName.own(hass, id, fn) : '';
+    if (own) fn = own;
     o.name = String(fn).replace(/^(Fu(ß|ss)bodenheizung|Room Climate)\s*/i, '').trim() || fn;
     return o;
   };
@@ -1408,8 +1415,7 @@
   var esc = window.casoraEsc || function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var dayStart = function (d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
   var dayName = function (d) {
-    var diff = Math.round((dayStart(d) - dayStart(new Date())) / 86400000);
-    return diff === 0 ? 'Heute' : diff === 1 ? 'Morgen' : DAYL[d.getDay()];
+    return window.casoraDayWord(d, { date: function (x) { return DAYL[x.getDay()]; } });
   };
   var mins = function (m) {
     m = Number(m); if (!m) return null;
@@ -1595,9 +1601,19 @@
   };
   /* Weich: Speiseplan mit Datums-Plakette (FR / 3) statt sieben gleicher Besteck-Symbole –
      der Tag ist die eigentliche Information. Heute in Akzentfarbe, Zeilen schlanker. */
-  var CAL_CSS = '<style>.hrw{display:flex;flex-direction:column;gap:8px;text-align:left;}'
-    + '.hrw-r{display:flex;align-items:center;gap:12px;min-height:var(--casora-soft-row-h, 58px);box-sizing:border-box;padding:var(--casora-soft-row-pad, 10px 16px 10px 10px);'
-    + 'border-radius:var(--casora-popup-row-radius, 24px);background:var(--casora-soft-row-fill, rgba(140,115,90,0.07));}'
+  // d03-11 (§6): one plate per section, rows without a gap and a hairline between them – the plate of UI.group
+  // (softGroup) from the same --casora-pv-* tokens; their fallbacks are the single pills of before.
+  // $B = the list, $R = its rows (fixed class names only).
+  var PLATE_RULES = '$B{display:flex;flex-direction:column;gap:var(--casora-pv-stack-gap, 8px);background:var(--casora-pv-stack-fill, transparent);'
+    + 'border-radius:var(--casora-pv-stack-radius, 0px);overflow:var(--casora-pv-stack-overflow, visible);}'
+    + '$R{position:relative;background:var(--casora-pv-row-fill, var(--casora-soft-row-fill, rgba(140,115,90,0.07)));'
+    + 'border-radius:var(--casora-pv-row-radius, var(--casora-popup-row-radius, 24px));}'
+    + '$R + $R::before{content:"";position:absolute;top:0;right:0;height:1px;pointer-events:none;'
+    + 'left:var(--casora-pv-divider-inset, 0px);background:var(--casora-pv-divider, transparent);}';
+  var PLATE_HRW = PLATE_RULES.replace(/\$B/g, '.hrw').replace(/\$R/g, '.hrw-r');
+  var PLATE_HRL = PLATE_RULES.replace(/\$B/g, '.hrl').replace(/\$R/g, '.hrl-r');
+  var CAL_CSS = '<style>.hrw{text-align:left;}' + PLATE_HRW
+    + '.hrw-r{display:flex;align-items:center;gap:12px;min-height:var(--casora-soft-row-h, 58px);box-sizing:border-box;padding:var(--casora-soft-row-pad, 10px 16px 10px 10px);}'
     + '.hrw-b{flex:none;width:var(--casora-soft-icon-size, 38px);height:var(--casora-soft-icon-size, 38px);border-radius:var(--casora-soft-icon-radius, 50%);display:flex;flex-direction:column;align-items:center;justify-content:center;'
     + 'background:var(--casora-soft-icon-off, rgba(140,115,90,0.12));color:var(--casora-popup-tiles-text-primary, #2E2721);line-height:1;}'
     // 10 px in full ink: 9 px at .7 fell to 2,7 : 1 (review 2, DD-18).
@@ -1752,12 +1768,10 @@
       + '.hrl-d .hrl-i{opacity:.45;}'
       + '.hrl-c{display:inline-flex;align-items:center;justify-content:center;line-height:0;flex:0 0 26px;width:26px;height:26px;pointer-events:none;}'
       + '</style>';
-    /* Weich: einzelne Sand-Pillen mit rundem Symbol, Etikett darüber (wie Leuchten im Licht-Popup). */
+    /* Weich: Etikett darüber, die Zeilen auf einer Platte wie UI.group (d03-11, §6); die Haken bleiben dieselben Zeilen. */
     var sf = window._casoraHH && window._casoraHH.on();
-    if (sf) css += '<style>.hrl{background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;overflow:visible;'
-      + 'border-radius:0;display:flex;flex-direction:column;gap:8px;}'
-      + '.hrl-r{min-height:var(--casora-soft-row-h, 58px);box-sizing:border-box;padding:var(--casora-soft-row-pad, 10px 16px 10px 10px);border-radius:var(--casora-popup-row-radius, 24px);'
-      + 'background:var(--casora-soft-row-fill, rgba(140,115,90,0.07));transition:background-color .18s ease;}'
+    if (sf) css += '<style>.hrl{box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;}' + PLATE_HRL
+      + '.hrl-r{min-height:var(--casora-soft-row-h, 58px);box-sizing:border-box;padding:var(--casora-soft-row-pad, 10px 16px 10px 10px);transition:background-color .18s ease;}'
       + '.hrl-r + .hrl-r{border-top:none;}'
       + '@media (hover:hover){.hrl-r:hover{background:var(--casora-soft-row-hover, rgba(140,115,90,0.11));}}'
       + '.hrl-i{width:var(--casora-soft-icon-size, 38px);height:var(--casora-soft-icon-size, 38px);border-radius:var(--casora-soft-icon-radius, 50%);}'
@@ -2600,7 +2614,7 @@
         if (fillS) { /* already the sentence */ }
         else if (r.tank != null) factsC.push({ label: r.ev ? 'Akku' : 'Tank', value: fmtN(Math.round(r.tank)) + ' %' });
         else if (r.tankL != null) factsC.push({ label: 'Tankinhalt', value: fmtN(r.tankL) + ' ' + r.tankLU });
-        if (lock) factsC.push({ label: 'Schloss', value: lock });
+        /* The lock stands in the head's status line (sec 'line'), not again in the wheel (Prüfrunde d03-02). */
         if (r.stamp) factsC.push({ label: 'Datenstand', value: ago(r.stamp) });
         /* With a picture (#89): the picture in the middle of the wheel, under it only the range; fill level, lock and the
            data age move to the head's status line (sec 'line', §3). */
@@ -2641,12 +2655,14 @@
       return out;
     }
     if (name === 'line') {
-      /* Head status line of the popup with a picture (#89, §3): lock first, then fill level and data age – the wheel
-         shows the range, the line never repeats it. */
+      /* Head status line of the v3 popup (#89, §3): the lock first. With a picture also fill level and data age – the
+         wheel shows the range, the line never repeats it; without a picture those two are the wheel's facts, the line
+         says only the lock (Prüfrunde d03-02: „Verriegelt“ stood in head, wheel and list). */
       var lockL = r.open.length ? r.open.join(', ') + ' offen' : (r.locked === false ? 'Nicht verriegelt' : r.locked ? 'Verriegelt' : null);
+      var picL = o.img && o.img !== 'auto' ? o.img !== 'none' : !!C.image(p, states, o.img || 'auto');
       /* Without range and own value the wheel says the fill level (stage above), the line does not repeat it. */
-      var fillL = r.range == null && !C.ownText(p, states) ? null : C.fillText(r);
-      var bitsL = [lockL, fillL, r.stamp ? 'Stand ' + ago(r.stamp) : null].filter(Boolean);
+      var fillL = !picL || (r.range == null && !C.ownText(p, states)) ? null : C.fillText(r);
+      var bitsL = [lockL, fillL, picL && r.stamp ? 'Stand ' + ago(r.stamp) : null].filter(Boolean);
       if (!bitsL.length) return '';
       var lvL = C.level(p, states);
       return UI.line(bitsL[0], bitsL.slice(1, 3), { tone: lockL && lvL ? (lvL === 2 ? 'bad' : 'warn') : null });
@@ -2674,7 +2690,8 @@
         value: name === 'state_s3' ? null : fmtN(r.tank) + ' %', valueTone: 'warn' });
       /* Keine Tür-/Fenster-/Schlosswerte (alles „unavailable“, Integration ohne Melder): kein „Alles zu“. */
       if (!dev.length && !r.known) dev.push({ icon: 'mdi:help-circle-outline', iconTone: 'rgba(255,255,255,0.18)', label: 'Keine Daten' });
-      if (!dev.length) dev.push({ icon: 'mdi:check-circle-outline', iconTone: 'good', label: r.locked == null ? 'Alles zu' : 'Alles zu und verriegelt',
+      /* v3: the lock stands in the head line – the list does not say it again (Prüfrunde d03-02). */
+      if (!dev.length) dev.push({ icon: 'mdi:check-circle-outline', iconTone: 'good', label: r.locked == null || name === 'state_s3' ? 'Alles zu' : 'Alles zu und verriegelt',
         sub: r.brake ? 'Feststellbremse angezogen' : null });
       /* Popup v3 (#89, richtlinien §8 exception): the odometer users asked for (BMW CarData „mileage“ too) stays as a row. */
       if (name === 'state_s3' && r.km != null) dev.push({ icon: 'mdi:counter', iconTone: 'rgba(255,255,255,0.18)', label: 'Kilometerstand', value: fmtN(r.km) + ' ' + r.kmU });
@@ -2774,14 +2791,12 @@
     if (HH && HH.on() && HH.layout) {
       /* Popup v3 „Bühne“: the head becomes the status stage (Soft, no localStorage casora_popup_variant other than 'v3'). */
       var v3C = !!(UI.stage && UI.soft && UI.soft()) && (function () { try { var vv = localStorage.getItem('casora_popup_variant'); return !vv || vv === 'v3'; } catch (e) { return true; } })();
-      /* With a picture the popup brings its own head status line (§3); without one it stays as it was. */
-      // An own photo counts as soon as it is set: its signed address may still be loading (casoraPhotoUrl repaints).
-      var picC = v3C && (vo.img !== 'auto' ? vo.img !== 'none' : !!C.image(p, states, vo.img));
-      var fc = { line: picC ? sec('line') : undefined, hero: v3C ? undefined : sec('hero'), stage: v3C ? sec('stage') : undefined, tank_s: v3C ? sec('tank_s') : undefined,
+      /* The popup brings its own head status line (§3, sec 'line'), with or without a picture (Prüfrunde d03-02). */
+      var fc = { line: v3C ? sec('line') : undefined, hero: v3C ? undefined : sec('hero'), stage: v3C ? sec('stage') : undefined, tank_s: v3C ? sec('tank_s') : undefined,
         state_s: sec(v3C ? 'state_s3' : 'state_s'), service_s: sec('service_s'),
         more: HH.moreCard(watch, 'const C = window._casoraCar, H = window._casoraHH;\n'
           + 'return C && H ? H.more("car", ["state", "service", "trips"].map(function (n) { return C.sec(n, ' + JSON.stringify(p) + ', states); })) : "";', entity.entity_id) };
-      return HH.layout({ entity: entity.entity_id, watch: watch, fields: fc, top: v3C ? (picC ? ['line'] : []) : undefined, stage: v3C ? 'stage' : null,
+      return HH.layout({ entity: entity.entity_id, watch: watch, fields: fc, top: v3C ? ['line'] : undefined, stage: v3C ? 'stage' : null,
         left: v3C ? ['tank_s', 'state_s'] : ['state_s'], right: ['service_s', 'more'], settings: entity.entity_id });
     }
     var colStyle = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
@@ -3864,7 +3879,7 @@
   };
   var nameOf = function (states, id) {
     var e = states[id]; if (!e) return id.replace(/^update\./, '');
-    return String(e.attributes.title || e.attributes.friendly_name || id).replace(/\s+(Update|Firmware|Software-Aktualisierung)$/i, '').trim() || id;
+    return String(e.attributes.title || (window.casoraEntityName ? window.casoraEntityName.of(null, id, e.attributes.friendly_name) : e.attributes.friendly_name) || id).replace(/\s+(Update|Firmware|Software-Aktualisierung)$/i, '').trim() || id;
   };
   var deep = function (root, sel, out) {
     out = out || [];
@@ -4103,7 +4118,7 @@
       if (sum && sum.length > 90) sum = sum.slice(0, 88).replace(/\s+\S*$/, '') + ' …';
       return {
         entity: id, iconTone: 'rgba(0,0,0,0)', image: h.logoOf ? h.logoOf(id) : null, logo: true,
-        label: String(a.title || a.friendly_name || id).replace(/\s+Update$/i, ''),
+        label: String(a.title || (window.casoraEntityName ? window.casoraEntityName.of(null, id, a.friendly_name) : a.friendly_name) || id).replace(/\s+Update$/i, ''),
         sub: [ver, sum].filter(Boolean),
         action: a.in_progress ? 'Wird aktualisiert' : 'Aktualisieren', actionTone: 'accent', actionBusy: !!a.in_progress,
         /* 1.0.5: am Handy runder Download-Knopf statt Text (casora-core .hui-actx). */
@@ -4137,7 +4152,7 @@
     return X.restartIds(states).map(function (id) {
       var a = states[id].attributes || {};
       return { entity: id, iconTone: 'rgba(0,0,0,0)', image: h && h.logoOf ? h.logoOf(id) : null, logo: true,
-        label: String(a.title || a.friendly_name || id).replace(/\s+Update$/i, ''),
+        label: String(a.title || (window.casoraEntityName ? window.casoraEntityName.of(null, id, a.friendly_name) : a.friendly_name) || id).replace(/\s+Update$/i, ''),
         sub: a.installed_version || null, value: 'Neustart erforderlich', valueTone: 'warn', valueIcon: 'mdi:restart',
         svc: { domain: 'homeassistant', service: 'restart' }, confirm: 'Neustart' };
     });
@@ -4564,12 +4579,14 @@
     var n = String(name || '');
     if (!room) return n;
     var r = n.replace(new RegExp('\\s*\\b' + String(room).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b\\s*', 'i'), ' ').trim();
-    return r || n;
+    if (!r) return n;
+    // #283: what is left after the cut starts with a capital (casoraCapCut, casora-core.js); an uncut name stays.
+    return window.casoraCapCut ? window.casoraCapCut(r, n) : r;
   };
   S.short = function (n, r) { return short(n, r); };
   var nameOf = function (id, states) {
     var st = states[id];
-    return (st && st.attributes && st.attributes.friendly_name) || id.split('.').pop().replace(/_/g, ' ');
+    return (st && st.attributes && (window.casoraEntityName ? window.casoraEntityName.of(null, id, st.attributes.friendly_name) : st.attributes.friendly_name)) || id.split('.').pop().replace(/_/g, ' ');
   };
 
   /* Bereich eines Raums: Registry der Gruppe, sonst einer Leuchte, sonst ein
@@ -4665,6 +4682,18 @@
     });
     return { on: on, tot: tot, pct: nb ? Math.round(sum / nb) : null };
   };
+  /* The brightness the dial shows for these lamps (0–100): the average of the dimmable ones that are on (all of them when
+     none is dimmable), 100 when only on/off lamps are on, 0 when all are off. One value for the dial and the hold menu
+     (window.casoraLightLevel, 22-halten.js; Prüfrunde w03-01: the hold menu said 100 % from the group's own brightness
+     beside the dial's 29 %). */
+  S.level = function (ids, states) {
+    var dim = ids.filter(function (id) { return dimmable(states[id]); });
+    var s = stat(dim.length ? dim : ids, states);
+    var lit = dim.filter(function (id) { return states[id].state === 'on'; });
+    var plainOn = dim.length > 0 && !lit.length && ids.some(function (id) { return states[id] && states[id].state === 'on' && !dimmable(states[id]); });
+    return s.on ? (s.pct != null ? s.pct : 100) : plainOn ? 100 : 0;
+  };
+  window.casoraLightLevel = S.level;
   // noPct: the v3 head – the dial shows the brightness (§3, detail round #4: „3 von 16 an · 73 %“ beside 73 %).
   var subline = function (s, oneLamp, noPct) {
     var p = s.pct != null && !noPct ? ' · ' + s.pct + ' %' : '';
@@ -4869,6 +4898,16 @@
     var cl = function (k) { return Math.max(lo, Math.min(hi, k)); };
     return [{ k: cl(2700), l: 'Warm', d: 'warm' }, { k: cl(4000), l: 'Neutral', d: 'neutral' }, { k: cl(6000), l: 'Kalt', d: 'cold' }];
   };
+  // The preset a white tone stands at: the nearest one (-1 without a tone). Shared with the hold menu (22-halten.js), so
+  // both mark the same button (test round 26.11.2026 u05-07: 5524 K was „Kalt“ here, nothing there).
+  var ctNearest = function (pr, k) {
+    var best = -1;
+    if (k == null || !isFinite(Number(k))) return best;
+    (pr || []).forEach(function (p, n) { if (best < 0 || Math.abs(p.k - k) < Math.abs(pr[best].k - k)) best = n; });
+    return best;
+  };
+  S.ctPresets = ctPresets;
+  S.ctNearest = ctNearest;
 
   /* Popup v3 „Bühne“ (popup-richtlinien-v3.md §17, Licht): the frame carries data-casora-pv="v3" (template variant,
      localStorage casora_popup_variant) – then stage S1 + scenes as quick choice on the left, the lamps on the right.
@@ -4899,8 +4938,7 @@
       var rc = c3 && Math.max(c3[0], c3[1], c3[2]) >= 16 ? 'rgb(' + c3.join(',') + ')' : null;
       if ((!m || m === 'color_temp') && a.color_temp_kelvin) {
         k = Number(a.color_temp_kelvin); rgb = S.kColor(k);
-        var best = -1;
-        (pr || []).forEach(function (p, n) { if (best < 0 || Math.abs(p.k - k) < Math.abs(pr[best].k - k)) best = n; });
+        var best = ctNearest(pr, k);
         kind = best > -1 ? 'ct' + best : 'white';
       } else if (COL_MODES.indexOf(m) > -1) {
         rgb = rc;
@@ -4931,13 +4969,12 @@
   var v3Stage = function (ids, states, onlyOn, moons) {
     var UI = window._casoraUI;
     var dim = ids.filter(function (id) { return dimmable(states[id]); });
-    var s = stat(dim.length ? dim : ids, states);
     var lit = dim.filter(function (id) { return states[id].state === 'on'; });
     // Only on/off lamps lit beside dimmable ones (a device's status LED, owner 02.11.2026): the head said „1 von n an“
     // while the dial said „Aus“ with an empty ring. An on/off lamp is fully on – the dial shows 100 % with „An“; turning
     // still sets the dimmable lamps.
     var plainOn = dim.length > 0 && !lit.length && ids.some(function (id) { return states[id] && states[id].state === 'on' && !dimmable(states[id]); });
-    var v = s.on ? (s.pct != null ? s.pct : 100) : plainOn ? 100 : 0;
+    var v = S.level(ids, states);
     var target = lit.length ? lit : (onlyOn ? [] : dim);
     var ct = ids.filter(function (id) { return hasCt(states[id]); });
     var ctT = whiteTargets(ids, states, onlyOn);
@@ -5178,8 +5215,7 @@
         return false;
       });
       var pr = ctPresets(ct, states);
-      var best = -1;
-      if (cur != null) pr.forEach(function (p, i) { if (best < 0 || Math.abs(p.k - cur) < Math.abs(pr[best].k - cur)) best = i; });
+      var best = ctNearest(pr, cur);
       left += '<div class="lps-lbl' + (left ? ' lps-gap' : '') + '">' + esc(tr('Lichtfarbe')) + '</div><div class="lps-seg">'
         + pr.map(function (p, i) {
           return '<div class="lps-sg' + (i === best ? ' on' : '') + '" role="button" tabindex="0" data-lps-tap="'

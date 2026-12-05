@@ -61,6 +61,8 @@ const MIGRIERT = [
   { popup: 'Fußbodenheizung (Haus/Raum)', vorlagen: ['casora_popup_fbh'], file: '03-popups.js', from: '  F.v3 = function () {', to: '  /* Modus als iOS', stages: 4 },
   // S2 (live, off/unavailable), a heat/cool range as S7.
   { popup: 'Klimaanlage Velair', vorlagen: ['casora_popup_velair'], file: '31-velair.js', from: "    if (part === 'stage') {", to: "    if (part === 'quick') {", stages: 3 },
+  // S2: the room's target (− / + a manual change), Automatik and the levels as moons; unavailable keeps the dial greyed (#240).
+  { popup: 'Smart Heating Control', vorlagen: ['casora_popup_smart_heating'], file: '51-smart-heating.js', from: "    if (part === 'stage') {", to: "    if (part === 'quick') {", stages: 2 },
   // Water temperature as S7 (fallback rule: S6 would need a chart plate in the stage that is not redrawn), S1 light
   // without a probe; the temperature as the Verlauf (120).
   { popup: 'Aquarium, Becken, Aquarium-Licht', vorlagen: ['casora_aquarium', 'casora_popup_aquarium_tank', 'casora_aquarium_light'], file: '02-devices.js',
@@ -74,6 +76,7 @@ const MIGRIERT = [
   // The wheel follows the tapped badge: temperature or humidity (S6 with a range), air quality (S7).
   { popup: 'Klima (Raum)', vorlagen: ['casora_climate_popup'], file: null, stages: 3 },
   { popup: 'Jalousien in Sicherheit', vorlagen: ['casora_popup_security_covers'], file: '34-security-covers.js', from: '  C.sec = function', to: null, stages: 2 },
+  { popup: 'Melder in Sicherheit (#209)', vorlagen: ['casora_popup_security_detectors'], file: '49-security-detectors.js', from: '  D.sec = function', to: null, stages: 2 },
   { popup: 'Pulse', vorlagen: ['casora_popup_pulse'], file: '14-pulse.js', from: '  P.popup = function', to: null, stages: 2 },
   { popup: 'Klima-Gruppe (Badge)', vorlagen: ['casora_badge_climate_group'], file: '35-phone-hub.js', from: '  var stageOf = function', to: '  P.sec = function', stages: 3 },
   { popup: 'Person / Anwesenheit', vorlagen: ['casora_popup_person', 'casora_badge_presence_group'], file: '15-person.js', from: '  P.sec = function', to: '  // ── Aktionen', stages: 1 },
@@ -128,6 +131,8 @@ const MIGRIERT = [
   // S5: HA's own map card mounted into UI.stage('image'), across the wide popup (issue 159).
   { popup: 'Landkarte', vorlagen: ['casora_popup_map'], file: '44-landkarte.js', from: '  M.sec = function', to: '  M.popup = function', stages: 2 },
   { popup: 'CO-Melder', vorlagen: ['casora_popup_co'], file: '42-co.js', from: '  C.sec = function', to: "  // The popup's cards: v3", stages: 1 },
+  // Built for v3 (card request 208): S6 with the range's cost or usage over stacked bars, Tag · Woche · Monat in the stage.
+  { popup: 'Smart Meter', vorlagen: ['casora_popup_smart_meter'], file: '50-smart-meter.js', from: '  SM.sec = function', to: '  // ── Popup ──', stages: 1 },
 ];
 
 // 1. Pieces.

@@ -16,7 +16,5 @@ STORE_KEYS = (
     "casora_media_pause",
     "casora_timers",
     "casora_notify_hidden",
-    # Earlier versions only.
-    "casora.card_updates",
-    "casora.update_history",
+    "casora_waste_out",
 )

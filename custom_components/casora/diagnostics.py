@@ -41,12 +41,12 @@ TO_REDACT = {
 # panel/casora-panel-diagnostics.js (dev/unit/diagnostics_test.py keeps both equal). Others are only counted.
 KNOWN_PLATFORMS = (
     "casora", "casora_mock", "pulse", "tractive", "frigate", "reolink", "waste_collection_schedule", "teamtracker",
-    "tankerkoenig", "roborock", "powercalc", "mobile_app", "group", "min_max",
+    "tankerkoenig", "fuel_prices", "roborock", "powercalc", "mobile_app", "group", "min_max",
     "home_connect", "home_connect_alt", "homeconnect_ws", "miele", "smartthings", "lg_thinq", "ha_washdata", "tumble",
     "whirlpool", "hon", "electrolux_status", "electrolux", "smartthinq_sensors", "candy", "haier",
     "delonghi_primadonna", "delonghi_coffee", "delonghi_coffeelink", "jura", "melitta_barista", "lamarzocco",
     "bambu_lab", "dwd_weather_warnings", "nina", "husqvarna_automower", "gardena_bluetooth",
-    "unifi", "fritz", "tplink_omada", "tplink_deco", "asuswrt", "netgear", "mikrotik", "eero",
+    "unifi", "udr7", "fritz", "tplink_omada", "tplink_deco", "asuswrt", "netgear", "mikrotik", "eero",
 )
 # Integrations Casora works with besides the tiles' finders (AI, energy, the store it is installed from).
 RELATED = ("ai_task", "energy", "hacs", "marketplace", "mealie", "button_card", "card_mod", "kiosk_mode", "browser_mod")
@@ -206,7 +206,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         "dashboards": summarize_dashboards(configs, known),
         "integrations": summarize_integrations(domains),
         "running": sorted(k for k in ("ki", "raumklima", "media_pause", "timers", "tanken", "charging",
-                                      "notify_hidden", "live", "update_push") if data.get(k) is not None),
+                                      "notify_hidden", "waste_out", "live", "update_push") if data.get(k) is not None),
         "checks": {
             "update": {"last_check": data.get(DATA_LAST_CHECK), "last_error": _error(data.get(DATA_LAST_ERROR))},
             "tanken": _status(data.get("tanken")),

@@ -16,6 +16,14 @@
     var n = parseFloat(states[id].state);
     return isNaN(n) ? null : n;
   };
+  // #223: today's usage – of a running meter (a Shelly's total energy) its change from HA's statistics
+  // (casoraUsagePeriod, 48-energie-verlauf.js), never its reading; null while they load.
+  var usageToday = function (states, id, hass) {
+    var U = window.casoraUsagePeriod;
+    if (!U || !hass || !id || U.kind(states, id) !== 'check') return num(states, id);
+    var v = U.value(hass, id, 'day');
+    return typeof v === 'number' ? v : null;
+  };
   /* Leistung in Watt, auch wenn der Sensor kW/MW meldet (B-TPL-03). */
   var watt = function (states, id) {
     var n = num(states, id); if (n == null) return null;
@@ -304,9 +312,9 @@
     if (UI.v3 && UI.v3() && UI.stage) {
       f.stage = { card: secCard([C.dl, C.ul, C.status, C.ping, C.stDown, C.stUp, C.stButton, C.stRunning, C.stLast], call('_casoraSoftNet', 'stage', C), states) };
       // The head's status line (§3): Wi-Fi in words – not the tile entity's value („0 kWh“) nor the wheel's rates.
-      if (N.sec('line', C, states, hass)) f.line = { card: secCard(C.wlans.map(function (w) { return w.sw; }).concat(C.wlans.map(function (w) { return w.clients; })), call('_casoraSoftNet', 'line', C), states) };
+      if (N.sec('line', C, states, hass)) f.line = { card: secCard(C.wlans.map(function (w) { return w.sw; }).concat(C.wlans.map(function (w) { return w.clients || w.total; })), call('_casoraSoftNet', 'line', C), states) };
       if (ctx.metricCard) f.metric = { card: chartCard(ctx.metricCard, null) };
-      if (C.wlans.length) f.wl = { card: secCard(C.wlans.map(function (w) { return w.sw; }).concat(C.wlans.map(function (w) { return w.clients; })), call('_casoraSoftNet', 'wl', C), states) };
+      if (C.wlans.length) f.wl = { card: secCard(C.wlans.map(function (w) { return w.sw; }).concat(C.wlans.map(function (w) { return w.clients || w.total; })), call('_casoraSoftNet', 'wl', C), states) };
       // Latency is not watched (it changes all the time); the rows swap it as text (data-hp-live-join).
       if (N.sec('inet', C, states, hass)) f.inet = { card: secCard([C.isp, C.wanName, C.ip4, C.ip6], call('_casoraSoftNet', 'inet', C), states) };
       if (C.devices.filter(function (d) { return states[d.state] || states[d.pulse] || states[d.restart]; }).length) {
@@ -319,7 +327,7 @@
       ? { card: secCard([C.stButton, C.stRunning, C.stLast], call('_casoraSoftNet', 'st', C), states) } : null;
     f.metric = { card: chartCard(ctx.metricCard, st) };
     if (!ctx.metricCard) delete f.metric;
-    if (C.wlans.length) f.wl = { card: secCard(C.wlans.map(function (w) { return w.sw; }).concat(C.wlans.map(function (w) { return w.clients; })), call('_casoraSoftNet', 'wl', C), states) };
+    if (C.wlans.length) f.wl = { card: secCard(C.wlans.map(function (w) { return w.sw; }).concat(C.wlans.map(function (w) { return w.clients || w.total; })), call('_casoraSoftNet', 'wl', C), states) };
     if (C.devices.filter(function (d) { return states[d.state] || states[d.pulse] || states[d.restart]; }).length) {
       f.nd = { card: secCard([].concat.apply([], C.devices.map(function (d) { return [d.state, d.pulse, d.update]; })), call('_casoraSoftNet', 'nd', C), states) };
     }
@@ -378,11 +386,14 @@
     }
     if (part === 'line') {
       // „2 WLANs an · 66 Geräte“: how many Wi-Fi networks are on and how many devices use them.
-      var wOn = 0, wCl = 0, wHas = false;
+      var wOn = 0, wCl = 0, wHas = false, wSeen = {};
       (C.wlans || []).forEach(function (w) {
         if (!states[w.sw] || raw(states, w.sw) !== 'on') return;
         wOn++;
-        var c0 = num(states, w.clients);
+        /* #226: several WLANs sharing one counter (`total`) – that sum counts once. */
+        if (!w.clients && w.total && wSeen[w.total]) return;
+        if (!w.clients && w.total) wSeen[w.total] = true;
+        var c0 = num(states, w.clients || w.total);
         if (c0 != null) { wCl += Math.round(c0); wHas = true; }
       });
       var wN = (C.wlans || []).filter(function (w) { return states[w.sw]; }).length;
@@ -494,7 +505,7 @@
           var id = a[0], dom = String(id).split('.')[0];
           if (!states[id]) return;
           var nm = a[1] || (a[2] && hass && hass.entities && hass.entities[a[2]] && hass.entities[a[2]].name)
-            || (states[id].attributes || {}).friendly_name || id;
+            || (window.casoraEntityName ? window.casoraEntityName.of(hass, id, (states[id].attributes || {}).friendly_name) : (states[id].attributes || {}).friendly_name) || id;
           grows.push({ entity: a[2] || id, icon: 'access_point', iconTone: 'accent', label: nm, action: 'Neu starten', confirm: true,
             svc: dom === 'button' ? { domain: 'button', service: 'press', target: { entity_id: id } }
                                   : { domain: 'homeassistant', service: 'turn_on', target: { entity_id: id } } });
@@ -642,8 +653,15 @@
         EVh.prefetch(ctx.hass);
         f3.hist = { card: secCard([], 'return window._casoraEnergyHistory ? window._casoraEnergyHistory.sec("entry", null, states, hass, this) : "";', states) };
       }
-      return layout({ fields: f3, top: ['hero'], stage: 'stage', quick: 'quick', left: [], right: ['use', 'top', 'hist'], moveLeft: [],
-        narrowOrder: ['stage', 'quick', 'top', 'use', 'hist'] });
+      // #210: house, grid and solar in kWh over today / this week / this month (same range and request as the page).
+      if (EVh && EVh.sources(window.casoraEnergyPrefs ? window.casoraEnergyPrefs(ctx.hass) : null)) {
+        EVh.prefetch(ctx.hass);
+        f3.flows = { card: secCard([], 'return window._casoraEnergyHistory ? window._casoraEnergyHistory.sec("flows", null, states, hass, this) : "";', states) };
+      }
+      // „Verlauf“ (one row) leads the right column: the column balance moves leading sections under the stage, so it
+      // lands there (§7.1) and the column gap stays small with the section „Energie“ (r457, 19.11.2026: 253 → ~37 px).
+      return layout({ fields: f3, top: ['hero'], stage: 'stage', quick: 'quick', left: [], right: ['hist', 'use', 'top', 'flows'], moveLeft: [],
+        narrowOrder: ['stage', 'quick', 'top', 'use', 'flows', 'hist'] });
     }
     return layout({ fields: f, top: ['hero', 'metric'], left: wide ? ['flow'] : ['top'],
       right: wide ? ['use', 'top', 'more'] : ['use', 'more'], moveLeft: ['top'],
@@ -688,7 +706,7 @@
       else main = 'Bezug aus dem Netz';
     } else if (v && act(v.imp)) main = 'Bezug aus dem Netz';
     if (!main) {
-      var kwh = num(states, C.today), cost = money(num(states, C.costToday), C.cur, hass);
+      var kwh = usageToday(states, C.today, hass), cost = money(num(states, C.costToday), C.cur, hass);
       if (p != null && p < -20) main = 'Einspeisung ins Netz';
       else if (kwh != null) { main = 'Heute ' + fN(kwh, hass) + ' kWh'; if (cost) rest.push(cost); }
       else main = p == null ? 'Noch keine Werte' : p <= FLOW_ON ? 'Kein Verbrauch' : 'Verbraucht Strom';
@@ -1562,7 +1580,7 @@
       var socH = fsrc && fsrc.soc ? num(states, fsrc.soc) : null;
       if (socH != null) bits.push('Akku ' + Math.round(socH) + ' %');
       var cost = money(num(states, C.costToday), C.cur, hass);
-      var kwh = num(states, C.today);
+      var kwh = usageToday(states, C.today, hass);
       if (cost) bits.push('heute ' + cost);
       else if (kwh != null) bits.push('heute ' + fN(kwh, hass) + ' kWh');
       var err = raw(states, C.error);
@@ -1636,7 +1654,7 @@
       var home = homeW();
       var anm = function (id) {
         var a = (states[id] && states[id].attributes) || {};
-        var t = String(a.friendly_name || (hass && hass.entities && hass.entities[id] && hass.entities[id].name) || id);
+        var t = String((window.casoraEntityName ? window.casoraEntityName.of(hass, id, a.friendly_name) : a.friendly_name) || (hass && hass.entities && hass.entities[id] && hass.entities[id].name) || id);
         return window.casoraCleanName ? window.casoraCleanName(t) : (t.replace(/\s*((aktuelle|momentane)\s+leistung|current\s+(power|consumption)|power|leistung)$/i, '').trim() || t);
       };
       var arows2 = E.consOrder(A.top.map(function (x) { return { id: x.id, w: x.w, skip: x.w == null ? 'off' : '' }; })).map(function (x) {
@@ -1654,7 +1672,7 @@
       var R = window._casoraPowerSum(C.sum, states);
       var nm = function (id) {
         var a = (states[id] && states[id].attributes) || {};
-        var t = String(a.friendly_name || (hass && hass.entities && hass.entities[id] && hass.entities[id].name) || id);
+        var t = String((window.casoraEntityName ? window.casoraEntityName.of(hass, id, a.friendly_name) : a.friendly_name) || (hass && hass.entities && hass.entities[id] && hass.entities[id].name) || id);
         return t.replace(/\s*(power|leistung)$/i, '').trim() || t;
       };
       var WHY = { off: 'Nicht erreichbar', nopower: 'Keine Leistung', parent: 'Steckt hinter' };

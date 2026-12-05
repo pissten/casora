@@ -75,20 +75,24 @@
   const BY_DOMAIN = { light: "light", climate: "thermostat", media_player: "media", fan: "fan", cover: "cover", lock: "lock",
     vacuum: "vacuum", humidifier: "humidifier", camera: "casora_camera", alarm_control_panel: "casora_alarm", switch: "casora_switch",
     input_boolean: "entity_actions", script: "entity_actions", scene: "entity_actions", button: "entity_actions",
-    input_button: "entity_actions", remote: "entity_actions", lawn_mower: "casora_lawn_mower" };
+    input_button: "entity_actions", remote: "entity_actions", lawn_mower: "casora_lawn_mower",
+    // u08-03: plants as well, like "Other tile type › Plant" lists them.
+    plant: "plant" };
   const ADD_DOMAINS = Object.keys(BY_DOMAIN);
   const OWN_CARDS = new Set(["casora_lawn_mower", "casora_coffee", "casora_pet"]);
   // Alltagswörter je Kachelart – „Licht“ findet auch „Stehlampe“.
   const WORDS = { light: "licht lampe leuchte light lamp", cover: "jalousie rollladen rollo markise blind", thermostat: "heizung thermostat klima heating",
     media: "fernseher tv musik lautsprecher speaker", lock: "schloss tür tuer lock", vacuum: "sauger staubsauger saugroboter vacuum",
-    casora_switch: "schalter steckdose switch plug", fan: "ventilator lüfter fan", casora_camera: "kamera camera", casora_alarm: "alarm sicherheit",
+    casora_switch: "schalter steckdose switch plug", plant: "pflanze pflanzen blume zimmerpflanze gießen giessen plant flower", fan: "ventilator lüfter fan", casora_camera: "kamera camera", casora_alarm: "alarm sicherheit",
     casora_coffee: "kaffee kaffeemaschine vollautomat espresso coffee", casora_pet: "haustier hund katze tracker tractive pet dog cat",
     casora_chart: "diagramm chart verlauf graph statistik cpu prozessor server system monitor",
     casora_velair: "velair zeitplan klima klimaanlage heizung thermostat schedule climate",
+    casora_smart_heating: "smart heating control heizung heizplan zeitplan raum thermostat heizkörper heating schedule room radiator",
     casora_shopping: "einkaufsliste einkauf bring liste todo shopping list grocery",
     casora_heat_pump: "wärmepumpe waermepumpe heizung warmwasser verdichter kompressor vicare nibe daikin heat pump hot water compressor",
     casora_kettle: "wasserkocher kocher tee wasser xiaomi kettle",
     casora_map: "karte landkarte map personen zonen standort geo location",
+    casora_smart_meter: "smart meter stromzähler gaszähler zähler strom gas kosten verbrauch hildebrand glow octopus electricity gas meter cost usage",
     casora_co: "co kohlenmonoxid co-melder melder gas carbon monoxide detector alarm matter",
     casora_oven: "backofen ofen herd backen home connect oven",
     // E03 (test 2): "Abfall"/"Müll" found nothing – tile types are found by their everyday words as well.
@@ -309,6 +313,12 @@
     .adv.open .advsum .uxsum { display:none; }
     /* „Sichtbarkeit & Rückfrage“ bleibt einzeilig; die Zusammenfassung daneben kürzt sich. */
     .adv.uxvis .advsum > span:not(.uxsum) { white-space:nowrap; flex:none; }
+    /* Its title is long (in German about all the room there is): the summary goes on a line of its own below, readable
+       in full ("Nur Anna · überall"), instead of "All…" beside it (Prüfrunde u10-09). */
+    .adv.uxvis .advsum { flex-wrap:wrap; row-gap:2px; padding-top:8px; padding-bottom:8px; }
+    .adv.uxvis .advsum .uxsum { flex:1 0 100%; max-width:none; margin-left:0; padding-left:21px; text-align:left;
+      white-space:normal; overflow:visible; font-size:13px; }
+    .adv.uxvis.open .advsum { padding-top:0; padding-bottom:0; }
     .tile > .tbody > .adv.uxvis .advbody > .subcard { margin:0 0 10px; padding:0; background:none; box-shadow:none; }
     .tile > .tbody > .adv.uxvis .advbody > .row:first-child { padding-top:2px; }
     /* Sichtbar & sicher: Satz oben in der Gruppe, Auge an eingeschränkten Kacheln */
@@ -694,7 +704,8 @@
       const seen = new Set();
       // Config/diagnostic entities stay out, device_trackers not (HA marks them all diagnostic, issue #25).
       const category = I.listCategory || ((id, e) => e.entity_category);
-      const push = (id, name, suggested) => {
+      // first: the given name wins over the registry's (a Decision sensor's registry name is „Decision“, Prüfrunde u08-01).
+      const push = (id, name, suggested, first) => {
         if (seen.has(id) || !S[id]) return;
         const e = R[id];
         if (e && (e.hidden || category(id, e) || e.disabled_by)) return;
@@ -721,7 +732,7 @@
         const dv = e && e.device_id && D[e.device_id];
         // A scene is a scene, not an "Entity with buttons" (E15, T14).
         const scene = id.startsWith("scene.");
-        out.push({ entity: id, name: own || name || (S[id].attributes || {}).friendly_name || id, area: aid && A[aid] ? A[aid].name : "",
+        out.push({ entity: id, name: (first && name) || own || name || (S[id].attributes || {}).friendly_name || id, area: aid && A[aid] ? A[aid].name : "",
           dev: dv ? String(dv.name_by_user || dv.name || "") : "", scene,
           roomIndex: ri, type, kind: scene ? tr("Scene") : label(type), fresh: !used.has(id), suggested: !!suggested, here: ri === this._room,
           // Entität ohne Gerät, aber selbst einem Bereich zugeordnet: bewusst dorthin gelegt – zählt
@@ -744,6 +755,9 @@
       });
       // Velair (community card #32, when added): every climate Velair plans as this card instead of the plain thermostat.
       if (typeIds.has("casora_velair") && W.casoraVelairFind) W.casoraVelairFind.climates(h).forEach((id) => push(id, "", "casora_velair"));
+      // Smart Heating Control (community card #240, when added): one tile per room on its Decision sensor (casoraShcFind),
+      // named after the room (the sensor itself is „<room> Decision“).
+      if (typeIds.has("casora_smart_heating") && W.casoraShcFind) W.casoraShcFind.rooms(h).forEach((id) => push(id, String(((S[id] || {}).attributes || {}).room_name || ""), "casora_smart_heating", true));
       // Shopping list (community card #82, when added): Bring! lists and to-do lists named like a shopping list – other
       // to-do lists (chores, projects) are picked in the tile's own field.
       if (typeIds.has("casora_shopping")) Object.keys(S).forEach((id) => {
@@ -755,6 +769,8 @@
       if (typeIds.has("casora_heat_pump") && W.casoraHeatPumpFind) Object.keys(S).forEach((id) => {
         if (id.startsWith("climate.") && W.casoraHeatPumpFind.isPump(h, id)) push(id, "", "casora_heat_pump");
       });
+      // Smart meter (card request 208, when added): one tile per meter on its anchor (casoraSmartMeterFind).
+      if (typeIds.has("casora_smart_meter") && W.casoraSmartMeterFind) W.casoraSmartMeterFind.all(h).forEach((m) => push(m.anchor, "", "casora_smart_meter"));
       // CO detector (community card 124, when added): every carbon monoxide sensor (device_class) as this card.
       if (typeIds.has("casora_co")) Object.keys(S).forEach((id) => {
         if (id.startsWith("sensor.") && (S[id].attributes || {}).device_class === "carbon_monoxide") push(id, "", "casora_co");
@@ -1053,7 +1069,8 @@
     const labelOf = (row) => { const l = row && row.querySelector(":scope > label, :scope > .lab"); return l ? l.textContent.trim() : ""; };
     const isLabel = (row, en) => { const t = labelOf(row); return t === en || t === tr(en); };
     // Eine aufklappbare Gruppe wie „Popup“ (gleiche Optik), Inhalt = nodes. key merkt sich offen/zu.
-    P._uxFold = function (key, title, nodes, cls) {
+    // summary: the grey line shown while the row is closed, already translated.
+    P._uxFold = function (key, title, nodes, cls, summary) {
       const det = document.createElement("div");
       det.className = "adv " + (cls || "");
       const sum = document.createElement("button");
@@ -1066,6 +1083,7 @@
       const val = document.createElement("span");
       val.className = "uxsum";
       val.setAttribute("data-no-i18n", "");
+      if (summary) val.textContent = summary;
       sum.append(lab, val);
       const body = document.createElement("div");
       body.className = "advbody";
@@ -1091,6 +1109,8 @@
       const users = this._mUsersCache || [];
       const names = ids.map((id) => (users.find((u) => u.id === id) || {}).name).filter(Boolean);
       const surf = SV.surfaces || V.surfaces;
+      // A tile switched off is seen by nobody, whatever else is set (Prüfrunde u02-07).
+      if (V.enabled === false || SV.enabled === false) return tr("Hidden");
       const parts = [];
       parts.push(ids.length ? (names.length ? fill(tr("Only {names}"), { names: names.join(", ") }) : tr("Only some people")) : tr("Everyone"));
       parts.push(surf === "phone" ? tr("phone only") : surf === "desktop" ? tr("desktop only") : tr("everywhere"));
@@ -1185,6 +1205,7 @@
       const ids = usersOf(shell);
       const names = ids.map((id) => ((this._mUsersCache || []).find((u) => u.id === id) || {}).name).filter(Boolean);
       const surf = SV.surfaces || V.surfaces;
+      if (V.enabled === false || SV.enabled === false) return tr("Hidden – nobody sees this tile on the dashboard.");
       const who = ids.length ? fill(tr("Visible only to {names}"), { names: names.join(", ") || tr("some people") }) : tr("Everyone sees this tile");
       const where = surf === "phone" ? tr("on the phone only") : surf === "desktop" ? tr("on the desktop only") : tr("on desktop and phone");
       let out = who + " – " + where + ".";
@@ -1287,6 +1308,14 @@
         const open = host.querySelector('.mini-badges .pbadge.open') || map.querySelector('.mini-badges .pbadge.open');
         sub.classList.toggle("uxashide", !!as && !!open && open.classList.contains("uxashide"));
       });
+      // The room bar shows only the rooms this person sees, as on their dashboard (Prüfrunde u10-04); the room at hand
+      // stays (with the sentence below), the Studio's room list is untouched.
+      const allR = rooms$(this);
+      const hideAs = (W.__casoraPanelInternals || {}).hiddenFromAs || (() => false);
+      map.querySelectorAll(".mini-tab[data-ri]").forEach((el) => {
+        const r = allR[+el.dataset.ri];
+        el.classList.toggle("uxashide", !!as && r !== room && hideAs(r, as));
+      });
       // Raum für diesen Menschen nicht sichtbar: ein Satz über der Vorschau.
       const canvas = this.shadowRoot.querySelector(".canvas");
       let note = canvas && canvas.querySelector(".uxasnote");
@@ -1352,7 +1381,9 @@
       const r = rooms[i];
       const I = W.__casoraPanelInternals || {};
       if (id !== "delete" || !on(this) || !r || !this._mHideRoom || (I.isHomeRoom && I.isHomeRoom(r, rooms))
-        || (this._roomDeleteBlock && this._roomDeleteBlock(i))) return orig.apply(this, arguments);
+        || (this._roomDeleteBlock && this._roomDeleteBlock(i))
+        // Already hidden: offering to hide it makes no sense, the plain question asks (Prüfrunde u02-11).
+        || (r.variables && r.variables.casora_hidden)) return orig.apply(this, arguments);
       const res = await this._ask({
         title: fill(tr("Delete “{room}”?"), { room: this._roomLabel(r) }),
         message: tr("Deleted for good when you save. Only not needed for a while? Hide it – it comes back exactly as it is."),

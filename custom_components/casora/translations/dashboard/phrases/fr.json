@@ -1,15 +1,5 @@
 {
   "exact": {
-    "Tage": "jours",
-    "neue Folgen": "nouveaux épisodes",
-    "1 neu": "1 nouveau",
-    "Neu hinzugefügt": "Ajouté récemment",
-    "Fußboden": "Sol",
-    "Fußbodentemperatur": "Température du sol",
-    "Anforderung": "Demande",
-    "Adaptives Licht": "Éclairage adaptatif",
-    "Adaptives Licht pausieren": "Mettre en pause l'éclairage adaptatif",
-    "Adaptives Licht fortsetzen": "Reprendre l'éclairage adaptatif",
     "Nur ansehen": "Lecture seule",
     "Nur ansehen – hier wird nichts geschaltet": "Lecture seule – rien n’est commandé ici",
     "Alle Änderungen": "Toutes les modifications",
@@ -70,6 +60,7 @@
     "Oder Modus wählen": "Ou choisis un mode",
     "Code eingeben": "Saisis le code",
     "Code falsch": "Code incorrect",
+    "Erst Code eingeben": "Saisis le code d’abord",
     "Alarmanlage ausgeschaltet": "Alarme désactivée",
     "Die Alarmanlage wurde ausgelöst": "L'alarme s'est déclenchée",
     "Verlass das Haus oder brich ab": "Quitte la maison ou annule",
@@ -380,6 +371,7 @@
     "Licht": "Lumière",
     "Licht nicht erreichbar": "Lumière injoignable",
     "Licht offline": "Lumière hors ligne",
+    "Feuchte gut": "Humidité bonne",
     "Luft gut": "Air bon",
     "Luft zu feucht": "Air trop humide",
     "Luft zu trocken": "Air trop sec",
@@ -463,13 +455,13 @@
     "Roboter lädt nicht": "Le robot ne charge pas",
     "Räder blockiert": "Roues bloquées",
     "Räder hängen in der Luft": "Roues en l'air",
-    "Räume antippen": "Touchez les pièces",
+    "Räume antippen": "Touche les pièces",
     "Räume reinigen": "Nettoyer les pièces",
     "Saugstärke": "Aspiration",
     "Saugt & wischt Raum": "Aspire et lave la pièce",
     "Schalte alle Lichter aus": "Éteins toutes les lumières",
     "Scharfschaltung läuft": "Armement",
-    "Schlafzimmer Fenster ist offen": "La fenêtre de la chambre est ouverte",
+    "Fenster ist offen": "La fenêtre est ouverte",
     "Schließen": "Fermer",
     "Zurück": "Retour",
     "Schließt": "Se ferme",
@@ -1426,6 +1418,7 @@
     "Zum Dock": "Station",
     "Smart wählt Saugstärke und Wischen je Raum selbst.": "Smart choisit lui-même l'aspiration et le lavage pour chaque pièce.",
     "Kein Bild": "Pas d'image",
+    "Zeichnet auf": "Enregistrement",
     "Zu": "Fermer",
     "Auf": "Ouvrir",
     "Position": "Position",
@@ -1571,6 +1564,7 @@
     "Casora fragt alle 10 Minuten, die ersten Preise kommen gleich.": "Casora interroge toutes les 10 minutes, les premiers prix arrivent bientôt.",
     "Gerade keine offen": "Aucune ouverte pour l'instant",
     "Daten: Tankerkönig, CC BY 4.0": "Données : Tankerkönig, CC BY 4.0",
+    "Daten: Fuel Prices": "Données : Fuel Prices",
     "Umkreis": "Rayon",
     "bis": "à",
     "Ø pro Tag": "Ø par jour",
@@ -2982,9 +2976,98 @@
     "Wohlfühlbereich": "Zone de confort",
     "feucht": "humide",
     "Lüften nicht nötig": "Pas besoin d’aérer",
-    "Optimal": "Optimal"
+    "Optimal": "Optimal",
+    "Melder offline": "Détecteur hors ligne",
+    "Gas": "Gaz",
+    "Rauchmelder": "Détecteurs de fumée",
+    "Wassermelder": "Détecteurs d’eau",
+    "Keine Bewegungsmelder gefunden": "Aucun détecteur de mouvement trouvé",
+    "Keine Melder gefunden": "Aucun détecteur trouvé",
+    "Wenn niemand zuhause ist": "Quand personne n’est à la maison",
+    "Bewegungsmelder": "Détecteurs de mouvement",
+    "Meldet": "En alerte",
+    "Alles trocken": "Tout est sec",
+    "Alles normal": "Tout est normal",
+    "Rauchmelder offline": "Détecteur de fumée hors ligne",
+    "Wassermelder offline": "Détecteur d’eau hors ligne",
+    "Gasmelder": "Détecteurs de gaz",
+    "Solarerzeugung": "Production solaire",
+    "Stromzähler": "Compteur d’électricité",
+    "Gaszähler": "Compteur de gaz",
+    "Kosten": "Coût",
+    "Grundgebühr": "Abonnement",
+    "Gesamtkosten": "Coût total",
+    "Strom und Gas": "Électricité et gaz",
+    "Rausgestellt": "Sorti",
+    "Müll ist rausgestellt": "Les poubelles sont sorties",
+    "Kachel bis zur nächsten Abholung ausgeblendet": "Tuile masquée jusqu’à la prochaine collecte",
+    "Update gesperrt": "Mise à jour bloquée",
+    "Zu tun": "À faire",
+    "Release-Notes": "Nouveautés de la version",
+    "Software-Updates": "Mises à jour logicielles",
+    "✓ Freigegeben": "✓ Approuvé",
+    "erst lesen": "à lire d'abord",
+    "automatisch": "automatique",
+    "automatische Updates": "mises à jour automatiques",
+    "Zurückholen": "Rétablir",
+    "Höchsttemperatur": "Température maximale",
+    "Sommer": "Été",
+    "Außerhalb der Heizzeit": "Hors saison de chauffage",
+    "Ventilbewegung": "Dégommage des vannes",
+    "Alle weit weg": "Tout le monde est loin",
+    "Unterwegs in der Nähe": "Sorti, à proximité",
+    "Raum leer": "Pièce vide",
+    "Sensor ausgefallen": "Capteur en panne",
+    "Früher Start": "Démarrage anticipé",
+    "Früher Stopp": "Arrêt anticipé",
+    "Draußen warm": "Chaud dehors",
+    "Alle Tage": "Tous les jours",
+    "Werktage": "Jours ouvrés",
+    "Wochenende": "Week-end",
+    "Tagesprofile": "Profils du jour",
+    "Gilt für jeden Tag mit diesem Profil": "S’applique à chaque jour avec ce profil",
+    "Kein aktives Profil an diesem Tag: der Raum hält den Frostschutz.": "Aucun profil actif ce jour-là : la pièce garde la protection antigel.",
+    "Der Zeitplan kommt aus einem Zeitplan-Helfer und wird dort bearbeitet.": "Le planning vient d’une entrée d’aide de planning et se modifie là-bas.",
+    "Der Zeitplan hat einen Fehler, bitte in Smart Heating Control prüfen.": "Le planning contient une erreur, vérifie-le dans Smart Heating Control.",
+    "Entscheidung": "Décision",
+    "Am Gerät eingestellt": "Réglé sur l’appareil",
+    "Bis zum nächsten Wechsel": "Jusqu’au prochain changement",
+    "Wartet": "En attente",
+    "Ein Profil braucht mindestens ein Zeitfenster": "Un profil a besoin d’au moins un créneau",
+    "Der Zeitplan wurde inzwischen geändert, bitte noch einmal bearbeiten": "Le planning a changé entre-temps, modifie-le à nouveau",
+    "Neuerungen auf Englisch": "Nouveautés en anglais",
+    "Werktag": "Jour ouvré",
+    "Homeoffice": "Télétravail",
+    "Noch keine Geräte": "Pas encore d'appareils",
+    "Für alle ausblenden": "Masquer pour tout le monde",
+    "Tage": "jours",
+    "neue Folgen": "nouveaux épisodes",
+    "1 neu": "1 nouveau",
+    "Neu hinzugefügt": "Ajouté récemment",
+    "Fußboden": "Sol",
+    "Fußbodentemperatur": "Température du sol",
+    "Anforderung": "Demande",
+    "Adaptives Licht": "Éclairage adaptatif",
+    "Adaptives Licht pausieren": "Mettre en pause l'éclairage adaptatif",
+    "Adaptives Licht fortsetzen": "Reprendre l'éclairage adaptatif"
   },
   "patterns": [
+    [
+      "^(\\d+) Rauchmelder offline$",
+      "{1} détecteurs de fumée hors ligne"
+    ],
+    [
+      "^(\\d+) Wassermelder offline$",
+      "{1} détecteurs d’eau hors ligne"
+    ],
+    [
+      "^(\\d+) Melder offline$",
+      "{1} détecteurs hors ligne"
+    ],
+    [
+      "^(\\d+) Melder$",
+      "{1} détecteurs"
+    ],
     [
       "^Teilweise geschlossen · Ø (\\d+) %$",
       "Partiellement fermé · Ø {1} %"
@@ -3219,11 +3302,11 @@
     ],
     [
       "^(.+) unscharf$",
-      "{1} désarmée"
+      "{=1} désarmée"
     ],
     [
       "^(.+) scharf · (.+)$",
-      "{1} armée · {2}"
+      "{=1} armée · {2}"
     ],
     [
       "^Wartet seit (.+)$",
@@ -3375,67 +3458,67 @@
     ],
     [
       "^(.+) Update verfügbar$",
-      "Mise à jour de {1} disponible"
+      "Mise à jour de {=1} disponible"
     ],
     [
       "^(.+) hat das Haus verlassen$",
-      "{1} a quitté la maison"
+      "{=1} a quitté la maison"
     ],
     [
       "^(.+) ist angekommen$",
-      "{1} vient d'arriver"
+      "{=1} vient d'arriver"
     ],
     [
       "^(.+) ist gekippt$",
-      "{1} est entrouverte"
+      "{=1} est entrouverte"
     ],
     [
       "^(.+) ist gleich fertig$",
-      "{1} a bientôt fini"
+      "{=1} a bientôt fini"
     ],
     [
       "^(.+) läuft$",
-      "{1} en marche"
+      "{=1} en marche"
     ],
     [
       "^(.+) hat geklingelt$",
-      "{1} a sonné à la porte"
+      "{=1} a sonné à la porte"
     ],
     [
       "^(.+) hat fertig gereinigt$",
-      "{1} a fini de nettoyer"
+      "{=1} a fini de nettoyer"
     ],
     [
       "^(.+) reinigt$",
-      "{1} nettoie"
+      "{=1} nettoie"
     ],
     [
       "^(.+) ist auf der Arbeit$",
-      "{1} est au travail"
+      "{=1} est au travail"
     ],
     [
       "^(.+) ist im (.+)$",
-      "{1} est à {2}"
+      "{=1} est à {=2}"
     ],
     [
       "^(.+) ist in der (.+)$",
-      "{1} est à {2}"
+      "{=1} est à {=2}"
     ],
     [
       "^(.+) ist am (.+)$",
-      "{1} est à {2}"
+      "{=1} est à {=2}"
     ],
     [
       "^(.+) ist bei (.+)$",
-      "{1} est chez {2}"
+      "{=1} est chez {=2}"
     ],
     [
       "^(.+) umgeschaltet auf (.+)$",
-      "{1} passé sur {2}"
+      "{=1} passé sur {2}"
     ],
     [
       "^(.+) aktiv · (Zuhause|Abwesend|Nacht|Urlaub|Bypass)$",
-      "{1} active · {2}"
+      "{=1} active · {2}"
     ],
     [
       "^Alarm scharf – (.+)$",
@@ -3443,43 +3526,43 @@
     ],
     [
       "^(.+) braucht Wasser$",
-      "{1} a besoin d'eau"
+      "{=1} a besoin d'eau"
     ],
     [
       "^(.+) steht zu nass$",
-      "{1} est trop humide"
+      "{=1} est trop humide"
     ],
     [
       "^(.+) braucht Dünger$",
-      "{1} a besoin d'engrais"
+      "{=1} a besoin d'engrais"
     ],
     [
       "^(.+) ist überdüngt$",
-      "{1} a trop d'engrais"
+      "{=1} a trop d'engrais"
     ],
     [
       "^(.+) braucht mehr Licht$",
-      "{1} manque de lumière"
+      "{=1} manque de lumière"
     ],
     [
       "^(.+) bekommt zu viel Sonne$",
-      "{1} reçoit trop de soleil"
+      "{=1} reçoit trop de soleil"
     ],
     [
       "^(.+) steht zu kalt$",
-      "{1} a trop froid"
+      "{=1} a trop froid"
     ],
     [
       "^(.+) steht zu warm$",
-      "{1} a trop chaud"
+      "{=1} a trop chaud"
     ],
     [
       "^(.+) steht in zu trockener Luft$",
-      "{1} : air trop sec"
+      "{=1} : air trop sec"
     ],
     [
       "^(.+) steht in zu feuchter Luft$",
-      "{1} : air trop humide"
+      "{=1} : air trop humide"
     ],
     [
       "^(\\d+) Reinigungen$",
@@ -3503,7 +3586,7 @@
     ],
     [
       "^(.+) entriegelt$",
-      "{1} déverrouillée"
+      "{=1} déverrouillée"
     ],
     [
       "^Gestern, (.+)$",
@@ -4095,7 +4178,7 @@
     ],
     [
       "^(.+) ist offen$",
-      "{1} est ouverte"
+      "{=1} est ouverte"
     ],
     [
       "^(.+) nachfüllen$",
@@ -4211,11 +4294,11 @@
     ],
     [
       "^(.+) ausgeschaltet$",
-      "{1} éteint"
+      "{=1} éteint"
     ],
     [
       "^(.+) ausgelöst$",
-      "{1} déclenché"
+      "{=1} déclenché"
     ],
     [
       "^Vor (\\d+) Min\\.$",
@@ -4443,11 +4526,11 @@
     ],
     [
       "^(.+) Akku fast leer$",
-      "{1} batterie presque vide"
+      "{=1} batterie presque vide"
     ],
     [
       "^(.+) Akku schwach$",
-      "{1} batterie faible"
+      "{=1} batterie faible"
     ],
     [
       "^(\\d+) Wiedergaben$",
@@ -5351,7 +5434,7 @@
     ],
     [
       "^(.+) braucht Aufmerksamkeit$",
-      "{1} à vérifier"
+      "{=1} à vérifier"
     ],
     [
       "^KI: 1 Breaking Change$",
@@ -5380,6 +5463,50 @@
     [
       "^Wohlfühlbereich (\\d+)–(\\d+) %$",
       "Zone de confort {1}–{2} %"
+    ],
+    [
+      "^Strom (.+) · Gas (.+)$",
+      "Électricité {1} · Gaz {2}"
+    ],
+    [
+      "^Strom (\\S*\\d\\S*(?: \\S+)?)$",
+      "Électricité {1}"
+    ],
+    [
+      "^Gas (\\S*\\d\\S*(?: \\S+)?)$",
+      "Gaz {1}"
+    ],
+    [
+      "^geprüft (vor .+|gestern|gerade eben)$",
+      "vérifié {1}"
+    ],
+    [
+      "^✓ Freigegeben (vor .+|gestern|gerade eben)$",
+      "✓ Approuvé {1}"
+    ],
+    [
+      "^Update auf (.+)$",
+      "Mise à jour vers {1}"
+    ],
+    [
+      "^Version (.+) übersprungen$",
+      "Version {1} ignorée"
+    ],
+    [
+      "^Noch (\\d+) Std\\. (\\d+) Min\\. bis Sonnenaufgang$",
+      "Encore {1} h {2} min avant le lever du soleil"
+    ],
+    [
+      "^Noch (\\d+) Min\\. bis Sonnenaufgang$",
+      "Encore {1} min avant le lever du soleil"
+    ],
+    [
+      "^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) (\\d{1,2}:\\d\\d)$",
+      "{1} {2}"
+    ],
+    [
+      "^Wetterwarnung: (.+)$",
+      "Alerte météo : {1}"
     ],
     [
       "^(\\d+) neu$",

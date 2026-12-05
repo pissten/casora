@@ -40,6 +40,7 @@ def merge(fixture: dict, extra: dict, label: str = "Stresshaus aktiv") -> None:
     # Days of long-term statistics per entity (default 30; e.g. 400 for the chart card's year range).
     fixture.setdefault("_stats_days", {}).update(extra.get("_stats_days", {}))
     fixture.setdefault("_stats_events", {}).update(extra.get("_stats_events", {}))
+    fixture.setdefault("_stats_daily", {}).update(extra.get("_stats_daily", {}))
     _LOGGER.warning("Casora Mock: %s (+%s Entitäten)", label, len(extra.get("entities", [])))
 
 
@@ -60,8 +61,8 @@ def vacuum_map(fixture: dict) -> None:
 def compose(fixture: dict, now: datetime, stress: dict | None = None, hacs: dict | None = None) -> dict:
     """Fixture plus the made-up devices, in the order async_setup_entry always used."""
     from . import (aquarium, befeuchter, co, coffee, dishwasher, ebike, energie, frigate, fussball, game_account, haustier,
-                   halten, hubs, klingel, fridge, medien, kettle, live, maeher, mixed_lights, oven, shopping,
-                   testlimousine, testserver, testwagen, tumble, velair, waesche, wetter)
+                   halten, hubs, klingel, fridge, medien, kettle, live, maeher, mixed_lights, oven, shopping, smartmeter,
+                   smart_heating, testlimousine, testserver, testwagen, tumble, velair, waesche, wetter)
     if stress:
         merge(fixture, stress)
     # Demo house (dev/demo/demo_fixture.py sets "_demo"): without the German test devices (washers A/B with
@@ -125,10 +126,14 @@ def compose(fixture: dict, now: datetime, stress: dict | None = None, hacs: dict
         mixed_lights.join_house_group(fixture)
         # A made-up air conditioner planned by a Velair-like scheduler (community card #32), see velair.py.
         merge(fixture, velair.extra(now), "Testklimaanlage + Velair")
+        # A made-up room heated by a Smart-Heating-Control-like controller (community card #240), see smart_heating.py.
+        merge(fixture, smart_heating.extra(now), "Testheizraum + Smart Heating Control")
         # Two made-up kettles, BLE-like (only shows) and one with target and keep warm (community card #87), see kettle.py.
         merge(fixture, kettle.extra(now), "Testkocher/Testwasserkocher")
         # A made-up smoke and CO detector, Matter-like (community card #124), see co.py.
         merge(fixture, co.extra(now), "Testmelder")
+        # A made-up smart meter with daily counters for electricity and gas (community card, card request 208), see smartmeter.py.
+        merge(fixture, smartmeter.extra(now), "Testsmartmeter")
         # A made-up shopping list (community card #82), see shopping.py.
         merge(fixture, shopping.extra(now), "Testeinkauf")
         # A made-up electric car like BMW CarData, without door or lock values (#89), see testwagen.py.
@@ -150,8 +155,17 @@ def _slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
 
 
+def skip_entity(entity: dict, skip) -> bool:
+    """Whether skip.txt leaves an entity out: its entity id, or the platform it registers under."""
+    return (entity["entity_id"] in skip
+            or f"platform:{entity.get('registry_platform') or 'casora_mock'}" in skip)
+
+
 def snapshot(fixture: dict, skip: list[str] | tuple = ()) -> dict:
-    """The composed house as the frontend sees it (hass.states/entities/devices/areas)."""
+    """The composed house as the frontend sees it (hass.states/entities/devices/areas).
+
+    skip holds skip.txt's entries, the same lines the mock startup reads.
+    """
     areas = {}
     for name in fixture["areas"]:
         if name:
@@ -170,11 +184,16 @@ def snapshot(fixture: dict, skip: list[str] | tuple = ()) -> dict:
     for e in fixture["entities"]:
         eid = e["entity_id"]
         domain = eid.split(".")[0]
-        if eid in skip or domain in REAL_DOMAINS:
+        if skip_entity(e, skip) or domain in REAL_DOMAINS:
             continue
         did = "dev_" + str(e.get("device")) if e.get("device") else None
         # registry_platform: registered under another integration's name (Velair, velair.py), as in a real house.
-        entities[eid] = {"entity_id": eid, "platform": e.get("registry_platform") or "casora_mock", "device_id": did if did in devices else None,
+        # Exception: a calendar with fixture events has an object of the mock (registry_rules.has_own_object);
+        # it is loaded by file path in the unit tests, so the rule is repeated here, not imported.
+        platform = e.get("registry_platform") or "casora_mock"
+        if domain == "calendar" and "events" in e:
+            platform = "casora_mock"
+        entities[eid] = {"entity_id": eid, "platform": platform, "device_id": did if did in devices else None,
                          "area_id": area_id.get(e.get("area")), "name": e.get("name"), "icon": e.get("icon"),
                          "translation_key": e.get("translation_key"), "hidden": bool(e.get("hidden")),
                          "entity_category": e.get("entity_category") or DEFAULT_CATEGORY.get(domain)}

@@ -25,8 +25,9 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.util import dt as dt_util
 
 from .entity import PLATFORMS, build_classes
-from .haus import compose
-from .registry_rules import hidden_by_for, sensor_options_for
+from .haus import compose, skip_entity
+from .registry_rules import (clear_old_platform_entry, hidden_by_for, registry_platform_for, sensor_options_for,
+                             writes_state_directly)
 
 DOMAIN = "casora_mock"
 _LOGGER = logging.getLogger(__name__)
@@ -99,6 +100,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if any(e.get("registry_platform") == "velair" for e in fixture["entities"]):
         from .velair import setup as velair_setup
         velair_setup(hass, mock)
+    # Smart Heating Control's services and profile select for the test room (smart_heating.py, #240).
+    if any(e.get("registry_platform") == "advanced_climate" for e in fixture["entities"]):
+        from .smart_heating import setup as smart_heating_setup
+        smart_heating_setup(hass, mock)
     from .live import setup as live_setup
     live_setup(hass, mock)
     mock.track_derived()
@@ -116,6 +121,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
+class _EntityRegistry:
+    """The Home Assistant entity registry as registry_rules.clear_old_platform_entry needs it."""
+
+    def __init__(self, ents) -> None:
+        self._ents = ents
+
+    def entity_id_for(self, domain, platform, unique_id):
+        return self._ents.async_get_entity_id(domain, platform, unique_id)
+
+    def remove(self, entity_id) -> None:
+        self._ents.async_remove(entity_id)
+
+
 class CasoraMock:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, fixture: dict, scenarios: dict) -> None:
         self.hass = hass
@@ -124,7 +142,8 @@ class CasoraMock:
         self.scenarios = scenarios
         skip = set(fixture.get("_skip", []))
         # Entitäten, die im Test-HA echt existieren (Helfer/Skripte aus Paketen), auslassen.
-        self.entities = {e["entity_id"]: e for e in fixture["entities"] if e["entity_id"] not in skip}
+        # skip.txt: entity id or platform:<registry platform>, see README.md in this folder.
+        self.entities = {e["entity_id"]: e for e in fixture["entities"] if not skip_entity(e, skip)}
         fixture["entities"] = list(self.entities.values())
         self.store: dict[str, list] = {}
         self.objs: dict = {}
@@ -157,14 +176,18 @@ class CasoraMock:
                 devices.async_update_device(dev_ids[d["key"]], via_device_id=dev_ids[d["via"]])
 
         ents = er.async_get(self.hass)
+        registry = _EntityRegistry(ents)
         for e in self.fixture["entities"]:
             domain, object_id = e["entity_id"].split(".", 1)
             if domain in ("input_boolean", "input_select", "input_number", "input_text",
                           "input_datetime", "sun", "automation"):
                 continue  # echte Helfer/Kern-Entitäten, siehe configuration.yaml
-            # registry_platform: another integration's entity (Velair, velair.py) – state written directly, no object.
+            # registry_platform: another integration's entity (Velair, velair.py) – state written directly, no object,
+            # except calendars with fixture events (registry_rules.registry_platform_for).
+            # A house that loaded the export before: free the exported entity_id from the old platform first.
+            clear_old_platform_entry(registry, e, domain, DOMAIN)
             entry = ents.async_get_or_create(
-                domain, e.get("registry_platform") or DOMAIN, e.get("unique_id") or e["entity_id"],
+                domain, registry_platform_for(e, domain, DOMAIN), e.get("unique_id") or e["entity_id"],
                 suggested_object_id=object_id,
                 config_entry=self.entry,
                 device_id=dev_ids.get(e.get("device")),
@@ -210,9 +233,10 @@ class CasoraMock:
                                      "input_text", "input_datetime", "sun", "automation"):
                 continue
             self.store[eid] = [e["state"], dict(e["attributes"])]
+            domain = eid.split(".")[0]
             if eid in self.objs:
                 self.objs[eid].async_write_ha_state()
-            elif eid.split(".")[0] not in PLATFORMS or e.get("registry_platform"):
+            elif writes_state_directly(e, domain, domain in PLATFORMS):
                 self.hass.states.async_set(eid, e["state"], dict(e["attributes"]))
 
     def set(self, eid: str, state: str | None = None, **attrs) -> None:
@@ -547,11 +571,14 @@ class CasoraMock:
                 "source": "recorder", "statistic_id": eid, "unit_class": unit_class(unit), "unit_of_measurement": unit,
             }, rows)
             n += 1
+        # Daily counters that reset at local midnight (smart meter, card request 208, "_stats_daily"), see below.
+        daily = self.fixture.get("_stats_daily") or {}
+        n += self._import_daily_stats(daily, list(hours_of("")), utc, unit_class)
         for eid, (state, attrs) in self.store.items():
             if not eid.startswith("sensor.") or attrs.get("device_class") != "energy" \
                     or attrs.get("state_class") not in ("total_increasing", "total"):
                 continue
-            if eid in events:
+            if eid in events or eid in daily:
                 continue
             try:
                 now_v = float(state)
@@ -593,6 +620,85 @@ class CasoraMock:
             }, rows)
             n += 1
         _LOGGER.warning("Casora Mock: Statistik für %s Sensoren importiert (30 Tage, %s länger)", n, len(days_of))
+
+    # Daily counters (smart meter, card request 208): hourly use from a profile ("elec" household, "gas" heating), a cost
+    # as another counter's use × rate, a constant (the standing charge, all day) and a total (other counters + constant).
+    # Rows: state = the day's sum so far (back to 0 at local midnight), sum = the running total ending at 0 (as above).
+    # Today's states are set to the sums since midnight, so the sensors and their statistics agree.
+    def _import_daily_stats(self, daily: dict, hours: list, utc, unit_class) -> int:
+        import math
+        import random
+
+        from homeassistant.components.recorder.models import StatisticMeanType
+        from homeassistant.components.recorder.statistics import async_import_statistics
+
+        if not daily or not hours:
+            return 0
+        day_of = [dt_util.as_local(utc(h)).date() for h in hours]
+        hour_of = [dt_util.as_local(utc(h)).hour for h in hours]
+        use: dict = {}
+
+        def profile(eid: str, kind: str) -> list:
+            rnd = random.Random(eid)
+            out = []
+            for hr in hour_of:
+                if kind == "gas":
+                    v = 0.15 + 1.6 * math.exp(-((hr - 6.5) / 1.2) ** 2) + 1.2 * math.exp(-((hr - 18.5) / 2.0) ** 2)
+                else:
+                    v = 0.12 + 0.35 * math.exp(-((hr - 19.5) / 2.2) ** 2) + 0.25 * math.exp(-((hr - 7.5) / 1.2) ** 2)
+                out.append(round(v * (0.6 + 0.8 * rnd.random()), 3))
+            return out
+
+        def uses(eid: str) -> list:
+            if eid in use:
+                return use[eid]
+            spec = daily.get(eid) or {}
+            if spec.get("profile"):
+                use[eid] = profile(eid, spec["profile"])
+            elif spec.get("of"):
+                use[eid] = [round(u * float(spec.get("rate", 0)), 4) for u in uses(spec["of"])]
+            else:
+                use[eid] = [0.0] * len(hours)
+            return use[eid]
+
+        def states(eid: str) -> list:
+            spec = daily.get(eid) or {}
+            out, acc, prev = [], 0.0, None
+            parts = [states(x) for x in spec.get("sum", [])]
+            for i, u in enumerate(uses(eid)):
+                if day_of[i] != prev:
+                    acc, prev = 0.0, day_of[i]
+                acc += u
+                v = acc + float(spec.get("const", 0)) + sum(p[i] for p in parts)
+                out.append(round(v, 4))
+            return out
+
+        n = 0
+        for eid in daily:
+            st = self.store.get(eid)
+            if not st:
+                continue
+            unit = st[1].get("unit_of_measurement")
+            vals = states(eid)
+            # The running sum: what the counter added each hour, a fall at midnight is a reset (no use).
+            rise = [max(0.0, v - (vals[i - 1] if i and day_of[i] == day_of[i - 1] else 0.0)) for i, v in enumerate(vals)]
+            if daily[eid].get("const") is not None and not daily[eid].get("sum"):
+                rise = [0.0] * len(vals)  # a constant never rises
+            total, acc, rows = sum(rise), 0.0, []
+            for h, v, r in zip(hours, vals, rise):
+                acc += r
+                rows.append({"start": utc(h), "state": v, "sum": acc - total})
+            async_import_statistics(self.hass, {
+                "has_mean": False, "mean_type": StatisticMeanType.NONE, "has_sum": True, "name": None,
+                "source": "recorder", "statistic_id": eid, "unit_class": unit_class(unit), "unit_of_measurement": unit,
+            }, rows)
+            # Today's value: the last row when it is today, else a fresh day.
+            today = dt_util.as_local(dt_util.utcnow()).date()
+            spec = daily[eid]
+            now_v = vals[-1] if day_of[-1] == today else float(spec.get("const", 0))
+            self.set(eid, str(round(now_v, 2)))
+            n += 1
+        return n
 
     def run_scenario(self, name: str) -> None:
         for eid, state in self.scenarios.get(name, {}).items():

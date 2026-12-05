@@ -212,7 +212,9 @@
   function settingText(k, v, ctx) {
     const secs = (ctx && ctx.sections) || ((W.__casoraPanelInternals || {}).SECTIONS) || [];
     for (const sec of secs) {
-      const f = (sec.fields || []).find((x) => x && x.key === k);
+      // A section's own switch (Notifications: „Show the bell on this dashboard“, show_notifications).
+      const f = sec.toggle === k && sec.toggleRow ? { key: k, label: sec.toggleRow, type: "bool", boolDefault: true }
+        : (sec.fields || []).find((x) => x && x.key === k);
       if (!f || !f.label) continue;
       const head = tr(sec.title || sec.label) + ": " + tr(f.label);
       if (f.type === "bool") {
@@ -229,6 +231,13 @@
       return null;
     }
     return null;
+  }
+  // Whether k is a setting of the whole dashboard (a section with scope „dashboard“, its fields or its own switch):
+  // such a key is named on its own line even where it sits in one room only (Prüfrunde u04-05: switching the bell
+  // off, show_notifications on Home, read „Badges changed: Home“).
+  function dashSetting(k, ctx) {
+    const secs = (ctx && ctx.sections) || ((W.__casoraPanelInternals || {}).SECTIONS) || [];
+    return secs.some((sec) => sec && sec.scope === "dashboard" && (sec.toggle === k || (sec.fields || []).some((x) => x && x.key === k)));
   }
   function changeItems(before, after, ctx) {
     const out = [];
@@ -335,13 +344,19 @@
       new Set(Object.keys(V0).concat(Object.keys(V1))).forEach((v) => {
         if (OWN_VAR.test(v) || wide.has(v) || J(V0[v]) === J(V1[v])) return;
         if (renamed && ofRename(v)) return;
-        if (BADGE_VAR.test(v) && !RENAME_VAR.test(v)) badgeKeys.push(v); else otherKeys.push(v);
+        const named = dashSetting(v, ctx) && settingText(v, V1[v], ctx);
+        if (named) { add(named, copyVars((x) => x === v)); return; }
+        // casora_badges_auto marks badges filled from the HA area on loading (#57): part of the badges, not a
+        // "room setting" of its own (Prüfrunde u02-06).
+        if ((BADGE_VAR.test(v) || v === "casora_badges_auto") && !RENAME_VAR.test(v)) badgeKeys.push(v); else otherKeys.push(v);
       });
       if (badgeKeys.length) {
         // Only a badge name changed: word for word ("Climate → Air"), otherwise generic.
         const m = badgeKeys.length === 1 && /^(climate|lights|people|media|security|energy)_title$/.exec(badgeKeys[0]);
         const bid = m && m[1];
+        const filled = V1.casora_badges_auto && !V0.casora_badges_auto;
         const txt = bid ? tr("Badge renamed") + ": " + (V0[bid + "_title"] || tr(BADGE_TITLE[bid])) + " → " + (V1[bid + "_title"] || tr(BADGE_TITLE[bid])) + " · " + n
+          : filled ? tr("Badges filled in from the area") + ": " + n
           : tr("Badges changed") + ": " + n;
         add(txt, copyVars((v) => badgeKeys.indexOf(v) >= 0));
       }
@@ -498,6 +513,10 @@
     /* Magnifier and redo in the toolbar (desktop/tablet) */
     :host(.bmode) #msearch, :host(.bmode) #mredo { display:none; }
     :host(.bmode:not(.phone)) #mredo.has { display:grid; }
+    /* Redo keeps its place next to undo, greyed out like undo when there is nothing to redo: appearing only after the
+       first undo pushed undo aside, and the second click on the same spot redid it (Prüfrunde u02-04). */
+    :host(.bmode:not(.phone):not(.flow)) #mredo { display:grid; }
+    :host(.bmode:not(.phone)) #mredo:disabled { opacity:.62; cursor:default; }
     /* Search as a visible entry: field "Search … ⌘K" (phone: magnifier next to "Done") */
     :host(.bmode) #msearch { display:inline-flex; align-items:center; gap:8px; height:34px; min-width:0; padding:0 12px 0 10px;
       margin-right:8px; border-radius:999px; border:0; font:inherit; font-size:14px; color:var(--ink-2, inherit); cursor:text;
@@ -521,7 +540,12 @@
     :host(.bmode.bdirty.phone:not(.flow)) .toprow > .bedited.mlink {
       display:inline-flex; position:absolute; top:calc(100% - 4px); margin:0 !important; z-index:3;
       font-size:12px; font-weight:600; line-height:1.2; color:var(--accent, #94603B); background:var(--bg, transparent); }
-    :host(.bmode.bdirty.phone:not(.flow)) .toprow > .bedited.mlink { top:calc(100% - 10px); padding:4px 10px; border-radius:999px;
+    /* Phone (Prüfrunde d05-08): the pill sat over the 44px search circle and almost on the Desktop/Tablet/Phone
+       switch. Its line is kept free below the header row, always, so nothing moves on the first change. */
+    :host(.bmode.phone:not(.flow)) .toprow { margin-bottom:26px; }
+    /* The page below the fixed header starts that much lower too (casora-panel.js pads it by a fixed 56px). */
+    :host(.bmode.phone:not(.split):not(.flow)) .body { padding-top:calc(max(8px, env(safe-area-inset-top, 0px)) + 56px + 26px + var(--casora-mobile-chrome-drop, 4px)); }
+    :host(.bmode.bdirty.phone:not(.flow)) .toprow > .bedited.mlink { top:calc(100% + 2px); padding:4px 10px; border-radius:999px;
       color:#f5f5f7; background:rgba(28,28,30,.72); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
       box-shadow:0 1px 4px rgba(0,0,0,.18); }
     :host(.is-light.bmode.bdirty.phone:not(.flow)) .toprow > .bedited.mlink { color:#1d1d1f; background:rgba(255,255,255,.86); }
@@ -1036,7 +1060,7 @@
     // Help › "How do I …?": the topics as a list, then the answer with "Show me" (runs the matching action).
     P._helpTopics = async function () {
       const res = await this._ask({ title: tr("How do I …?"), wide: true,
-        picks: HELP_TOPICS.map((h) => ({ id: h.id, title: tr(h.title) })), confirmLabel: tr("Open") });
+        picks: HELP_TOPICS.map((h) => ({ id: h.id, title: tr(h.title) })), confirmLabel: tr("Open topic") });
       const id = res && (res.pick || (typeof res === "string" ? res : null));
       if (id) this._helpTopic(id);
     };
@@ -1066,7 +1090,7 @@
       A("rewind", "Rewind", "zeitreise rewind versionen version früher frueher frühere stände stand wiederherstellen verlauf backup sicherung history zurück",
         () => { this._bOpen = true; this._cvFromMenu(); }, typeof this._cvFromMenu === "function" && !!this._dashUrl, way("Clock next to Undo"));
       A("look", "Change the look", "look ändern design wechseln theme farben farbe aussehen stil weich schrift",
-        () => { if (this._casoraShowDesign) this._casoraShowDesign(); }, typeof this._casoraShowDesign === "function", way("Settings", "Design"));
+        () => { if (this._casoraShowDesign) this._casoraShowDesign(); }, typeof this._casoraShowDesign === "function", way("Settings", "Look & feel", "Design"));
       A("photo", "Change the photo", "foto ändern hintergrund hintergrundbild bild raumbild bild ändern",
         () => { this._bLeavePages && this._bLeavePages(); sel({ group: "rooms", key: "Appearance", label: "Appearance" }); }, !!here,
         here ? this._roomLabel(here) + " › " + tr("Appearance") : "");
@@ -1083,10 +1107,10 @@
         typeof this._csOpenPage === "function", way("Settings", "Bell & messages"));
       A("scene", "Save the current state as a scene", "szene speichern stimmung licht merken aktueller zustand",
         () => this._bSceneFromState(), typeof this._bSceneFromState === "function" && !!(this._hass && this._hass.user && this._hass.user.is_admin),
-        way("Settings", "Home & devices", "Scenes on this dashboard"));
+        way("Settings", "Home & devices", "Scenes"));
       A("adjustlights", "Adjust the lights now", "licht lichter lampe lampen einstellen helligkeit dimmen jetzt stimmung szene",
         () => this._bSceneFromState(), typeof this._bSceneFromState === "function" && !!(this._hass && this._hass.user && this._hass.user.is_admin),
-        way("Settings", "Home & devices", "Scenes on this dashboard"));
+        way("Settings", "Home & devices", "Scenes"));
       A("addroom", "Add Room…", "raum hinzufügen neu zimmer", () => this._addRoom(), true, way("Rooms"));
       A("arrange", "Arrange Rooms", "räume ordnen sortieren reihenfolge ausgeblendet einblenden", () => this._bRoomsOpen(), rooms.length > 1, way("Rooms"));
       A("hideroom", "Hide room", "raum ausblenden verstecken verbergen vorübergehend weg", () => this._mHideRoom(this._room, true),
@@ -1102,7 +1126,7 @@
         if (seg) seg.click();
       }, !isPhone(this));
       A("match", "Match Desktop and Phone", "angleichen unterschiede handy desktop", () => this._reviewDifferences(), typeof this._reviewDifferences === "function" && !!this._pair);
-      A("tour", "Quick tour", "einführung hilfe tour erklärung", () => this._bIntro && this._bIntro(true));
+      A("tour", "Studio tour", "einführung rundgang hilfe tour erklärung", () => this._bIntro && this._bIntro(true));
       A("updates", "Updates", "update aktualisieren version neu", () => this._cuFromMenu(), typeof this._cuFromMenu === "function");
       // Help topics: found by their task words ("Abfall", "Foto"), open a short answer (E20).
       HELP_TOPICS.forEach((h) => A("help-" + h.id, h.title, h.words + " hilfe help wie how", () => this._helpTopic(h.id), true, way("Help", "How do I …?")));
@@ -1197,7 +1221,7 @@
         }));
       }
       // Scenes
-      (this._sceneCatalog ? this._sceneCatalog() : []).forEach((s) => out.push({ kind: "scene", id: "sc:" + s.id, label: s.label, words: s.id + " szene", path: way("Settings", "Home & devices", "Scenes on this dashboard"),
+      (this._sceneCatalog ? this._sceneCatalog() : []).forEach((s) => out.push({ kind: "scene", id: "sc:" + s.id, label: s.label, words: s.id + " szene", path: way("Settings", "Home & devices", "Scenes"),
         run: () => { this._bLeavePages && this._bLeavePages(); sel({ group: "rooms", key: "Scenes", label: "Scenes" }); } }));
       return out;
     };
@@ -1621,6 +1645,27 @@
       const eu = I().entityUsers ? I().entityUsers(rooms) : {};
       const allowed = (list, u) => !list.length || list.indexOf(u.id) >= 0;
       const places = [], who = new Set();
+      // A room's light badge: its lamp slots and HA group, groups opened to their lamps (nested too).
+      const S = (this._hass && this._hass.states) || {};
+      const lamps = (ids) => {
+        const out = new Set(), open = ids.slice();
+        while (open.length) {
+          const id = open.pop();
+          if (out.has(id)) continue;
+          out.add(id);
+          const m = ((S[id] || {}).attributes || {}).entity_id;
+          if (Array.isArray(m)) m.forEach((x) => { if (typeof x === "string") open.push(x); });
+        }
+        return out;
+      };
+      // The tile's light and, for a group, its lamps: a badge listing those lamps shows the same light.
+      const wantL = lamps([...want].filter((x) => /^(light|group)\./.test(x)));
+      const lightHit = (V) => {
+        if (!wantL.size) return false;
+        const have = lamps([V.light_group_entity].concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => V["light_entity_" + i]))
+          .filter((x) => typeof x === "string" && x));
+        return [...have].some((x) => wantL.has(x));
+      };
       rooms.forEach((r, ri) => {
         (r.tiles || []).forEach((t) => {
           if (skip && skip.tile === t) return;
@@ -1634,6 +1679,23 @@
         });
         const V = r.variables || {};
         if (skip && skip.badge === ri) return;
+        // Light badges too (Prüfrunde u10-02): the room's badge lists the lamp or its group; Home's badge with
+        // light_rooms_auto shows every room's lights. Badge sharing (casora_badge_users.lights) narrows it there.
+        const lit = V.show_lights !== false && (lightHit(V) || (V.light_rooms_auto === true
+          && rooms.some((o) => o !== r && (o.variables || {}).show_lights !== false && lightHit(o.variables || {}))));
+        if (lit) {
+          const lu = ((V.casora_badge_users || {}).lights) || [];
+          const hit = gone.filter((u) => allowed(lu, u));
+          if (hit.length) {
+            hit.forEach((u) => who.add(u.name)); places.push(this._roomLabel(r) + " (" + tr("Lights") + ")");
+            fixes.push(() => {
+              r.variables = r.variables || {};
+              const m = { ...(r.variables.casora_badge_users || {}) };
+              m.lights = narrow(Array.isArray(m.lights) ? m.lights : []);
+              r.variables.casora_badge_users = m;
+            });
+          }
+        }
         if (V.show_security === false) return;
         const sec = SEC_KEYS(V).filter((e) => want.has(e));
         if (!sec.length) return;
@@ -1834,7 +1896,7 @@
             };
             group.append(r, h, try_);
           }
-          // Hold (22-halten.js): empty = as set for the dashboard (Controls › Tiles, window._casoraHoldMode).
+          // Hold (22-halten.js): empty = as set for the dashboard (Settings › Tapping & tablet › Hold and sort tiles, window._casoraHoldMode).
           // "Same as dashboard" names the dashboard value (first room with hold_mode, like the Studio field; else quick menu).
           if (holdsTile(inner) && typeof this._combo === "function") {
             const r = document.createElement("div");
@@ -1853,7 +1915,7 @@
             const h = document.createElement("div");
             h.className = "hint";
             h.setAttribute("data-no-i18n", "");
-            h.textContent = tr("What holding this tile does. Same as dashboard follows Controls › Tiles.");
+            h.textContent = tr("What holding this tile does. Same as dashboard follows Settings › Tapping & tablet › Hold and sort tiles.");
             group.append(r, h);
           }
           this._mWhoRow(group, () => tileUsers(shell), (ids) => setTileUsers(shell, ids), "Tile",

@@ -14,7 +14,11 @@
 //   EV.shares(sums)                    → whole percentages adding up to 100
 //   EV.average(vals, plan)             → mean of the whole buckets before the running one, or null
 //   EV.load(hass, range, el)           → aggregate (cached), 'wait' while the first answer is out, null on an error
-//   EV.sec(part, C, states, hass, el)  → live parts: 'entry' (row in the energy popup), 'hero', 'stage', 'list'
+//   EV.sources(prefs)                  → { house, imp, exp, solar } meters of the settings' sources (#210), or null
+//   EV.flows(rows, src, plan, agg)     → { house, imp, exp, solar, any } the range's kWh of house, grid and solar
+//   EV.flowRows(flows, src)            → the rows of the energy popup's section „Energie“ (#210)
+//   EV.sec(part, C, states, hass, el)  → live parts: 'entry' (row in the energy popup), 'flows' (its section
+//                                        „Energie“ with house, grid and solar over the same range), 'hero', 'stage', 'list'
 // Pure parts are tested in dev/unit/energy_history.mjs.
 (function () {
   if (window._casoraEnergyHistory) return;
@@ -75,7 +79,7 @@
       // A meter disabled in HA stays in the settings but counts nothing any more.
       if (R[id] && R[id].disabled_by) return;
       seen[id] = true;
-      var fr = String(((S[id] || {}).attributes || {}).friendly_name || '').trim();
+      var fr = String((window.casoraEntityName ? window.casoraEntityName.of(null, id, ((S[id] || {}).attributes || {}).friendly_name) : ((S[id] || {}).attributes || {}).friendly_name) || '').trim();
       var name = cons[id] || String(d.name || '').trim() || (fr ? fr.replace(NAME_TAIL, '').trim() || fr : '')
         || id.replace(/^[^.:]*[.:]/, '').replace(/_/g, ' ');
       out.push({ id: id, name: name, parent: typeof d.included_in_stat === 'string' && d.included_in_stat ? d.included_in_stat : null });
@@ -110,6 +114,23 @@
       }
     });
     return grid && whole ? { plus: plus, minus: minus } : null;
+  };
+  // #210: the sources' own meters for the energy popup's section „Energie“: grid import and export (the grid's own
+  // meters or its legacy flow lists, as EV.house reads them), solar production, and the house when EV.house has it.
+  // null without any grid or solar meter.
+  EV.sources = function (p) {
+    var imp = [], exp = [], solar = [];
+    var add = function (list, id) { if (typeof id === 'string' && id && list.indexOf(id) < 0) list.push(id); };
+    ((p && p.energy_sources) || []).forEach(function (s) {
+      if (!s) return;
+      if (s.type === 'grid') {
+        add(imp, s.stat_energy_from); add(exp, s.stat_energy_to);
+        (Array.isArray(s.flow_from) ? s.flow_from : []).forEach(function (f) { add(imp, f && f.stat_energy_from); });
+        (Array.isArray(s.flow_to) ? s.flow_to : []).forEach(function (f) { add(exp, f && f.stat_energy_to); });
+      } else if (s.type === 'solar') add(solar, s.stat_energy_from);
+    });
+    if (!imp.length && !exp.length && !solar.length) return null;
+    return { house: EV.house(p), imp: imp, exp: exp, solar: solar };
   };
   var UNTRACKED = '__untracked';
   EV.UNTRACKED = UNTRACKED;
@@ -228,6 +249,40 @@
     }
     return out;
   };
+  // #210: the range's kWh of the house, the grid (import, export) and solar. The house is the one of the page
+  // „Verbrauch je Gerät“ (EV.aggregate: its meters, per bucket never below the devices), so both read the same number.
+  // A meter without a row in the range: null (the row shows „—“); a negative change (a reset) counts as 0.
+  EV.flows = function (rows, src, plan, agg) {
+    var sum = function (ids) {
+      var s = null;
+      (ids || []).forEach(function (id) {
+        (((rows || {})[id]) || []).forEach(function (p) {
+          var v = Number(p && p.change);
+          if (!p || p.change == null || !isFinite(v) || indexOf(plan, tOf(p)) < 0) return;
+          s = (s || 0) + Math.max(0, v);
+        });
+      });
+      return s;
+    };
+    var out = { house: agg && agg.house ? agg.house.sum : null, imp: sum(src && src.imp), exp: sum(src && src.exp), solar: sum(src && src.solar) };
+    out.any = ['house', 'imp', 'exp', 'solar'].some(function (k) { return out[k] != null; });
+    return out;
+  };
+  // The rows: only what the settings have (no export meter, no export row). Colours of the energy (richtlinien §7.3):
+  // the house in the popup's colour, the grid neutral both ways (export green read like the house), solar yellow.
+  var FLOW_ROWS = [
+    ['house', 'Hausverbrauch', 'mdi:home-lightning-bolt-outline', 'var(--casora-popup-accent)'],
+    ['imp', 'Netzbezug', 'mdi:transmission-tower-import', 'var(--casora-color-neutral)'],
+    ['exp', 'Einspeisung', 'mdi:transmission-tower-export', 'var(--casora-color-neutral)'],
+    ['solar', 'Solarerzeugung', 'mdi:solar-power-variant', 'var(--casora-color-yellow)'],
+  ];
+  // flows null: still loading („…“, the rows keep their place); a value null: „—“.
+  EV.flowRows = function (flows, src) {
+    var on = { house: !!(src && src.house), imp: !!(src && src.imp.length), exp: !!(src && src.exp.length), solar: !!(src && src.solar.length) };
+    return FLOW_ROWS.filter(function (r) { return on[r[0]]; }).map(function (r) {
+      return { id: r[0], icon: r[2], iconTone: r[3], label: r[1], value: flows ? fmtS(flows[r[0]]) : '…' };
+    });
+  };
   // Devices by their sum, largest first; without a value last (keeping the settings' order).
   EV.sorted = function (devs) {
     return (devs || []).map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) {
@@ -282,13 +337,17 @@
   };
   EV.load = function (hass, range, el) {
     if (!hass || typeof hass.callWS !== 'function') return null;
-    var devs = EV.devices(hass);
-    if (!devs.length) return null;
+    var prefs = window.casoraEnergyPrefs ? window.casoraEnergyPrefs(hass) : null;
+    // #210: the request also carries the sources' meters, so the section „Energie“ needs none of its own.
+    var devs = EV.devices(hass), src = EV.sources(prefs);
+    if (!devs.length && !src) return null;
     var plan = EV.plan(range, Date.now(), EV.firstDay(hass));
-    var house = EV.house(window.casoraEnergyPrefs ? window.casoraEnergyPrefs(hass) : null);
-    var ids = devs.map(function (x) { return x.id; });
-    var all = ids.concat(house ? house.plus.concat(house.minus).filter(function (id) { return ids.indexOf(id) < 0; }) : []);
-    var ck = (house ? house.plus.join(',') + '-' + house.minus.join(',') + '|' : '') + plan.range + '|' + plan.starts[0] + '|' + ids.join(',') + '|' + devs.map(function (x) { return x.parent || ''; }).join(',');
+    var house = EV.house(prefs);
+    var ids = devs.map(function (x) { return x.id; }), all = ids.slice();
+    (house ? house.plus.concat(house.minus) : []).concat(src ? src.imp.concat(src.exp, src.solar) : [])
+      .forEach(function (id) { if (all.indexOf(id) < 0) all.push(id); });
+    var ck = (house ? house.plus.join(',') + '-' + house.minus.join(',') + '|' : '')
+      + (src ? src.imp.join(',') + '-' + src.exp.join(',') + '-' + src.solar.join(',') + '|' : '') + plan.range + '|' + plan.starts[0] + '|' + ids.join(',') + '|' + devs.map(function (x) { return x.parent || ''; }).join(',');
     var key = Math.floor(Date.now() / 300000), hit = cache[ck];
     if (hit && (hit.key === key || hit.busy)) {
       if (el && hit.busy && hit.wait.indexOf(el) < 0) hit.wait.push(el);
@@ -297,15 +356,18 @@
     var cell = cache[ck] = { key: key, busy: true, data: hit ? hit.data : null, wait: el ? [el] : [] };
     hass.callWS({ type: 'recorder/statistics_during_period', start_time: new Date(plan.starts[0]).toISOString(),
       end_time: new Date(plan.end).toISOString(), statistic_ids: all, period: plan.per, types: ['change'], units: { energy: 'kWh' } })
-      .then(function (r) { cell.data = EV.aggregate(r || {}, devs, EV.plan(range, Date.now(), EV.firstDay(hass)), house); },
+      .then(function (r) {
+        var pl = EV.plan(range, Date.now(), EV.firstDay(hass)), agg = EV.aggregate(r || {}, devs, pl, house);
+        agg.flows = src ? EV.flows(r || {}, src, pl, agg) : null;
+        cell.data = agg;
+      },
         // A hiccup keeps what is on screen; only without anything the error shows.
         function () { if (!cell.data) cell.data = { error: true, devs: [], totals: [], total: null, has: false, plan: plan }; })
       .then(function () {
         cell.busy = false;
         var ws = cell.wait; cell.wait = [];
         ws.forEach(kick);
-        parts = parts.filter(function (x) { return x && x.isConnected; });
-        parts.forEach(function (x) { if (ws.indexOf(x) < 0) kick(x); });
+        live().forEach(function (x) { if (ws.indexOf(x) < 0) kick(x); });
       });
     return cell.data || 'wait';
   };
@@ -317,15 +379,18 @@
   var choice = { range: 'week', focus: null }, parts = [];
   EV.range = function () { return choice.range; };
   EV.focus = function () { return choice.focus; };
+  // Weak references: a closed popup's cards must not stay alive through this list (r106; nothing prunes it after close).
+  var wref = function (el) { return typeof WeakRef === 'function' ? new WeakRef(el) : { deref: function () { return el; } }; };
+  var live = function () {
+    var out = [];
+    parts = parts.filter(function (r) { var x = r.deref(); if (x && x.isConnected) { out.push(x); return true; } return false; });
+    return out;
+  };
   var remember = function (el) {
     if (!el) return;
-    parts = parts.filter(function (x) { return x && x.isConnected; });
-    if (parts.indexOf(el) < 0) parts.push(el);
+    if (live().indexOf(el) < 0) parts.push(wref(el));
   };
-  var redraw = function () {
-    parts = parts.filter(function (x) { return x && x.isConnected; });
-    parts.forEach(kick);
-  };
+  var redraw = function () { live().forEach(kick); };
   EV.setRange = function (r) { if (RANGES.indexOf(r) < 0 || r === choice.range) return; choice.range = r; redraw(); };
   // A second tap on the highlighted device shows all again.
   EV.toggle = function (id) { choice.focus = choice.focus === id ? null : id; redraw(); };
@@ -423,6 +488,20 @@
   EV.sec = function (part, C, states, hass, el) {
     var UI = window._casoraUI;
     if (!UI) return '';
+    if (part === 'flows') {
+      // #210: house, grid and solar over today / this week / this month, the range shared with „Verbrauch je Gerät“.
+      // Without statistics for any of them (or without the meters) nothing shows; while loading the rows keep their place.
+      var src = EV.sources(window.casoraEnergyPrefs ? window.casoraEnergyPrefs(hass) : null);
+      if (!src) return '';
+      remember(el);
+      var rg = EV.range(), d1 = EV.load(hass, rg, el);
+      var pl1 = d1 && d1 !== 'wait' && d1.plan ? d1.plan : EV.plan(rg, Date.now(), EV.firstDay(hass));
+      if (!d1 || (d1 !== 'wait' && !d1.error && !(d1.flows && d1.flows.any))) return '';
+      var list = d1 && d1 !== 'wait' && d1.error ? [{ icon: 'mdi:chart-bar', iconTone: OTHER_ROW, label: 'Statistik nicht abrufbar' }]
+        : EV.flowRows(d1 && d1 !== 'wait' ? d1.flows : null, src);
+      return UI.group(list, T('Energie') + ' · ' + periodText(pl1))
+        + '<div style="margin-top:var(--casora-space-3, 12px);">' + segHtml(UI, rg) + '</div>';
+    }
     if (part === 'entry') {
       // Row in the house's energy popup: only with devices that have statistics (an empty answer hides it).
       var devs = EV.devices(hass);
@@ -529,5 +608,128 @@
     // stood over the German title, 13.11.2026).
     window.casoraPopup.sub({ title: 'Verbrauch je Gerät', eyebrow: T('Energie'), content: card, popup_styles: prev && prev.popup_styles,
       style: '--popup-min-width: min(552px, calc(100vw - 16px)); --popup-max-width: min(552px, calc(100vw - 16px));' });
+  };
+})();
+
+// ── Usage today / this month of a running meter (#223) ──────────────────────────────────────────────────────
+// The energy popup's fields „Heute“ and „Diesen Monat“ expect a counter that resets every day / month and show its
+// state. A meter that only ever counts up (a Shelly 3EM's total energy, state_class total_increasing) put its reading
+// there (528 kWh in both rows). For such a sensor the period's value is its change in HA's long-term statistics
+// (recorder/statistics_during_period, period day, change in kWh): one request per sensor for this month and the last
+// 7 days, kept 5 minutes; nothing is fetched for a sensor that resets.
+// Which kind: a sensor without state_class total / total_increasing, with last_reset (a cycle of its own, e.g.
+// utility_meter) or not in Wh/kWh/MWh is a period counter right away – its state as before. Otherwise the daily
+// statistics decide (UP.mode, the rule of the smart meter card's SM.mode): states that never fall and end far above a
+// day's change are a running meter. Until they are there the value is 'wait' (the row's placeholder, never the
+// reading); without any statistics the state as before.
+//   UP.kind(states, id)               → 'state' (show the state) | 'check' (the statistics decide)
+//   UP.mode(rows)                     → 'daily' | 'total' from the day rows [{ start, state, change }]
+//   UP.span(now)                      → { day, month, start, end } local midnights of the request
+//   UP.sums(rows, now)                → { day, month } kWh change of today / this month, null without a row
+//   UP.value(hass, id, per, el)       → number in the sensor's own unit (like its state) | 'wait' | null
+//   UP.text(hass, id, per, fmt)       → the value in kWh as text ('n': the energy popup's rows, 'wh': under 1 kWh in
+//                                       Wh, like 20-energie-fokus.js) or null while it loads / without a value
+// Pure parts are tested in dev/unit/energy_usage_period.mjs.
+(function () {
+  if (window.casoraUsagePeriod) return;
+  var UP = window.casoraUsagePeriod = {};
+  var H = 36e5;
+  var FACTOR = { Wh: 1000, kWh: 1, MWh: 0.001 };
+  var n = function (v) { var x = v == null || v === '' ? NaN : Number(v); return isFinite(x) ? x : null; };
+  var tOf = function (p) { return typeof p.start === 'number' ? p.start : Date.parse(p.start); };
+  UP.kind = function (states, id) {
+    var st = states && id ? states[id] : null;
+    if (!st) return 'state';
+    var a = st.attributes || {};
+    if (a.state_class !== 'total_increasing' && a.state_class !== 'total') return 'state';
+    if (a.last_reset != null) return 'state';
+    return FACTOR[String(a.unit_of_measurement || '')] ? 'check' : 'state';
+  };
+  // Day rows: a daily counter falls back at midnight (or its day's value stays near the day's change); a running meter
+  // only rises and its last state is far above a day's change.
+  UP.mode = function (rows) {
+    var st = (rows || []).filter(function (p) { return p && n(p.state) != null; });
+    if (st.length < 2) return 'daily';
+    for (var i = 1; i < st.length; i++) if (n(st[i].state) < n(st[i - 1].state) - 1e-9) return 'daily';
+    var first = n(st[0].state), last = n(st[st.length - 1].state);
+    var ch = (rows || []).reduce(function (a, p) { var c = p && n(p.change); return c != null && c > a ? c : a; }, 0);
+    return last > first && last > 3 * ch ? 'total' : 'daily';
+  };
+  UP.span = function (now) {
+    var d = new Date(now); d.setHours(0, 0, 0, 0);
+    var day = d.getTime();
+    var m = new Date(day); m.setDate(1);
+    var w = new Date(day); w.setDate(w.getDate() - 7);
+    var e = new Date(day); e.setDate(e.getDate() + 1);
+    return { day: day, month: m.getTime(), start: Math.min(m.getTime(), w.getTime()), end: e.getTime() };
+  };
+  // HA cuts the days at its own midnight: today is the row that holds now; the month takes the rows from its first
+  // day, half a day of leeway for a browser in another time zone than HA. A negative change is no consumption.
+  UP.sums = function (rows, now) {
+    var sp = UP.span(now), day = null, last = -Infinity, month = null;
+    (rows || []).forEach(function (p) {
+      var t = p ? tOf(p) : NaN, c = p ? n(p.change) : null;
+      if (!isFinite(t) || c == null || t > now) return;
+      if (t > last && now - t < 25 * H) { last = t; day = Math.max(0, c); }
+      if (t >= sp.month - 12 * H) month = (month || 0) + Math.max(0, c);
+    });
+    return { day: day, month: month };
+  };
+
+  var cache = {};
+  var kick = function (el) {
+    try { if (typeof window.casoraKick === 'function') window.casoraKick(el); } catch (e) { /* popup closed */ }
+  };
+  var load = function (hass, id, el) {
+    var sp = UP.span(Date.now());
+    var ck = id + '|' + sp.start, key = Math.floor(Date.now() / 300000), hit = cache[ck];
+    if (hit && (hit.key === key || hit.busy)) {
+      if (el && hit.busy && hit.wait.indexOf(el) < 0) hit.wait.push(el);
+      return hit.data || 'wait';
+    }
+    var cell = cache[ck] = { key: key, busy: true, data: hit ? hit.data : null, wait: el ? [el] : [] };
+    var done = function () {
+      cell.busy = false;
+      var ws = cell.wait; cell.wait = [];
+      ws.forEach(kick);
+      // Rows built once (the energy popup's „Verbrauch“) follow through their live marker (casora-core.js, paintLive).
+      try { if (typeof window._casoraLiveRepaint === 'function') window._casoraLiveRepaint(); } catch (e) { /* only a repaint */ }
+    };
+    var p;
+    try {
+      p = hass.callWS({ type: 'recorder/statistics_during_period', start_time: new Date(sp.start - 864e5).toISOString(),
+        end_time: new Date(sp.end).toISOString(), statistic_ids: [id], period: 'day', types: ['state', 'change'],
+        units: { energy: 'kWh' } });
+    } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function (r) { cell.data = { rows: ((r || {})[id]) || [] }; },
+      // A hiccup keeps what was there; without anything the state as before.
+      function () { if (!cell.data) cell.data = { error: true, rows: [] }; })
+      .then(done);
+    return cell.data || 'wait';
+  };
+  UP.value = function (hass, id, per, el) {
+    var S = (hass && hass.states) || {}, st = id ? S[id] : null;
+    if (!st) return null;
+    var own = n(st.state);
+    if (UP.kind(S, id) !== 'check' || typeof hass.callWS !== 'function') return own;
+    var d = load(hass, id, el);
+    if (d === 'wait') return 'wait';
+    if (!d || !d.rows || !d.rows.length || UP.mode(d.rows) !== 'total') return own;
+    var s = UP.sums(d.rows, Date.now())[per === 'month' ? 'month' : 'day'];
+    return s == null ? null : s * FACTOR[String((st.attributes || {}).unit_of_measurement || '')];
+  };
+  UP.text = function (hass, id, per, fmt) {
+    var v = UP.value(hass, id, per);
+    if (typeof v !== 'number') return null;
+    var u = String((((hass.states[id] || {}).attributes) || {}).unit_of_measurement || '');
+    var lang = (hass.locale && hass.locale.language) || hass.language || 'de';
+    if (u === 'Wh') v /= 1000; else if (u === 'MWh') v *= 1000;
+    if (fmt === 'wh') {
+      if (v > 0 && v < 1) return Math.round(v * 1000) + ' Wh';
+      return (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString(lang) + ' kWh';
+    }
+    var s = v === 0 ? '0' : Math.abs(v) < 10 ? v.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+      : (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString(lang);
+    return s + ' kWh';
   };
 })();

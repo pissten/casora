@@ -280,7 +280,7 @@
 
     /* ── Handy: untere Leiste lesbar, auch dunkel ──────────────────── */
     :host(.bmode.phone) .bbar button:not(.bplus) { color:var(--ink, #1c1c1e); }
-    :host(.bmode.phone:not(.is-light)) .bbar { background:var(--pane-solid, rgba(29,31,37,.97)); }
+    :host(.bmode.phone) .bbar { background:var(--pane-solid, rgba(29,31,37,.97)); }
     :host(.bmode.phone:not(.is-light)) .bbar button:not(.bplus) { color:rgba(255,255,255,.92); }
     :host(.bmode.phone) .bscrim { animation:bFade .22s ease; }
     @keyframes bFade { from { opacity:0; } }
@@ -607,6 +607,9 @@
       // Die Handy-Vorschau baut ihre Kachelreihe nicht bei jedem Zeichnen neu: eine neue Kachel
       // fehlte dort bis zum nächsten Raumwechsel (Nutzertest: „taucht in der Vorschau nicht auf“).
       if (isPhone(this) && /^tile/.test(d.kind) && this._rebuildPreview) requestAnimationFrame(() => this._rebuildPreview());
+      // On a settings page a dashboard change belongs to the settings' own bar ("Save settings", with its discard;
+      // casora-panel-settings.js _markDirty): no second bar with "Save now" on top of it (Prüfrunde d04-01).
+      if (this._csOpen && /^n-/.test(String(this._csPage || ""))) { clearTimeout(this._bSoftT); return; }
       const soft = d.kind === "edit" || d.kind === "roomname";
       // Tippen in einem Feld ergibt viele kleine Schritte: eine Meldung, „Rückgängig“ nimmt alle zurück.
       if (!soft || !this._bGroup || !this._bGroup.soft || now - this._bGroup.t > 2500) this._bGroup = { snap, soft };
@@ -614,6 +617,9 @@
       const group = this._bGroup;
       const undo = { label: tr("Undo"), run: () => this._bUndoTo(group.snap) };
       clearTimeout(this._bSoftT);
+      // On a settings page the save bar there („Unsaved changes · Save settings“) already holds the change: no second
+      // „Save now“ beside it (Prüfrunde u03-05, u04-08: toast and bar stood on top of each other at the bottom).
+      if (soft && typeof this._csOwnsChanges === "function" && this._csOwnsChanges()) return;
       if (soft) {
         this._bSoftT = setTimeout(() => {
           const first = !this._bToldDone;
@@ -780,7 +786,7 @@
         const h = items.findIndex((x) => x && x.id === "hints");
         if (h >= 0 && !items.some((x) => x && x.id === "bintro")) {
           items = items.slice();
-          items.splice(h + 1, 0, { id: "bintro", label: "Quick tour", glyph: "tile", plainGlyph: true, group: items[h].group });
+          items.splice(h + 1, 0, { id: "bintro", label: "Studio tour", glyph: "tile", plainGlyph: true, group: items[h].group });
           const pick = onPick;
           onPick = (id) => (id === "bintro" ? setTimeout(() => this._bIntro(true), 60) : pick(id));
         }
@@ -1048,7 +1054,7 @@
       box.innerHTML = '<div class="bspot"></div><div class="bcoach"><div class="bstep" data-no-i18n></div><h3></h3><p></p>'
         + '<div class="bacts"><div class="bdots"><i></i><i></i><i></i></div><div>'
         + '<button type="button" class="bskip"></button><button type="button" class="bnext"></button></div></div></div>';
-      box.setAttribute("aria-label", tr("Quick tour"));
+      box.setAttribute("aria-label", tr("Studio tour"));
       root.appendChild(box);
       const spot = box.querySelector(".bspot"), coach = box.querySelector(".bcoach");
       let i = 0;

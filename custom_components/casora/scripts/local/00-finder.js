@@ -189,6 +189,8 @@ window.casoraPriceKwh = function (v) {
     return y || x;
   };
   var friendly = function (S, id) { return String(((id && S[id] && S[id].attributes) || {}).friendly_name || '').trim(); };
+  // The name as shown: without the device's name HA puts in front of a name that already holds it (casoraEntityName).
+  var shown = function (hass, S, id) { var n = friendly(S, id); return window.casoraEntityName ? String(window.casoraEntityName.of(hass, id, n)).trim() : n; };
   var ownSensors = function (hass, p) {
     var pw = window.casoraEnergyPowers(hass, p), own = pw.grid.concat(pw.solar, pw.battery);
     // The sources' meters too (also the legacy grid format with flow_from/flow_to lists).
@@ -238,7 +240,7 @@ window.casoraPriceKwh = function (v) {
       // A disabled entity has no state at all (and is missing from hass.entities): no meter and no power → skip.
       if (!S[id] && !power) return;
       var energy = !power && S[id] && KWH_FACTOR[String((S[id].attributes || {}).unit_of_measurement || '')] ? id : null;
-      var name = String(d.name || '').trim() || friendly(S, id) || friendly(S, power);
+      var name = String(d.name || '').trim() || shown(hass, S, id) || shown(hass, S, power);
       name = name ? (name.replace(NAME_TAIL, '').trim() || name) : stem(id).replace(/_/g, ' ');
       list.push({ id: id, name: name, power: power, w: wattOf(S, power), energy: energy, kwh: kwhOf(S, energy),
         daily: !!energy && DAILY.test(id + ' ' + friendly(S, id)) });
@@ -497,14 +499,17 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
   // opaque instead of half transparent, and on pickup day the tile got a grey icon on a grey
   // circle. Hazardous waste has its own colour (red) only in the Soft look; otherwise nothing
   // changes (colour null = orange, calendar match by name).
+  // Dutch names (#218): GFT (groente-, fruit- en tuinafval), PMD (plastic, metaal en drankenkartons), grofvuil,
+  // huisvuil. "karton" only as a word of its own or in "Altkarton": the drink cartons of PMD ("drankenkartons")
+  // are packaging, not paper – as a part of any word the PMD pickup in the waste calendar counted for the paper bin.
   var WASTE_KINDS = [
-    [/bio|organ|kompost|green waste/i, '#30D158', 'bio', '#6AAE78'],
-    [/papier|paper|pappe|karton|cardboard/i, '#0A84FF', 'paper', '#5B8FC9'],
-    [/wertstoff|gelb|plastik|plastic|verpack|recycl/i, '#FFCC00', 'yellow', '#E8B04A'],
+    [/bio|organ|kompost|green waste|gft|groente|tuinafval|groenafval/i, '#30D158', 'bio', '#6AAE78'],
+    [/papier|paper|pappe|(?:^|[^a-z])karton|altkarton|cardboard/i, '#0A84FF', 'paper', '#5B8FC9'],
+    [/wertstoff|gelb|plastik|plastic|verpack|verpakking|recycl|pmd|pbd|drankenkarton|drankkarton/i, '#FFCC00', 'yellow', '#E8B04A'],
     [/glas|glass/i, '#00C3D0', 'glass', '#4E9E95'],
-    [/sperr|bulky/i, null, 'bulky', '#DE8A4E'],
-    [/problem|schadstoff|sonderm|gift|hazard/i, null, 'hazard', '#D35A4E'],
-    [/rest|residual|general|haus|black/i, '#8E8E93', 'rest', '#8F7E6D'],
+    [/sperr|bulky|grofvuil|grof afval/i, null, 'bulky', '#DE8A4E'],
+    [/problem|schadstoff|sonderm|gift|hazard|chemisch/i, null, 'hazard', '#D35A4E'],
+    [/rest|residual|general|haus|black|huisvuil/i, '#8E8E93', 'rest', '#8F7E6D'],
   ];
   var WASTE_WORDS = [
     [/gr(ü|ue)n|green/i, '#30D158'], [/blau|blue/i, '#0A84FF'], [/braun|brown/i, '#8F7E6D'],
@@ -545,6 +550,12 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     d.setHours(0, 0, 0, 0); t.setHours(0, 0, 0, 0);
     return Math.round((d - t) / 86400000);
   }
+  // A countdown as a plain number of days. Template sensors report a sentinel for "no pickup known" (99, 999, -1;
+  // #218): negative, all nines or more than a year away is no countdown (NaN), so no date is made up from it.
+  function wasteCountdown(v) {
+    var n = parseInt(v, 10);
+    return isNaN(n) || n < 0 || n > 366 || /^9{2,}$/.test(String(n)) ? NaN : n;
+  }
   function waste(hass, variables) {
     var V = variables || {};
     var cfg = settings('waste');
@@ -555,7 +566,8 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     var weich = !!(window._casoraSoft && window._casoraSoft());
     // A configured calendar that is gone (renamed, removed) falls back to the detected one; it only
     // stays when nothing else is found, so the tile can still say the source is unreachable.
-    var calGiven = V.trash_calendar || cfg.calendar || null;
+    // Only the Studio preview (_casora_calendar_draft) reads the draft waste calendar, even when it is empty.
+    var calGiven = V._casora_calendar_draft === true ? V.trash_calendar || null : V.trash_calendar || cfg.calendar || null;
     var calendar = (calGiven && S[calGiven] ? calGiven : null) || Object.keys(S).filter(function (eid) {
       return eid.indexOf('calendar.') === 0 && isWasteCalendar(hass, eid, null);
     }).sort()[0] || calGiven;
@@ -589,7 +601,8 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
       // lists them (wasteDates). Attributes only when those dates are one bin's ({date: type} with one type,
       // or one {type: date}): an overview sensor for every type would otherwise join the next pickup of the
       // real bin. The countdown (state number, daysTo) only without a date from today on.
-      var days = stDays != null && stDays >= 0 ? stDays : NaN;
+      // A calendar bin's days are counted from its event: no sensor countdown, so no sentinel to sort out.
+      var days = fromCal[id] ? fromCal[id].days : stDays != null && stDays >= 0 ? stDays : NaN;
       if (!fromCal[id]) {
         var a1 = st.attributes || {}, near = NaN, kinds = {};
         Object.keys(a1).forEach(function (k) {
@@ -600,8 +613,8 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
         });
         if (Object.keys(kinds).length === 1 && (isNaN(days) || near < days)) days = near;
       }
-      if (isNaN(days) && stDays == null) days = parseInt(st.state, 10);
-      if (isNaN(days)) days = parseInt(st.attributes && st.attributes.daysTo, 10);
+      if (isNaN(days) && stDays == null) days = wasteCountdown(st.state);
+      if (isNaN(days)) days = wasteCountdown(st.attributes && st.attributes.daysTo);
       var r = parseInt(color.slice(1, 3), 16), g = parseInt(color.slice(3, 5), 16), b = parseInt(color.slice(5, 7), 16);
       var tint = 'rgba(' + r + ',' + g + ',' + b + ',0.25)';
       if (weich && !word) {
@@ -648,6 +661,8 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     return {
       bins: bins, calendar: calendar, reminder: V.trash_reminder || cfg.reminder || null,
       months: months, duty: duty, days: days, calendarPopup: calPopup !== false,
+      // The duty comes from the „your turn“ sensor, not from the months (Prüfrunde u08-05: the popup's month bar).
+      dutyBySensor: !!(dutyEnt && S[dutyEnt]),
       next: nextBins.length ? { label: nextBins.map(function (b) { return b.label; }).join(' + '),
                                 first: nextBins[0].label, count: nextBins.length,
                                 tint: nextBins[0].tint, color: nextBins[0].color } : null,
@@ -834,27 +849,32 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
   // roles per entity from translation_key, device class, unit and name.
   // Result shaped like the popup variables network_devices / wlan_entities /
   // latency_entities – fixed variables in the dashboard still win.
-  var NET_PLATFORM = /^(unifi|fritz|tplink_omada|tplink_deco|tplink_router|asuswrt|netgear|mikrotik|luci|openwrt|ubus|keenetic_ndms2|synology_srm|huawei_lte|vodafone_station|freebox|bbox|sfr_box|eero|linksys_smart|zyxel|draytek|glinet|omada)$/;
+  var NET_PLATFORM = /^(unifi|udr7|fritz|tplink_omada|tplink_deco|tplink_router|asuswrt|netgear|mikrotik|luci|openwrt|ubus|keenetic_ndms2|synology_srm|huawei_lte|vodafone_station|freebox|bbox|sfr_box|eero|linksys_smart|zyxel|draytek|glinet|omada)$/;
   // Synology is no network maker (#98): its routers come in through synology_srm, a NAS (synology_dsm) is no
   // router. Storage and server integrations never make a network device, whatever the maker.
   var NET_MAKER = /ubiquiti|\bavm\b|fritz|tp-?link|netgear|asus|mikrotik|linksys|zyxel|draytek|eero|gl\.?inet|keenetic|huawei|openwrt/i;
   var NET_NOT = /^(synology_dsm|qnap|truenas|unraid|proxmoxve|hassio)$/;
   // Model or name of network gear (for devices that only Pulse watches; plugs of the same makers are not).
+  // udr7 (UniFi Dream Router 7 integration, #226): entities of a tracked client (its own device, by MAC) are no
+  // network device; rule switches (firewall, routes …) sit on the router and may say "Gast" or "WLAN" in their name.
+  var UDR_CLIENT = /^client(_|$)/;
   var NET_GEAR = /router|gateway|switch|access.?point|repeater|mesh|\bap\b|fritz!?box|\b(xmg|xgs|xs|gs|sg|usw|eap|tl-sg|tl-sx)-?\d{3,}/i;
   var NET_ROLE = {
     // The device's own state. Pulse's status sensor (translation_key "status" too) is no device state (#98).
     state: function (x) { return x.domain === 'sensor' && x.platform !== 'pulse' && /^(device_state|device_status|status|wan_status|connection_status)$/.test(x.key || ''); },
     pulse: function (x) { return x.platform === 'pulse' && x.key === 'status'; },
     online: function (x) { return x.domain === 'binary_sensor' && x.dc === 'connectivity'; },
-    clients: function (x) { return x.domain === 'sensor' && x.key !== 'wlan_clients' && /(^|_)(device_clients|connected_clients|clients|client_count|connected_devices|devices_online|gerate_online|geraete_online)$/.test(x.key || x.entity_id); },
+    // Part counters (per radio, LAN only, VPN, guests: udr7) are not the device's clients (#226).
+    clients: function (x) { return x.domain === 'sensor' && x.key !== 'wlan_clients' && !/^(radio|lan|vpn|guest)_clients$/.test(x.key || '') && /(^|_)(device_clients|connected_clients|clients|client_count|connected_devices|devices_online|gerate_online|geraete_online)$/.test(x.key || x.entity_id); },
     cpu: function (x) { return x.domain === 'sensor' && x.dc !== 'temperature' && /cpu|prozessor/.test(x.key || x.entity_id) && x.unit === '%'; },
     mem: function (x) { return x.domain === 'sensor' && /mem|(^|[._])ram(_|$)|speicher/.test(x.key || x.entity_id) && x.unit === '%'; },
     temp: function (x) { return x.domain === 'sensor' && x.dc === 'temperature'; },
-    uptime: function (x) { return x.domain === 'sensor' && (x.dc === 'timestamp' || x.dc === 'uptime') && /uptime|betriebszeit|boot|last_restart/.test((x.key || '') + ' ' + x.entity_id) && !/connection|wan/.test((x.key || '') + ' ' + x.entity_id); },
-    restart: function (x) { return x.domain === 'button' && (x.dc === 'restart' || /reboot|restart|neu_?start/.test((x.key || '') + ' ' + x.entity_id)); },
+    uptime: function (x) { return x.domain === 'sensor' && (x.dc === 'timestamp' || x.dc === 'uptime') && (x.key === 'started' || /uptime|betriebszeit|boot|last_restart/.test((x.key || '') + ' ' + x.entity_id)) && !/connection|wan/.test((x.key || '') + ' ' + x.entity_id); },
+    // A PoE power cycle button (device class restart too) restarts what hangs on the port, not the device (#226).
+    restart: function (x) { return x.domain === 'button' && !/power_cycle|(^|_)poe(_|$)/.test((x.key || '') + ' ' + x.entity_id) && (x.dc === 'restart' || /reboot|restart|neu_?start/.test((x.key || '') + ' ' + x.entity_id)); },
     // update entity, or a firmware binary_sensor with device class update (FRITZ!Portal over MQTT).
     update: function (x) { return x.domain === 'update' || (x.domain === 'binary_sensor' && x.dc === 'update'); },
-    wlan: function (x) { return x.domain === 'switch' && (x.key === 'wlan_control' || /wi_?fi|wlan|ssid|guest|gast/.test((x.key || '') + ' ' + x.entity_id)); },
+    wlan: function (x) { return x.domain === 'switch' && (x.platform === 'udr7' ? x.key === 'wlan' : x.key === 'wlan_control' || /wi_?fi|wlan|ssid|guest|gast/.test((x.key || '') + ' ' + x.entity_id)); },
     wlanClients: function (x) { return x.domain === 'sensor' && x.key === 'wlan_clients'; },
     latency: function (x) { return x.domain === 'sensor' && !/speedtest/.test(x.entity_id) && (x.key === 'wan_latency' || (/latency|latenz|ping/.test(x.entity_id) && (x.dc === 'duration' || x.unit === 'ms'))); },
   };
@@ -867,11 +887,12 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
       var d = D[e.device_id];
       if (NET_NOT.test(e.platform || '')) { notDev[e.device_id] = true; return; }
       if (!d || !(NET_PLATFORM.test(e.platform || '') || NET_MAKER.test(d.manufacturer || ''))) return;
+      if (e.platform === 'udr7' && UDR_CLIENT.test(e.translation_key || '')) return;
       if (NET_PLATFORM.test(e.platform || '')) (netDev[e.device_id] = true);
       (byDev[e.device_id] = byDev[e.device_id] || []).push({
         entity_id: eid, key: e.translation_key || null, domain: eid.split('.')[0], platform: e.platform || null,
         dc: st.attributes.device_class, unit: st.attributes.unit_of_measurement,
-        name: String(st.attributes.friendly_name || ''), state: st.state,
+        name: String(st.attributes.friendly_name || ''), state: st.state, ssid: st.attributes.ssid,
       });
     });
     var out = { devices: [], wlans: [], latency: [] };
@@ -881,24 +902,39 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
       if (notDev[devId]) return;
       var list = byDev[devId].sort(function (a, b) { return a.entity_id < b.entity_id ? -1 : 1; });
       var dev = D[devId], label = String(dev.name_by_user || dev.name || '');
-      var first = function (role) { var hit = list.filter(NET_ROLE[role])[0]; return hit ? hit.entity_id : null; };
+      // First entity of a role; with `prefer` the one with such a translation_key wins (the device's own value).
+      var first = function (role, prefer) {
+        var hits = list.filter(NET_ROLE[role]);
+        var hit = (prefer && hits.filter(function (x) { return prefer.test(x.key || ''); })[0]) || hits[0];
+        return hit ? hit.entity_id : null;
+      };
+      var online = first('online', /^online$/), clients = first('clients', /^(device_clients|connected_clients)$/);
       var lat = list.filter(NET_ROLE.latency);
       lat.forEach(function (x) {
-        var n = x.name.replace(label, '').replace(/\b(wan|latency|latenz|ping)\b/gi, '').replace(/\s+/g, ' ').trim();
+        var n = x.name.replace(label, '').replace(/\b(wan|latency|latenz|ping)\b/gi, '').replace(/\s+/g, ' ').replace(/^[\s:–-]+|[\s:–-]+$/g, '');
         out.latency.push([x.entity_id, n || label]);
       });
       // A WLAN as a device of its own (UniFi) – or WLAN switches on the router (FRITZ!Box, TP-Link …).
       // Orphaned entries (unavailable) are no WLAN – a switched-off one is off.
       // A device found by its maker only needs an internet connection of its own (FRITZ!Portal over MQTT).
-      var router = netDev[devId] || !!first('online');
+      var router = netDev[devId] || !!online;
       var wl = list.filter(function (x) { return NET_ROLE.wlan(x) && (router || x.key === 'wlan_control') && x.state !== 'unavailable'; }), wc = first('wlanClients');
+      // Several WLANs on one device with one Wi-Fi counter (udr7, #226): the counter is the sum of all SSIDs, so
+      // each row is named after its SSID (attribute `ssid`, otherwise the switch name without device and "WLAN")
+      // and gets no count of its own; `total` keeps the sum for the summary line.
+      var shared = !!wc && wl.length > 1;
       wl.forEach(function (x) {
-        var n = wc || wl.length === 1 ? label : x.name.replace(label, '').replace(/^[\s:–-]+/, '').trim() || x.name;
-        out.wlans.push({ sw: x.entity_id, clients: wc, label: n });
+        var own = x.name.replace(label, '').replace(/^[\s:–-]+/, '').trim();
+        var n = x.ssid ? String(x.ssid) : shared ? own.replace(/^(wlan|wi-?fi)[\s:–-]+/i, '') || own || x.name
+          : wc || wl.length === 1 ? label : own || x.name;
+        var w = { sw: x.entity_id, clients: shared ? null : wc, label: n };
+        if (shared) w.total = wc;
+        out.wlans.push(w);
       });
-      if (wc) return;
+      // A WLAN as a device of its own is no network device; a router that also counts Wi-Fi clients is one (#226).
+      if (wc && !(online || clients || first('restart'))) return;
       var d = {
-        label: label, state: first('state') || first('online'), clients: first('clients'), cpu: first('cpu'),
+        label: label, state: first('state') || online, clients: clients, cpu: first('cpu'),
         mem: first('mem'), temp: first('temp'), uptime: first('uptime'), restart: first('restart'), update: first('update'),
         pulse: first('pulse'),
       };
@@ -910,8 +946,12 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
       var strong = d.clients || d.cpu || d.mem || (d.state && first('state')) || lat.length
         || (d.pulse && NET_GEAR.test(model));
       if (!(strong || (netDev[devId] && d.restart && (d.uptime || d.update)))) return;
-      d.icon = lat.length || /router|gateway|fritz!?box|udm|udr|ucg|uxg|usg|archer|\bdream/i.test(model) ? 'network'
-        : /switch|usw|\bsg\d|\bgs\d|flex/i.test(model) ? 'access_point' : 'mesh';
+      // udr7 says what a device is through its entities (renamed devices keep their place, #226): the router carries
+      // the network-wide values, an access point has radios, a switch only ports.
+      var udr = function (re) { return list.some(function (x) { return x.platform === 'udr7' && re.test(x.key || ''); }); };
+      var kind = udr(/^(internet|wan_up|network_app)$/) ? 'network' : udr(/^radio_/) ? 'mesh' : udr(/^port_/) ? 'access_point' : null;
+      d.icon = kind || (lat.length || /router|gateway|fritz!?box|udm|udr|ucg|uxg|usg|archer|\bdream/i.test(model) ? 'network'
+        : /switch|usw|\bsg\d|\bgs\d|flex/i.test(model) ? 'access_point' : 'mesh');
       Object.keys(d).forEach(function (k) { if (d[k] == null) delete d[k]; });
       out.devices.push(d);
     });
@@ -1453,6 +1493,23 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
   }
   window.casoraNotAnOpening = notAnOpening;
 
+  // ── Doorbell: one rule for the bell rows and the Studio exclusion list ────
+  // Reolink: binary_sensor with translation_key visitor (no device_class, the ID may be renamed, on only briefly).
+  function isReolinkVisitor(hass, id) {
+    var e = reg(hass)[id] || {};
+    return id.indexOf('binary_sensor.') === 0 && e.translation_key === 'visitor'
+      && (e.platform === 'reolink' || e.platform === 'casora_mock');
+  }
+  // The Reolink visitor sensor rule, shared with the Reolink doorbell module (24-klingel.js KL.is).
+  window.casoraIsReolinkVisitor = isReolinkVisitor;
+  // Is this entity a doorbell? Used by the bell rows (casora-core.js) and the Studio list (notifySources).
+  window.casoraIsDoorbell = function (hass, id) {
+    var st = hass && hass.states && hass.states[id], a = (st && st.attributes) || {};
+    if (id.indexOf('event.') === 0) return a.device_class === 'doorbell';
+    if (id.indexOf('binary_sensor.') !== 0) return false;
+    return isReolinkVisitor(hass, id) || (a.device_class === 'occupancy' && /doorbell|ding|chime/i.test(id));
+  };
+
   // ── Bell: which entities can create an entry at all (1.1.2) ────
   // For the exception list „Nicht melden“ in the Studio (casora-panel-glocke.js). The same sources
   // the bell checks (casora-core.js watched/standing, 01-basis.js extension) – without the
@@ -1488,7 +1545,7 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
       else if (dom === 'person') add(id, 'person', false);
       else if (dom === 'update') add(id, 'update', s === 'on' && !a.in_progress);
       else if (isPlant(hass, id)) add(id, 'plant', s === 'problem');
-      if ((dom === 'event' && dc === 'doorbell') || (dom === 'binary_sensor' && dc === 'occupancy' && /doorbell|ding|chime/i.test(id))) {
+      if (window.casoraIsDoorbell(hass, id)) {
         add(id, 'doorbell', false);
       }
       if (dc === 'battery' && (dom === 'sensor' || dom === 'binary_sensor')) {
@@ -1549,7 +1606,7 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
   // tile: false = shown only in the calendar popup (callers that list appointments leave it out).
   var CAL_PALETTE = ['#0A84FF', '#FF453A', '#30D158', '#BF5AF2', '#FF9F0A', '#64D2FF', '#FFD60A', '#FF375F'];
   var calNormMemo = typeof WeakMap === 'function' ? new WeakMap() : null;
-  var calAutoMemo = { S: null, E: null, cfg: null, out: [] };
+  var calAutoMemo = { S: null, E: null, cfg: null, draftWaste: null, out: [] };
   // Waste Collection Schedule's calendars (or the waste calendar Casora uses) are pickups, not appointments.
   function isWasteCalendar(hass, id, wasteCal) {
     var e = ((hass && hass.entities) || {})[id], st = ((hass && hass.states) || {})[id];
@@ -1567,30 +1624,59 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
   window.casoraCalendars = function (hass, vars) {
     var v = vars && vars.calendars;
     if (Array.isArray(v) && v.length) return calNorm(v);
-    var own = null;
-    try { own = window.casoraSettings ? window.casoraSettings().calendars : null; } catch (e) { own = null; }
-    if (Array.isArray(own) && own.length) {
-      var mine = calNorm(own);
-      if (mine.length) return mine;
+    if (!(vars && vars._casora_calendar_draft === true)) {
+      var own = null;
+      try { own = window.casoraSettings ? window.casoraSettings().calendars : null; } catch (e) { own = null; }
+      if (Array.isArray(own) && own.length) {
+        var mine = calNorm(own);
+        if (mine.length) return mine;
+      }
     }
     var S = hass && hass.states;
     if (!S) return calAutoMemo.out;
     var E = hass.entities || {}, cfg = window.CASORA_SETTINGS || null;
-    if (calAutoMemo.S === S && calAutoMemo.E === E && calAutoMemo.cfg === cfg) return calAutoMemo.out;
+    var draftWaste = vars && vars._casora_calendar_draft === true ? String(vars._casora_waste_calendar || '') : null;
+    if (calAutoMemo.S === S && calAutoMemo.E === E && calAutoMemo.cfg === cfg && calAutoMemo.draftWaste === draftWaste) return calAutoMemo.out;
     var wasteCal = null;
-    try { wasteCal = window.casoraDevice && window.casoraDevice.waste ? window.casoraDevice.waste(hass, {}).calendar : null; } catch (e) { wasteCal = null; }
+    var wasteVars = vars && vars._casora_calendar_draft === true
+      ? { trash_calendar: vars._casora_waste_calendar || null, _casora_calendar_draft: true } : {};
+    try { wasteCal = window.casoraDevice && window.casoraDevice.waste ? window.casoraDevice.waste(hass, wasteVars).calendar : null; } catch (e) { wasteCal = null; }
     var out = Object.keys(S).filter(function (id) {
       if (id.indexOf('calendar.') !== 0) return false;
       var e = E[id];
       if (e && (e.hidden || e.hidden_by || e.disabled_by || e.platform === 'workday' || e.platform === 'holiday')) return false;
       return !isWasteCalendar(hass, id, wasteCal);
     }).sort().map(function (id, n) {
-      return { entity: id, name: (S[id].attributes || {}).friendly_name || id, color: CAL_PALETTE[n % CAL_PALETTE.length] };
+      return { entity: id, name: (window.casoraEntityName ? window.casoraEntityName.of(hass, id, (S[id].attributes || {}).friendly_name) : (S[id].attributes || {}).friendly_name) || id, color: CAL_PALETTE[n % CAL_PALETTE.length] };
     });
-    calAutoMemo = { S: S, E: E, cfg: cfg, out: out };
+    calAutoMemo = { S: S, E: E, cfg: cfg, draftWaste: draftWaste, out: out };
     return out;
   };
   // casora-calendars:end
+  // casora-day-word:start
+  /* The day wording, written once: "Heute" / "Morgen" / weekday / date. day: a Date, or the day count (0 = today).
+     o.now: the clock (Date); o.tr: translator for the two words; o.weekday(d): text for the days 2..6 ahead
+     and, with o.back, up to o.back-1 days behind today; o.date(d): the rest (default "d.m.");
+     o.past 'today': a day before today says "Heute". A day count gives the two words, else ''.
+     Anything else (undefined, a string, an invalid Date) gives ''. */
+  window.casoraDayWord = function (day, o) {
+    o = o || {};
+    var n = day, d = null;
+    if (typeof day !== 'number') {
+      if (Object.prototype.toString.call(day) !== '[object Date]' || isNaN(day.getTime())) return '';
+      var t = o.now ? new Date(o.now) : new Date();
+      d = new Date(day);
+      n = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86400000);
+    }
+    var tr = o.tr || function (x) { return x; };
+    if (n === 0 || (n < 0 && o.past === 'today')) return tr('Heute');
+    if (n === 1) return tr('Morgen');
+    if (!d) return '';
+    var back = o.back || 0;
+    if (o.weekday && ((n > 1 && n < 7) || (n < 0 && n > -back))) return o.weekday(d);
+    return o.date ? o.date(d) : d.getDate() + '.' + (d.getMonth() + 1) + '.';
+  };
+  // casora-day-word:end
   // casora-home-next:start
   // The line under the Home greeting (#157, variables.casora_greeting_next): next calendar event and next waste pickup.
   window.casoraHomeNext = function (hass, vars, now) {
@@ -1598,11 +1684,9 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     var S = hass.states || {}, tr = function (x) { return window.casoraTr ? window.casoraTr(x) : x; };
     var t = now || new Date(), day0 = new Date(t); day0.setHours(0, 0, 0, 0);
     var word = function (d) {
-      var n = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - day0) / 86400000);
-      if (n <= 0) return tr('Heute');
-      if (n === 1) return tr('Morgen');
-      var lang = (hass.locale && hass.locale.language) || hass.language || 'de';
-      return n < 7 ? d.toLocaleDateString(lang, { weekday: 'long' }) : d.getDate() + '.' + (d.getMonth() + 1) + '.';
+      return window.casoraDayWord(d, { now: t, tr: tr, past: 'today', weekday: function (x) {
+        return x.toLocaleDateString((hass.locale && hass.locale.language) || hass.language || 'de', { weekday: 'long' });
+      } });
     };
     var W = null;
     try { W = window.casoraDevice && window.casoraDevice.waste ? window.casoraDevice.waste(hass, {}) : null; } catch (e) { W = null; }
@@ -1617,12 +1701,21 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     // The calendars that count, as on the calendar tile and the screensaver (V26, casoraCalendars); one shown only in
     // the popup (tile: false) is no appointment.
     var cals = window.casoraCalendars ? window.casoraCalendars(hass, null) : [];
-    cals.forEach(function (c) {
+    var calRule = window._casoraCalendar;
+    if (calRule && calRule.next && cals.length) {
+      // The shared cache pick of the calendar tile (06-kalender.js), so the greeting names the same appointment.
+      // The calendars are passed in: the pick would otherwise read them from the page's Home Assistant.
+      var pick = calRule.next(S, { calendars: cals }, function (ev) {
+        return bins.length && (isWasteCalendar(hass, ev.cal.entity, W && W.calendar) || sameBin(ev.name, ev.start));
+      }, now);
+      if (pick) best = { d: pick.start, title: pick.name, allDay: pick.allDay, on: pick.on };
+    } else cals.forEach(function (c) {
       var id = c.entity;
       if (c.tile === false || !S[id]) return;
       if (bins.length && isWasteCalendar(hass, id, W && W.calendar)) return;
       var a = S[id].attributes || {};
       if (!a.message || !a.start_time) return;
+      if (window.casoraCalendarAllows && !window.casoraCalendarAllows(a.message)) return;
       var d = new Date(String(a.start_time).replace(' ', 'T'));
       if (isNaN(d) || (bins.length && sameBin(a.message, d))) return;
       if (!best || d < best.d) best = { d: d, title: a.message, allDay: !!a.all_day, on: S[id].state === 'on' };
@@ -1701,6 +1794,10 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
         || (dom === 'camera' && !!(window.casoraCamOffline && window.casoraCamOffline(id, S)));
       if (dom === 'binary_sensor') {
         if (dc === 'motion' || dc === 'occupancy' || dc === 'presence') { if (s === 'on' && isAway()) up('alarm'); }
+        // #209: smoke, gas, CO or water detected is danger; an offline detector a notice (switches „Rauchmelder“ and
+        // „Wassermelder“, #220, on by default; off: as before, only offline counts). Not counted in the Studio: nothing.
+        else if (DET_SAFE[dc] && detCfg().exclude.indexOf(id) >= 0) return;
+        else if (DET_SAFE[dc] && detCfg()[DET_SAFE[dc] === 'water' ? 'water' : 'smoke']) { if (dead) up('warn'); else if (s === 'on') up('alarm'); }
         else if (dc === 'door' || dc === 'window' || dc === 'garage_door' || dc === 'opening' || !dc) contacts.push(id);
         else if (dead) up('warn');
         return;
@@ -1754,6 +1851,273 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
   };
   window.casoraSecurityAway = securityAway;
   window.casoraSecurityLevel = securityLevel;
+
+  // ── Detectors in security (#209) ──────────────────────────────────────────────────────────
+  // Smoke, gas, CO and water detectors (binary_sensor device_class smoke/gas/carbon_monoxide/moisture) count under
+  // Security: one that reports is danger and leads the badge („Rauch · Küche“), an offline one a notice. Motion,
+  // occupancy and presence sensors count only while nobody is home (securityAway) – „Bewegung · Flur“. Settings ›
+  // Home & devices › Security: security.smoke_detectors (smoke, gas, CO) and security.water_detectors (#220, both on by
+  // default, stored only as false; without them the common switch of #209, security.detectors, decides for both) and
+  // security.motion (off by default, stored only as true). Switched off, nothing of this kind counts (as before #209).
+  // security.detectors_exclude (#220): single detectors that never count. Home takes the whole house, a room the
+  // detectors of its Home Assistant area (by the room's name) plus its own security entries.
+  //   casoraSecDetCfg()                                → { detectors, smoke, water, motion, exclude }
+  //   casoraSecDetHouse(hass)                          → the house's detectors { ids, kind, area } (Studio picker)
+  //   casoraSecDetKind(id, states)                     → 'smoke'|'gas'|'co'|'water'|'motion'|null
+  //   casoraSecDetectors(hass, v, where, user, own)    → { safety: [ids], motion: [ids], kind: {id}, area: {id} }
+  //   casoraSecCount(states, hass, v, user, el)        → the security group badge's count (casora_badge_security_group)
+  // device_class safety stays out: integrations use it for many things that are no danger to the house.
+  var DET_SAFE = { smoke: 'smoke', gas: 'gas', carbon_monoxide: 'co', moisture: 'water' };
+  var DET_MOVE = { motion: 1, occupancy: 1, presence: 1 };
+  function detCfg() {
+    var s = (window.CASORA_SETTINGS || {}).security;
+    s = s && typeof s === 'object' ? s : {};
+    var common = s.detectors !== false;
+    var smoke = typeof s.smoke_detectors === 'boolean' ? s.smoke_detectors : common;
+    var water = typeof s.water_detectors === 'boolean' ? s.water_detectors : common;
+    var exclude = (Array.isArray(s.detectors_exclude) ? s.detectors_exclude : []).filter(function (x) { return typeof x === 'string' && x; });
+    return { detectors: smoke || water, smoke: smoke, water: water, motion: s.motion === true, exclude: exclude };
+  }
+  window.casoraSecDetCfg = detCfg;
+  function detKind(S, id) {
+    if (typeof id !== 'string' || id.indexOf('binary_sensor.') !== 0) return null;
+    var dc = String((((S || {})[id] || {}).attributes || {}).device_class || '').toLowerCase();
+    return DET_SAFE[dc] || (DET_MOVE[dc] ? 'motion' : null);
+  }
+  window.casoraSecDetKind = function (id, states) { return detKind(states, id); };
+  var foldName = function (s) {
+    return String(s == null ? '' : s).trim().toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+  };
+  // #220: a weather station's rain sensor is a moisture binary_sensor too, but no leak in the house. Words of a leak
+  // (on the entity or its device) keep a sensor counting; else rain words on the entity, weather words on its device
+  // (name, model, manufacturer), a weather integration, or a device that also measures rain or wind or has a weather
+  // entity make it weather. An outdoor area (OUTDOOR, as the weather popup's outdoor sensor) only adds to a device
+  // that also measures the air (temperature, humidity, pressure, light) – a leak sensor in the garden still counts.
+  var DET_LEAK = /leak|leck|flood|ueberflut|ueberschwemm|wassermelder|wasserleck|wasseralarm|water ?alarm|water ?detector|wasserstopp|aquastop/;
+  var DET_RAIN = /(^|[^a-z])(rain|raining|regen(?!er)|regnet|precipitation|niederschlag|pluie|lluvia|pioggia|neerslag)/;
+  var DET_WX_DEV = /weather|wetter|station|(^|[^a-z])(rain|regen(?!er))|niederschlag|precipitation|ecowitt|davis|froggit|bresser|ambient ?weather|weatherflow|tempest|fine ?offset|meteo|pluvio|anemo/;
+  var DET_WX_PLATFORM = /^(ecowitt|weatherflow|weatherflow_cloud|ambient_station|ambient_network|davis_vantage|weatherlink|meteobridge|smartweatherudp|wh2600|froggit|bresser)$/;
+  var DET_WX_DC = { precipitation: 1, precipitation_intensity: 1, wind_speed: 1, wind_direction: 1 };
+  var DET_AIR_DC = { temperature: 1, humidity: 1, atmospheric_pressure: 1, pressure: 1, illuminance: 1, irradiance: 1 };
+  function detWeather(hass, id, devInfo) {
+    var S = (hass && hass.states) || {}, e = reg(hass)[id] || {}, d = (e.device_id && devs(hass)[e.device_id]) || {};
+    var A = (hass && hass.areas) || {};
+    var words = function (x) { return foldName(x).replace(/[_.\-]+/g, ' '); };
+    var ent = words([id, ((S[id] || {}).attributes || {}).friendly_name, e.name, e.original_name, e.translation_key].join(' '));
+    var dev = words([d.name_by_user, d.name, d.model, d.model_id, d.manufacturer].join(' '));
+    if (DET_LEAK.test(ent) || DET_LEAK.test(dev)) return false;
+    if (DET_RAIN.test(ent) || DET_WX_DEV.test(dev) || DET_WX_PLATFORM.test(String(e.platform || ''))) return true;
+    var info = e.device_id ? devInfo(e.device_id) : null;
+    if (!info) return false;
+    if (info.wx) return true;
+    var aid = e.area_id || d.area_id;
+    return !!(info.air && aid && A[aid] && OUTDOOR.test(foldName(A[aid].name)));
+  }
+  // The house's detectors, once per states object of HA's root element (as casoraContacts): hidden, disabled,
+  // config entities, groups, vehicles and sensors with a location (a shop, a station) are left out, and a weather
+  // station's rain sensor (#220, detWeather). A diagnostic smoke/water/gas/CO sensor counts (wmbusmeters files a smoke
+  // detector's alarm as diagnostic, the user sets it to smoke); diagnostic motion stays out.
+  function detHouse(hass) {
+    var S = (hass && hass.states) || {}, R = reg(hass), D = devs(hass), A = (hass && hass.areas) || {};
+    var ids = [], kind = {}, area = {};
+    // Motion of things that move or watch on their own is no motion in the house: an e-bike's „in motion“ (a device
+    // with a tracker or an odometer) and a camera's object detection (person, car, pet … – the camera tiles report it).
+    var odd = null;
+    var oddDev = function (dev) {
+      if (!odd) {
+        odd = {};
+        Object.keys(R).forEach(function (k) {
+          var d = R[k] && R[k].device_id;
+          if (!d) return;
+          if (k.indexOf('device_tracker.') === 0 || k.indexOf('camera.') === 0
+            || (k.indexOf('sensor.') === 0 && VEHICLE_KEYS.test(String(R[k].translation_key || '')))) odd[d] = true;
+        });
+      }
+      return !!odd[dev];
+    };
+    // Per device: does it measure weather (rain, wind, a weather entity) or the air (not diagnostic)? (#220)
+    var meas = null;
+    var devInfo = function (dev) {
+      if (!meas) {
+        meas = {};
+        Object.keys(R).forEach(function (k) {
+          var x = R[k], d = x && x.device_id;
+          if (!d || x.entity_category) return;
+          var m = meas[d] = meas[d] || { wx: false, air: false };
+          if (k.indexOf('weather.') === 0) { m.wx = true; return; }
+          if (k.indexOf('sensor.') !== 0) return;
+          var dc = String(((S[k] || {}).attributes || {}).device_class || '').toLowerCase();
+          if (DET_WX_DC[dc]) m.wx = true;
+          else if (DET_AIR_DC[dc]) m.air = true;
+        });
+      }
+      return meas[dev] || null;
+    };
+    Object.keys(S).forEach(function (id) {
+      var k = detKind(S, id);
+      if (!k) return;
+      var e = R[id] || {}, a = (S[id] && S[id].attributes) || {};
+      if (e.hidden || e.hidden_by || e.disabled_by) return;
+      if (e.entity_category && (e.entity_category !== 'diagnostic' || k === 'motion')) return;
+      if (Array.isArray(a.entity_id) || (a.latitude != null && a.longitude != null) || isVehicle(hass, id)) return;
+      if (k === 'motion' && e.device_id && oddDev(e.device_id)) return;
+      if (k === 'water' && detWeather(hass, id, devInfo)) return;
+      var aid = e.area_id || (e.device_id && D[e.device_id] ? D[e.device_id].area_id : null);
+      ids.push(id); kind[id] = k; area[id] = aid && A[aid] ? String(A[aid].name || '') : '';
+    });
+    return { ids: ids, kind: kind, area: area };
+  }
+  var detShared = { S: null, R: null, A: null, v: null };
+  var detHouseShared = function (hass) {
+    var root = rootHass(), raw = root && root.states;
+    if (!raw || !hass || reg(hass) !== reg(root)) return detHouse(hass);
+    if (detShared.S !== raw || detShared.R !== reg(root) || detShared.A !== root.areas) {
+      detShared = { S: raw, R: reg(root), A: root.areas, v: detHouse(raw === hass.states ? hass : Object.assign({}, hass, { states: raw })) };
+    }
+    return detShared.v;
+  };
+  window.casoraSecDetHouse = function (hass) { return detHouseShared(hass); };
+  // Home or a room? v.place wins (phone templates), else where: 'home' | 'room' | the card (casoraOnHomeView).
+  var detOnHome = function (v, where) {
+    if (v && v.place) return v.place === 'home';
+    if (where === 'home') return true;
+    return !!where && typeof where === 'object' && typeof window.casoraOnHomeView === 'function' && window.casoraOnHomeView(where) === true;
+  };
+  window.casoraSecDetOnHome = detOnHome;
+  window.casoraSecDetectors = function (hass, v, where, user, own) {
+    var cfg = detCfg(), out = { safety: [], motion: [], kind: {}, area: {}, cfg: cfg };
+    if (!cfg.detectors && !cfg.motion) return out;
+    v = v || {};
+    var S = (hass && hass.states) || {}, house = detHouseShared(hass);
+    var home = detOnHome(v, where);
+    var room = foldName(v.room_name || v.aqi_room_name || v._name || '');
+    var list = home ? house.ids.slice() : room ? house.ids.filter(function (id) { return foldName(house.area[id]) === room; }) : [];
+    // The badge's own entries (security_entity_1…8, or the badge's entities): groups through their members.
+    var mine = own;
+    if (!Array.isArray(mine)) {
+      mine = Array.isArray(v.entities) ? v.entities.slice() : [];
+      for (var i = 1; i <= 8; i++) if (v['security_entity_' + i]) mine.push(v['security_entity_' + i]);
+    }
+    mine.forEach(function (x) {
+      if (typeof x !== 'string' || x.indexOf('binary_sensor.') !== 0) return;
+      var m = ((S[x] || {}).attributes || {}).entity_id;
+      (Array.isArray(m) ? m : [x]).forEach(function (y) { if (list.indexOf(y) < 0 && detKind(S, y)) list.push(y); });
+    });
+    // #220: what the Studio leaves out never counts, also as the badge's own entry.
+    if (cfg.exclude.length) list = list.filter(function (id) { return cfg.exclude.indexOf(id) < 0; });
+    var sees = function (x) { return typeof window.casoraSeesEntity !== 'function' || window.casoraSeesEntity(x, user); };
+    list.forEach(function (id) {
+      if (!sees(id)) return;
+      var k = house.kind[id] || detKind(S, id);
+      if (k === 'motion') { if (!cfg.motion) return; out.motion.push(id); }
+      else if (k) { if (!(k === 'water' ? cfg.water : cfg.smoke)) return; out.safety.push(id); }
+      else return;
+      out.kind[id] = k;
+      out.area[id] = house.area[id] != null ? house.area[id] : '';
+    });
+    return out;
+  };
+  // Words for what reports (German, phrases/en.json): with the room on Home when all of one kind are in one room
+  // („Rauch · Küche“), else „Rauch erkannt“. hits: [{ id, kind, area }].
+  var DET_WORD = { smoke: 'Rauch', gas: 'Gas', co: 'Kohlenmonoxid', water: 'Wasser', motion: 'Bewegung' };
+  var DET_ICON = { smoke: 'attention2', gas: 'attention2', co: 'co', water: 'humidity', motion: 'motion' };
+  var DET_ORDER = ['smoke', 'gas', 'co', 'water', 'motion'];
+  window.casoraSecDetWords = function (hits, home) {
+    var out = [];
+    DET_ORDER.forEach(function (k) {
+      var mine = (hits || []).filter(function (h) { return h.kind === k; });
+      if (!mine.length) return;
+      var areas = mine.map(function (h) { return h.area || ''; }).filter(function (a, i, l) { return l.indexOf(a) === i; });
+      var word = home && areas.length === 1 && areas[0] ? DET_WORD[k] + ' · ' + areas[0] : DET_WORD[k] + ' erkannt';
+      out.push({ kind: k, n: mine.length, word: word, icon: DET_ICON[k], ids: mine.map(function (h) { return h.id; }) });
+    });
+    return out;
+  };
+
+  // ── The security group badge's count (casora_badge_security_group: name, icon, styles; #209 one place) ─────────
+  // r: triggered, disarmed, locks, lockJammed, lockDead, doors, windows, doorsTilted, windowsTilted, gates, camDead,
+  // covers, danger (detectors reporting), dangerWords, detDead (detDeadSmoke, detDeadWater), motion (only while away), motionWords, insecure,
+  // problem, level ('ok'|'warn'|'alarm'), ids. el: the card (Home view?), as `this` in the template.
+  window.casoraSecCount = function (states, hass, v, user, el) {
+    var S = states || (hass && hass.states) || {};
+    v = v || {};
+    var arr = function (x) { return Array.isArray(x) ? x : (x ? [x] : []); };
+    var st = function (id) { var e = S[id]; return String(e && e.state != null ? e.state : '').toLowerCase(); };
+    var cams = arr(v.cameras);
+    // Group helpers (e.g. „Fenster“ without a device class) count through their members.
+    var flat = function (id) {
+      var m = id.indexOf('binary_sensor.') === 0 && S[id] && S[id].attributes && S[id].attributes.entity_id;
+      return Array.isArray(m) ? m : [id];
+    };
+    // Home: every door and window of the house counts, also without entries of its own (#39).
+    var home = v.place ? v.place === 'home' : !!(window.casoraOnHomeView && window.casoraOnHomeView(el));
+    var cc = home && window.casoraContacts ? window.casoraContacts(hass) : null;
+    var house = [];
+    if (cc) (cc.groups || []).forEach(function (g) {
+      (g.members || []).forEach(function (x) {
+        if ((cc.excl || []).indexOf(x) >= 0) return;
+        house.push(x);
+        // A contact's tilt sensor sits in excl, but openings() needs it to tell „tilted“ (Prüfrunde u07-05).
+        if (cc.tilt && cc.tilt[x]) house.push(cc.tilt[x]);
+      });
+    });
+    var ids = [];
+    [v.alarm_entity, v.doors_entity, v.windows_entity, v.lock_entity, v.lock_entity_2].concat(arr(v.locks), arr(v.entities), cams, house)
+      .filter(function (x) { return typeof x === 'string' && x.indexOf('.') >= 0; })
+      .forEach(function (x) { flat(x).forEach(function (y) { if (ids.indexOf(y) < 0) ids.push(y); }); });
+    // „Wer sieht das?“ of the tiles (casora-core.js): what is hidden does not count.
+    ids = ids.filter(function (x) { return !window.casoraSeesEntity || window.casoraSeesEntity(x, user); });
+    var r = { triggered: false, disarmed: false, locks: 0, lockJammed: 0, lockDead: 0, doors: 0, windows: 0, doorsTilted: 0,
+      windowsTilted: 0, gates: 0, camDead: 0 };
+    ids.forEach(function (id) {
+      var dom = id.split('.')[0], s = st(id), a = (S[id] && S[id].attributes) || {};
+      var dc = String(a.device_class || '').toLowerCase();
+      var dead = !s || s === 'unavailable' || s === 'unknown';
+      if (dom === 'alarm_control_panel') { if (s === 'triggered') r.triggered = true; else if (s === 'disarmed') r.disarmed = true; }
+      // Unlocked, jammed and offline apart, as everywhere (window.casoraLockTally, review 2 T03).
+      else if (dom === 'lock') { if (dead) r.lockDead++; else if (s === 'jammed') r.lockJammed++; else if (s !== 'locked' && s !== 'locking') r.locks++; }
+      else if (dom === 'camera') { if (dead || (window._casoraCamDead || {})[id] || (window.casoraCamOffline && window.casoraCamOffline(id, S))) r.camDead++; }
+      else if (dom === 'cover') {
+        if (['garage', 'gate', 'door'].indexOf(dc) >= 0 && (window.casoraCoverOpen ? window.casoraCoverOpen(S[id], 'gate') : (s === 'open' || s === 'opening'))) r.gates++;
+      }
+    });
+    // Doors/windows: contact + tilt sensor (+ combined sensor) are one opening.
+    openings(hass, ids.filter(function (id) { return id.indexOf('binary_sensor.') === 0; })).forEach(function (u) {
+      var win = u.kind === 'window' || (u.main && u.main === v.windows_entity);
+      if (u.state === 'tilted') { if (win) r.windowsTilted++; else r.doorsTilted++; }
+      else if (u.state === 'open') { if (win) r.windows++; else r.doors++; }
+    });
+    // Home: selected covers open in the evening and at night (#76, scripts/local/34-security-covers.js).
+    r.covers = window._casoraSecCovers ? window._casoraSecCovers.count(S, hass, user, v, el) : 0;
+    // #209: detectors of the house (Home) or the room's area, and the badge's own ones.
+    var det = window.casoraSecDetectors(hass, v, home ? 'home' : 'room', user, ids);
+    var hits = [], moves = [];
+    r.detDead = 0; r.detDeadSmoke = 0; r.detDeadWater = 0;
+    det.safety.forEach(function (id) {
+      var s = st(id);
+      if (!s || s === 'unavailable' || s === 'unknown') { r.detDead++; if (det.kind[id] === 'water') r.detDeadWater++; else r.detDeadSmoke++; }
+      else if (s === 'on') hits.push({ id: id, kind: det.kind[id], area: det.area[id] });
+    });
+    // Motion reads its sensors only while away: at home it never counts, and the badge need not redraw on it.
+    if (det.motion.length && securityAway(hass)) det.motion.forEach(function (id) {
+      if (st(id) === 'on') moves.push({ id: id, kind: 'motion', area: det.area[id] });
+    });
+    r.danger = hits.length;
+    r.dangerWords = window.casoraSecDetWords(hits, home);
+    r.motion = moves.length;
+    r.motionWords = window.casoraSecDetWords(moves, home);
+    r.detectors = det.safety.length;
+    r.insecure = r.triggered || r.disarmed || !!(r.locks || r.lockJammed || r.doors || r.windows || r.doorsTilted || r.windowsTilted
+      || r.gates || r.covers || r.danger || r.motion);
+    r.problem = !!(r.camDead || r.lockDead || r.detDead);
+    // Level = worst state: triggered, a detector reporting or motion while away = danger; else a notice for everything
+    // the line names, danger too for a jammed lock or something open while away (securityLevel).
+    if (r.triggered || r.danger || r.motion) r.level = 'alarm';
+    else if (r.insecure || r.problem) r.level = securityLevel(hass, ids) === 'alarm' ? 'alarm' : 'warn';
+    else r.level = 'ok';
+    r.ids = ids.concat(det.safety.filter(function (x) { return ids.indexOf(x) < 0; }));
+    return r;
+  };
 
   // ── Security: one word and one colour per state (Soft, 05.10.2026) ────────
   // In the Soft look tile, badges, popups and notifications say the same word for the same
@@ -1835,8 +2199,8 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
         return undefined;
       };
 
-      // Security: alarm, doors, windows, gates, locks, blinds, cameras, other (the sub-line's order; doors and windows
-      // side by side, owner 08.11.2026).
+      // Security: alarm, doors, windows, gates, locks, blinds, detectors, motion (#209), cameras, other (the sub-line's
+      // order; doors and windows side by side, owner 08.11.2026).
       var GATE = ['garage', 'gate', 'door'];
       var low = function (x) { return String(x == null ? '' : x).toLowerCase(); };
       var keyOf = function (id, states) {
@@ -1850,22 +2214,28 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
         if (dom !== 'binary_sensor') return 'other';
         // A group helper without a class of its own: its first member's class.
         if (!dc && Array.isArray(a.entity_id) && a.entity_id.length) dc = low(((S[a.entity_id[0]] || {}).attributes || {}).device_class);
+        // #209: smoke, gas, CO and water detectors; motion, occupancy and presence sensors.
+        if (DET_SAFE[dc]) return DET_SAFE[dc] === 'water' ? 'water' : 'smoke';
+        if (DET_MOVE[dc]) return 'motion';
         var nm = id + ' ' + (a.friendly_name || '');
         if (dc === 'window' || (dc !== 'door' && dc !== 'garage_door' && /fenster|window/i.test(nm))) return 'windows';
         if (['door', 'garage_door', 'opening', ''].indexOf(dc) >= 0) return 'doors';
         return 'other';
       };
       var SEC_TPL = { casora_badge_lock_group: 'locks', casora_badge_camera_group: 'cameras', casora_badge_security_covers: 'covers',
+        casora_badge_security_detectors: 'smoke', casora_badge_security_motion: 'motion',
         casora_badge_contact_group: null, casora_badge_security: null };
       var secCard = function (cfg, states) {
         var hit = tplHit(cfg, SEC_TPL);
         if (hit === undefined) return undefined;
+        // The detectors' badge is one template for both rows: variables.kind 'smoke' (also gas, CO) or 'water'.
+        if (hit === 'casora_badge_security_detectors') return ((cfg.variables || {}).kind === 'water') ? 'water' : 'smoke';
         if (SEC_TPL[hit]) return SEC_TPL[hit];
         var kind = ((cfg.variables || {}).contacts_kind);
         if (kind === 'door' || kind === 'window') return kind + 's';
         return keyOf(cfg.entity, states);
       };
-      window.casoraSecSub = make(['alarm', 'doors', 'windows', 'gates', 'locks', 'covers', 'cameras', 'other'], secCard);
+      window.casoraSecSub = make(['alarm', 'doors', 'windows', 'gates', 'locks', 'covers', 'smoke', 'water', 'motion', 'cameras', 'other'], secCard);
       window.casoraSecSub.keyOf = keyOf;
 
       // Climate: temperature, humidity, air quality, blinds (the sub-row's order in button_card_templates.json).
@@ -1919,12 +2289,14 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
   // that is off is normal by day and must not push the real findings aside (owner, 14.11.2026, „2B“). Within one rank
   // the line's own order decides (the usual one or the Studio's security_sub_order). L = the list of
   // casoraSecuritySummary ([word, icon, number, offline?, key, kind]); returns the index of the lead, -1 if empty.
-  var SEC_LEAD_RANK = { jammed: 0, open: 1, tilted: 2, offline: 3, disarmed: 4 };
+  // #209: a smoke, gas, CO or water detector that reports leads everything, motion while away comes right after a
+  // jammed lock.
+  var SEC_LEAD_RANK = { danger: 0, jammed: 1, motion: 2, open: 3, tilted: 4, offline: 5, disarmed: 6 };
   window.casoraSecLead = function (L) {
     var best = -1, r = 99;
     (L || []).forEach(function (x, i) {
       var k = SEC_LEAD_RANK[x && x[5]];
-      if (k === undefined) k = 5;
+      if (k === undefined) k = 7;
       if (k < r) { r = k; best = i; }
     });
     return best;
@@ -1950,6 +2322,9 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     }
     // [word, icon, number, offline?, key, kind]; kind ranks the lead (casoraSecLead); words with a number are in phrases/en.json.
     var L = [];
+    // #209: detectors that report („Rauch · Küche“) and motion while away („Bewegung · Flur“), casoraSecCount.
+    (S.dangerWords || []).forEach(function (d) { L.push([d.word, d.icon, d.n, false, d.kind === 'water' ? 'water' : 'smoke', 'danger']); });
+    (S.motionWords || []).forEach(function (d) { L.push([d.word, d.icon, d.n, false, 'motion', 'motion']); });
     if (S.doors) L.push([n(S.doors, 'Tür offen', 'Türen offen'), 'door-open', S.doors, false, 'doors', 'open']);
     if (S.windows) L.push([n(S.windows, 'Fenster offen', 'Fenster offen'), 'window-open', S.windows, false, 'windows', 'open']);
     if (S.windowsTilted) L.push([n(S.windowsTilted, 'Fenster gekippt', 'Fenster gekippt'), 'window-tilt', S.windowsTilted, false, 'windows', 'tilted']);
@@ -1961,6 +2336,11 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     if (S.covers) L.push([n(S.covers, 'Jalousie offen', 'Jalousien offen'), 'cover_open', S.covers, false, 'covers', 'open']);
     if (S.lockDead) L.push([n(S.lockDead, 'Schloss offline', 'Schlösser offline'), 'lock', S.lockDead, true, 'locks', 'offline']);
     if (S.camDead) L.push([n(S.camDead, 'Kamera offline', 'Kameras offline'), 'camera', S.camDead, true, 'cameras', 'offline']);
+    // Smoke (gas, CO) and water detectors apart, as their two sub-badges.
+    var dS = S.detDeadSmoke, dW = S.detDeadWater;
+    if (dS == null && dW == null) { dS = S.detDead; dW = 0; }
+    if (dS) L.push([n(dS, 'Rauchmelder offline', 'Rauchmelder offline'), 'attention2', dS, true, 'smoke', 'offline']);
+    if (dW) L.push([n(dW, 'Wassermelder offline', 'Wassermelder offline'), 'attention2', dW, true, 'water', 'offline']);
     // Alarm off: a sign behind the findings (icon, no number); alone it stays in words like any single finding.
     if (S.disarmed) L.push(['Alarm aus', 'shield_off', 0, false, 'alarm', 'disarmed']);
     // Own order from the Studio (security_sub_order): by kind; the lead (most important finding) still goes first.
@@ -2221,7 +2601,11 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
       g.curves.forEach(function (k) {
         if (k === 'temperature') {
           var own = t ? (t.attribute ? { entity: wid, attribute: 'temperature', unit: t.unit } : { entity: t.entity }) : null;
-          var base = o.temp && t && t.entity === o.temp ? own : g.curves.length > 1 ? own || (outT ? { entity: outT } : null) : outT ? { entity: outT } : own && !own.attribute ? own : null;
+          // u08-04: an outdoor sensor with a reading is „now“ everywhere (wheel, header), so also next to other curves.
+          var outOk = !!(outT && S[outT] && wxNum(S[outT].state) != null);
+          var base = o.temp && t && t.entity === o.temp ? own
+            : g.curves.length > 1 ? (outOk ? { entity: outT } : own || (outT ? { entity: outT } : null))
+            : outT ? { entity: outT } : own && !own.attribute ? own : null;
           if (base) { series.push(Object.assign({ name: WX_NAMES.temperature, color: '#FF9F0A' }, base)); used.c2 = 1; }
           return;
         }
@@ -2245,6 +2629,32 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     });
     if (!out.length) return null;
     return { key: out[0].key, series: out[0].series, feels: out[0].curves.indexOf('feels') > -1, groups: out };
+  }
+  /* u08-04 (owner, 26.11.2026): every „now“ temperature of the weather (room header, the popup's wheel and „Jetzt“, the
+     chart) from one source: the own sensor chosen in the Studio (opts.temp, issue 115), else the outdoor sensor
+     (outdoor(), as the chart draws it) while it has a reading, else the weather service (its device's sensor, else the
+     entity's attribute). outT: the outdoor sensor when the caller has it (undefined: looked up, cached per registry and
+     number of states). { entity, attribute?, value, unit } or null. */
+  var wxOutC = null;
+  // The outdoor temperature sensor weatherNow falls back on (outdoor()), cached per registry and number of states.
+  // The search goes through Home Assistant's own hass, not the card's: button-card notes every state a template reads
+  // through its hass as watched, so the weather header watched the whole house and redrew on every change anywhere
+  // (gate r926/r341, like the fridge in #227). The caller reads the sensor found through its own hass/states.
+  function weatherOutdoor(hass) {
+    var ha = typeof document !== 'undefined' && document.querySelector ? document.querySelector('home-assistant') : null;
+    var H = ha && ha.hass && ha.hass.states ? ha.hass : hass;
+    var S = (H && H.states) || {}, R = reg(H), n = Object.keys(S).length;
+    if (!wxOutC || wxOutC.R !== R || wxOutC.n !== n) wxOutC = { R: R, n: n, id: outdoor(H, 'temperature') };
+    return wxOutC.id;
+  }
+  function weatherNow(hass, wid, opts, outT) {
+    var o = opts || {}, S = (hass && hass.states) || {};
+    var src = weatherSources(hass, wid, o);
+    if (o.temp && src.temperature && src.temperature.entity === o.temp) return src.temperature;
+    if (outT === undefined) outT = weatherOutdoor(hass);
+    var v = outT && S[outT] ? wxNum(S[outT].state) : null;
+    if (v != null) return { entity: outT, value: v, unit: String((S[outT].attributes || {}).unit_of_measurement || '') };
+    return src.temperature || null;
   }
   // Rows for the popup's "Details" group (UI.group objects), each with `after` = the label of the standard row it
   // follows (null: at the end, `first`: on top). The standard rows (humidity, wind, pressure, UV, visibility)
@@ -2434,7 +2844,7 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     deviceOf: deviceOf, entities: entities, map: map, companionPlug: companionPlug, byKey: byKey,
     waste: waste, wasteDates: wasteDates, wasteDown: wasteDown, siblings: siblings, dayStart: dayStart, onHours: onHours, lastOn: lastOn, keyAny: keyAny, network: network, netRate: netRate, netFields: netFields, netValue: netValue,
     contacts: contacts, outdoor: outdoor, openings: openings,
-    weatherSources: weatherSources, weatherChart: weatherChart, weatherRows: weatherRows, weatherChoice: weatherChoice,
+    weatherSources: weatherSources, weatherNow: weatherNow, weatherOutdoor: weatherOutdoor, weatherChart: weatherChart, weatherRows: weatherRows, weatherChoice: weatherChoice,
     weatherOptions: weatherOptions, weatherNames: WX_NAMES, weatherMaxCurves: WX_MAX_CURVES,
   };
 })();
@@ -3589,7 +3999,7 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
         .sort(function (a, b) { return num(a.state) - num(b.state); })
         .map(function (e) {
           var n = num(e.state);
-          return { id: e.entity_id, name: String((e.attributes || {}).friendly_name || e.entity_id), sub: n != null ? Math.round(n) + ' %' : null };
+          return { id: e.entity_id, name: String((window.casoraEntityName ? window.casoraEntityName.of(hass, e.entity_id, (e.attributes || {}).friendly_name) : (e.attributes || {}).friendly_name) || e.entity_id), sub: n != null ? Math.round(n) + ' %' : null };
         });
     },
   });
@@ -3998,4 +4408,143 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     return !!(f.water && f.compressor);
   }
   window.casoraHeatPumpFind = { field: field, find: find, isPump: isPump, fields: FIELDS };
+})();
+
+// ── Smart meter (community card casora_smart_meter, card request 208) ───────────────────────────────────────────────
+// Smart meter integrations without solar (Hildebrand Glow, Octopus Energy, template sensors on top of them) give daily
+// counters that reset at midnight: electricity and gas consumption (device_class energy, or gas), their costs, the
+// standing charge and the day's total (device_class monetary). Found by device class and the entity's own words in the
+// common languages (friendly name, original name, translation_key – never the entity id); rates (unit with „/“,
+// „rate“, „tariff“), yesterday's, forecast, export and week/month/year counters are no daily counter. Every sensor
+// needs a state_class: week and month come from its long-term statistics (scripts/local/50-smart-meter.js).
+// One meter per integration (platform); per slot the best match: words of a daily counter („today“, „daily“) first.
+//   casoraSmartMeterFind.kind(hass, id)        → { fuel: elec|gas|standing|total, metric: use|cost, score } or null
+//   casoraSmartMeterFind.all(hass)             → [{ platform, anchor, elecUse, elecCost, gasUse, gasCost, standing, total, ids }]
+//   casoraSmartMeterFind.of(hass, id)          → the meter that entity belongs to, or null
+//   casoraSmartMeterFind.field(hass, id, key)  → one slot of that meter (Studio's „found“ hint)
+//   casoraSmartMeterFind.present(hass)         – any smart meter in the house
+(function () {
+  if (window.casoraSmartMeterFind) return;
+  var GAS = /(^|[^a-zà-ÿ])(gas|gaz|erdgas)/i;
+  var ELEC = /electric|elec\b|strom|elektr|(é|e)lectri|elettric|elektry/i;
+  var STANDING = /standing|grundgeb(ü|ue)hr|grundpreis|abonnement|fixed.?charge|daily.?charge/i;
+  var TOTAL = /total|gesamt|combined|insgesamt|overall|totaal|totale/i;
+  var DAILY = /today|daily|\bday\b|heute|t(ä|ae)glich|tages|current.?day|accumulative|aujourd|oggi|vandaag|dzisiaj|hoje|i ?dag/i;
+  var NOT = /previous|yesterday|gestern|forecast|prognose|projected|estimat|week|month|year|woche|monat|jahr|export|einspeis|feed.?in|\brate\b|tarif|price|preis|\bpv\b|solar|battery|akku/i;
+  // Integrations that are smart meters (their sensors are offered without a cost of their own).
+  var KNOWN = /hildebrand|glow|octopus/i;
+  var keys = ['elecUse', 'elecCost', 'gasUse', 'gasCost', 'standing', 'total'];
+  var wordsOf = function (hass, id) {
+    var e = ((hass && hass.entities) || {})[id] || {}, a = ((((hass && hass.states) || {})[id]) || {}).attributes || {};
+    return [a.friendly_name, e.original_name, e.name, String(e.translation_key || '').replace(/_/g, ' ')].filter(Boolean).join(' ');
+  };
+  var kind = function (hass, id) {
+    var S = (hass && hass.states) || {}, st = S[id], e = ((hass && hass.entities) || {})[id] || {};
+    if (!st || id.indexOf('sensor.') !== 0 || e.disabled_by) return null;
+    var a = st.attributes || {}, dc = a.device_class, unit = String(a.unit_of_measurement || '');
+    if (!a.state_class || /\//.test(unit)) return null;
+    var metric = dc === 'monetary' ? 'cost' : dc === 'energy' || dc === 'gas' ? 'use' : null;
+    if (!metric) return null;
+    var w = wordsOf(hass, id);
+    if (NOT.test(w)) return null;
+    var fuel = STANDING.test(w) ? 'standing' : GAS.test(w) || dc === 'gas' ? 'gas' : ELEC.test(w) ? 'elec'
+      : metric === 'cost' && TOTAL.test(w) ? 'total' : null;
+    if (!fuel || (fuel === 'standing' && metric !== 'cost')) return null;
+    // „Total consumption“ without a word of a day is the meter's running reading, no daily counter.
+    if (metric === 'use' && TOTAL.test(w) && !DAILY.test(w)) return null;
+    // Octopus Energy's day cost holds the standing charge already; its standing charge is a rate.
+    if (fuel === 'standing' && /octopus/i.test(e.platform || '')) return null;
+    // Gas in kWh before m³ (both kinds side by side would not add up).
+    var score = (DAILY.test(w) ? 4 : 0) + (KNOWN.test(e.platform || '') ? 2 : 0) + (fuel === 'gas' && metric === 'use' && /wh$/i.test(unit) ? 1 : 0);
+    return { fuel: fuel, metric: metric, score: score, daily: DAILY.test(w), platform: String(e.platform || '') };
+  };
+  var slotOf = function (k) {
+    return k.fuel === 'standing' || k.fuel === 'total' ? k.fuel : k.fuel + (k.metric === 'use' ? 'Use' : 'Cost');
+  };
+  var memo = { R: null, S: null, list: [] };
+  var all = function (hass) {
+    var S = (hass && hass.states) || {}, R = (hass && hass.entities) || {};
+    if (memo.R === R && memo.S === S) return memo.list;
+    var by = {};
+    Object.keys(S).forEach(function (id) {
+      if (id.indexOf('sensor.') !== 0) return;
+      var k = kind(hass, id);
+      if (!k) return;
+      var g = by[k.platform] || (by[k.platform] = { platform: k.platform, best: {}, daily: false });
+      var slot = slotOf(k), cur = g.best[slot];
+      if (!cur || k.score > cur.score) g.best[slot] = { id: id, score: k.score };
+      if (k.daily) g.daily = true;
+    });
+    var out = [];
+    Object.keys(by).forEach(function (p) {
+      var g = by[p], m = { platform: p, ids: [] };
+      keys.forEach(function (k) { m[k] = g.best[k] ? g.best[k].id : null; if (m[k]) m.ids.push(m[k]); });
+      if (!(m.elecUse || m.elecCost || m.gasUse || m.gasCost)) return;
+      // Without a cost of its own and outside a known integration only with words of a daily counter: a plain
+      // electricity meter (a plug's total) is no smart meter card.
+      if (!(m.elecCost || m.gasCost || m.total || KNOWN.test(p) || g.daily)) return;
+      m.anchor = m.total || m.elecCost || m.gasCost || m.elecUse || m.gasUse;
+      out.push(m);
+    });
+    out.sort(function (a, b) { return b.ids.length - a.ids.length || (a.platform < b.platform ? -1 : 1); });
+    memo = { R: R, S: S, list: out };
+    return out;
+  };
+  var of = function (hass, id) {
+    var list = all(hass);
+    for (var i = 0; i < list.length; i++) if (list[i].ids.indexOf(id) >= 0) return list[i];
+    var p = String((((hass && hass.entities) || {})[id] || {}).platform || '');
+    for (var j = 0; j < list.length; j++) if (list[j].platform === p) return list[j];
+    return null;
+  };
+  var FIELD = { elec_energy_entity: 'elecUse', elec_cost_entity: 'elecCost', gas_energy_entity: 'gasUse',
+    gas_cost_entity: 'gasCost', standing_entity: 'standing', total_cost_entity: 'total' };
+  var field = function (hass, id, key) {
+    var m = of(hass, id);
+    var k = FIELD[key] || key;
+    return (m && m[k]) || null;
+  };
+  window.casoraSmartMeterFind = { kind: kind, all: all, of: of, field: field, fields: FIELD, keys: keys,
+    present: function (hass) { return all(hass).length > 0; } };
+})();
+
+// ── Smart Heating Control: rooms of a heating schedule (community card, issue #240) ─────────────────────────
+// Smart Heating Control (HACS, sandreialexandru/Smart-Heating-Control, domain advanced_climate) is a controller, not a
+// device: a house device and one device per room, no climate entity of its own. Each room has a „Decision“ sensor
+// (translation_key decision) whose attributes carry what its own card reads: room and target temperature, heating,
+// level, manual change, schedule profiles with their days, the next change and an entity map of the room and the house.
+// Casora detects it ONLY by the platform advanced_climate in the entity registry (hass.entities), never by names.
+// Writes go through its services (set_override, clear_override, set_schedule) and the room's profile select.
+//   casoraShcFind.SOURCE           – the one table: platform, translation_keys, services
+//   casoraShcFind.present(hass)    – the integration is installed (an entity with platform advanced_climate)
+//   casoraShcFind.rooms(hass)      – the rooms' Decision sensors (sorted)
+//   casoraShcFind.isRoom(hass, id) – id is a room's Decision sensor
+(function () {
+  if (window.casoraShcFind) return;
+  var SOURCE = {
+    id: 'smart_heating_control', domain: 'advanced_climate', platforms: ['advanced_climate'],
+    // translation_key → role (custom_components/advanced_climate: entity.py ROOM_ENTITY_KEYS / HOUSE_ENTITY_KEYS)
+    keys: { sensor: { decision: 'decision' } },
+    // The keys of the Decision sensor's attributes „entities“ / „house_entities“ (entity.py entity_map).
+    roomKeys: { room: 'room_temperature', profile: 'schedule_profile', clear: 'clear_override' },
+    houseKeys: { mode: 'mode' },
+    services: { setOverride: 'set_override', clearOverride: 'clear_override', setSchedule: 'set_schedule' },
+  };
+  var memo = { R: null, list: [] };
+  var rooms = function (hass) {
+    var R = (hass && hass.entities) || {};
+    if (memo.R === R) return memo.list;
+    var out = [];
+    Object.keys(R).forEach(function (eid) {
+      var e = R[eid];
+      if (!e || e.disabled_by || SOURCE.platforms.indexOf(e.platform) < 0) return;
+      if ((SOURCE.keys[eid.split('.')[0]] || {})[e.translation_key] === 'decision') out.push(eid);
+    });
+    out.sort();
+    memo = { R: R, list: out };
+    return out;
+  };
+  window.casoraShcFind = { SOURCE: SOURCE, rooms: rooms,
+    present: function (hass) { return rooms(hass).length > 0; },
+    isRoom: function (hass, id) { return !!id && rooms(hass).indexOf(id) >= 0; } };
 })();

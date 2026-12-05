@@ -1,10 +1,15 @@
 // Halten-Schnellmenü (22-halten.js) ohne HA: Hauptaktion, Schnellbedienung, Zeitschalter, Zeilen je Gerät.
+// @deckt: custom_components/casora/scripts/local/22-halten.js#H.model custom_components/casora/scripts/local/03-popups.js#ctPresets,ctNearest
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { loadLightPopup } from './lib/light_popup_env.mjs';
 globalThis.window = globalThis;
 globalThis.document = { querySelector: () => null, addEventListener: () => {} };
 globalThis.addEventListener = () => {};
 globalThis.casoraLocale = () => 'de-DE'; // Uhrzeit nicht von der Systemsprache abhängig (GitHub läuft auf Englisch)
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => 'soft' });
+// The light popup's presets (the hold menu's Lichtfarbe), then the hold menu.
+loadLightPopup();
 new Function(fs.readFileSync(new URL('../../custom_components/casora/scripts/local/22-halten.js', import.meta.url), 'utf8'))();
 const H = window._casoraHold;
 const st = (id, state, attributes) => ({ entity_id: id, state, attributes: attributes || {} });
@@ -122,7 +127,10 @@ assert.equal(m.acts[0].key, 'live'); assert.equal(keys(m), 'popup');
 m = H.model(st('humidifier.h', 'on', { humidity: 50, min_humidity: 30, max_humidity: 80 }), {});
 assert.equal(m.quick[0].label, 'Zielfeuchte'); assert.equal(m.quick[0].items[1].on, true);
 m = H.model(st('fan.f', 'on', { supported_features: 9, percentage: 33, preset_modes: ['Auto', 'Sleep'], preset_mode: 'Auto' }), {});
-assert.deepEqual(m.quick[0].items.map((x) => x.t), ['33 %', '66 %', '100 %', 'Auto']);
+// The popup's levels 1/2/3 at 33/66/100 %, HA's bounds for three speeds (test round 26.11.2026 u05-08: the menu said
+// 33 %/66 %/100 %; 67 % is speed 3 in HA).
+assert.deepEqual(m.quick[0].items.map((x) => x.t), ['1', '2', '3', 'Auto']);
+assert.deepEqual(m.quick[0].items.slice(0, 3).map((x) => x.data.percentage), [33, 66, 100]);
 assert.equal(m.quick[0].items[3].on, true); assert.equal(m.quick[0].items[0].on, false);
 
 // Nur Halten, das bisher ein Popup/HAs Dialog war, wird zum Menü.
@@ -212,4 +220,8 @@ assert.equal(m.main.t, 'Öffnen', 'ohne Kachelart: Öffnen wie Tippen');
 const km = H.model(KS['camera.pforte_sub'], { tapPopup: true, extra: ex, states: KS, kind: 'doorbell' }).main;
 assert.deepEqual([km.t, km.ic], ['Öffnen', 'mdi:arrow-top-right'], 'Klingel: „Öffnen“ wie Frigate und Kaffee');
 assert.deepEqual(H.extras(kh, 'camera.pforte_sub', 'casora_camera', {}), [], 'normale Kamera-Kachel: keine Klingel-Einträge');
+// Without the light popup block (03-popups.js failed to load) the menu still builds, just without Lichtfarbe.
+delete window._casoraLightSoft;
+m = H.model(st('light.a', 'on', { supported_color_modes: ['color_temp'], brightness: 128, color_mode: 'color_temp', color_temp_kelvin: 2700 }), { timers: {} });
+assert.deepEqual(m.quick.map((q) => q.label), ['Helligkeit'], 'ohne Licht-Popup: keine Lichtfarbe, kein Fehler');
 console.log('halten: ok');

@@ -1,15 +1,5 @@
 {
   "exact": {
-    "Tage": "dager",
-    "neue Folgen": "nye episoder",
-    "1 neu": "1 ny",
-    "Neu hinzugefügt": "Nylig lagt til",
-    "Fußboden": "Gulv",
-    "Fußbodentemperatur": "Gulvtemperatur",
-    "Anforderung": "Pådrag",
-    "Adaptives Licht": "Adaptiv belysning",
-    "Adaptives Licht pausieren": "Sett adaptiv belysning på pause",
-    "Adaptives Licht fortsetzen": "Fortsett adaptiv belysning",
     "Nur ansehen": "Bare se",
     "Nur ansehen – hier wird nichts geschaltet": "Bare se – ingenting slås av eller på her",
     "Favorites": "Favoritter",
@@ -73,6 +63,7 @@
     "Oder Modus wählen": "Eller velg modus",
     "Code eingeben": "Skriv inn kode",
     "Code falsch": "Feil kode",
+    "Erst Code eingeben": "Skriv inn koden først",
     "Alarmanlage ausgeschaltet": "Alarmanlegg av",
     "Die Alarmanlage wurde ausgelöst": "Alarmen ble utløst",
     "Verlass das Haus oder brich ab": "Forlat huset eller avbryt",
@@ -383,6 +374,7 @@
     "Licht": "Lys",
     "Licht nicht erreichbar": "Lys ikke tilgjengelig",
     "Licht offline": "Lys frakoblet",
+    "Feuchte gut": "God fuktighet",
     "Luft gut": "God luft",
     "Luft zu feucht": "For fuktig luft",
     "Luft zu trocken": "For tørr luft",
@@ -472,7 +464,7 @@
     "Saugt & wischt Raum": "Støvsuger & mopper rom",
     "Schalte alle Lichter aus": "Slå av alle lys",
     "Scharfschaltung läuft": "Armerer",
-    "Schlafzimmer Fenster ist offen": "Soveromsvinduet er åpent",
+    "Fenster ist offen": "Vinduet er åpent",
     "Schließen": "Lukk",
     "Zurück": "Tilbake",
     "Schließt": "Lukker",
@@ -1437,6 +1429,7 @@
     "Zum Dock": "Til dokk",
     "Smart wählt Saugstärke und Wischen je Raum selbst.": "Smart velger selv sugestyrke og mopping for hvert rom.",
     "Kein Bild": "Ikke noe bilde",
+    "Zeichnet auf": "Tar opp",
     "Zu": "Lukk",
     "Auf": "Åpne",
     "Position": "Posisjon",
@@ -1582,6 +1575,7 @@
     "Casora fragt alle 10 Minuten, die ersten Preise kommen gleich.": "Casora spør hvert 10. minutt, de første prisene kommer straks.",
     "Gerade keine offen": "Ingen åpne akkurat nå",
     "Daten: Tankerkönig, CC BY 4.0": "Data: Tankerkönig, CC BY 4.0",
+    "Daten: Fuel Prices": "Data: Fuel Prices",
     "Umkreis": "Radius",
     "bis": "til",
     "Ø pro Tag": "Ø per dag",
@@ -2975,9 +2969,98 @@
     "Wohlfühlbereich": "Komfortområde",
     "feucht": "fuktig",
     "Lüften nicht nötig": "Ingen lufting nødvendig",
-    "Optimal": "Optimalt"
+    "Optimal": "Optimalt",
+    "Melder offline": "Detektor frakoblet",
+    "Gas": "Gass",
+    "Rauchmelder": "Røykvarslere",
+    "Wassermelder": "Vannvarslere",
+    "Keine Bewegungsmelder gefunden": "Fant ingen bevegelsessensorer",
+    "Keine Melder gefunden": "Fant ingen detektorer",
+    "Wenn niemand zuhause ist": "Når ingen er hjemme",
+    "Bewegungsmelder": "Bevegelsessensorer",
+    "Meldet": "Varsler",
+    "Alles trocken": "Alt tørt",
+    "Alles normal": "Alt normalt",
+    "Rauchmelder offline": "Røykvarsler frakoblet",
+    "Wassermelder offline": "Vannvarsler frakoblet",
+    "Gasmelder": "Gassvarslere",
+    "Solarerzeugung": "Solproduksjon",
+    "Stromzähler": "Strømmåler",
+    "Gaszähler": "Gassmåler",
+    "Kosten": "Kostnad",
+    "Grundgebühr": "Fastledd",
+    "Gesamtkosten": "Totalkostnad",
+    "Strom und Gas": "Strøm og gass",
+    "Rausgestellt": "Satt ut",
+    "Müll ist rausgestellt": "Søppelet er satt ut",
+    "Kachel bis zur nächsten Abholung ausgeblendet": "Flisen er skjult til neste henting",
+    "Update gesperrt": "Oppdatering sperret",
+    "Zu tun": "Å gjøre",
+    "Release-Notes": "Versjonsmerknader",
+    "Software-Updates": "Programvareoppdateringer",
+    "✓ Freigegeben": "✓ Godkjent",
+    "erst lesen": "les først",
+    "automatisch": "automatisk",
+    "automatische Updates": "automatiske oppdateringer",
+    "Zurückholen": "Hent tilbake",
+    "Höchsttemperatur": "Maksimumstemperatur",
+    "Sommer": "Sommermodus",
+    "Außerhalb der Heizzeit": "Utenfor fyringssesongen",
+    "Ventilbewegung": "Ventiltrening",
+    "Alle weit weg": "Alle langt borte",
+    "Unterwegs in der Nähe": "Ute i nærheten",
+    "Raum leer": "Rommet er tomt",
+    "Sensor ausgefallen": "Sensor feilet",
+    "Früher Start": "Tidlig oppstart",
+    "Früher Stopp": "Tidlig stopp",
+    "Draußen warm": "Varmt ute",
+    "Alle Tage": "Alle dager",
+    "Werktage": "Arbeidsdager",
+    "Wochenende": "Helg",
+    "Tagesprofile": "Dagsprofiler",
+    "Gilt für jeden Tag mit diesem Profil": "Gjelder for hver dag med denne profilen",
+    "Kein aktives Profil an diesem Tag: der Raum hält den Frostschutz.": "Ingen aktiv profil denne dagen: rommet holder frostsikringen.",
+    "Der Zeitplan kommt aus einem Zeitplan-Helfer und wird dort bearbeitet.": "Tidsplanen kommer fra en tidsplanhjelper og redigeres der.",
+    "Der Zeitplan hat einen Fehler, bitte in Smart Heating Control prüfen.": "Tidsplanen har en feil, sjekk den i Smart Heating Control.",
+    "Entscheidung": "Beslutning",
+    "Am Gerät eingestellt": "Stilt inn på enheten",
+    "Bis zum nächsten Wechsel": "Til neste endring",
+    "Wartet": "Venter",
+    "Ein Profil braucht mindestens ein Zeitfenster": "En profil trenger minst ett tidsvindu",
+    "Der Zeitplan wurde inzwischen geändert, bitte noch einmal bearbeiten": "Tidsplanen er endret i mellomtiden, rediger den på nytt",
+    "Neuerungen auf Englisch": "Nyheter på engelsk",
+    "Werktag": "Arbeidsdag",
+    "Homeoffice": "Hjemmekontor",
+    "Noch keine Geräte": "Ingen enheter ennå",
+    "Für alle ausblenden": "Skjul for alle",
+    "Tage": "dager",
+    "neue Folgen": "nye episoder",
+    "1 neu": "1 ny",
+    "Neu hinzugefügt": "Nylig lagt til",
+    "Fußboden": "Gulv",
+    "Fußbodentemperatur": "Gulvtemperatur",
+    "Anforderung": "Pådrag",
+    "Adaptives Licht": "Adaptiv belysning",
+    "Adaptives Licht pausieren": "Sett adaptiv belysning på pause",
+    "Adaptives Licht fortsetzen": "Fortsett adaptiv belysning"
   },
   "patterns": [
+    [
+      "^(\\d+) Rauchmelder offline$",
+      "{1} røykvarslere frakoblet"
+    ],
+    [
+      "^(\\d+) Wassermelder offline$",
+      "{1} vannvarslere frakoblet"
+    ],
+    [
+      "^(\\d+) Melder offline$",
+      "{1} detektorer frakoblet"
+    ],
+    [
+      "^(\\d+) Melder$",
+      "{1} detektorer"
+    ],
     [
       "^Teilweise geschlossen · Ø (\\d+) %$",
       "Delvis lukket · Ø {1}%"
@@ -3212,11 +3295,11 @@
     ],
     [
       "^(.+) unscharf$",
-      "{1} deaktivert"
+      "{=1} deaktivert"
     ],
     [
       "^(.+) scharf · (.+)$",
-      "{1} armert · {2}"
+      "{=1} armert · {2}"
     ],
     [
       "^Wartet seit (.+)$",
@@ -3368,67 +3451,67 @@
     ],
     [
       "^(.+) Update verfügbar$",
-      "{1} oppdatering tilgjengelig"
+      "{=1} oppdatering tilgjengelig"
     ],
     [
       "^(.+) hat das Haus verlassen$",
-      "{1} dro hjemmefra"
+      "{=1} dro hjemmefra"
     ],
     [
       "^(.+) ist angekommen$",
-      "{1} har kommet hjem"
+      "{=1} har kommet hjem"
     ],
     [
       "^(.+) ist gekippt$",
-      "{1} er vippet"
+      "{=1} er vippet"
     ],
     [
       "^(.+) ist gleich fertig$",
-      "{1} er snart ferdig"
+      "{=1} er snart ferdig"
     ],
     [
       "^(.+) läuft$",
-      "{1} kjører"
+      "{=1} kjører"
     ],
     [
       "^(.+) hat geklingelt$",
-      "{1} ringte på"
+      "{=1} ringte på"
     ],
     [
       "^(.+) hat fertig gereinigt$",
-      "{1} er ferdig med rengjøringen"
+      "{=1} er ferdig med rengjøringen"
     ],
     [
       "^(.+) reinigt$",
-      "{1} rengjør"
+      "{=1} rengjør"
     ],
     [
       "^(.+) ist auf der Arbeit$",
-      "{1} er på jobb"
+      "{=1} er på jobb"
     ],
     [
       "^(.+) ist im (.+)$",
-      "{1} er på {2}"
+      "{=1} er på {=2}"
     ],
     [
       "^(.+) ist in der (.+)$",
-      "{1} er på {2}"
+      "{=1} er på {=2}"
     ],
     [
       "^(.+) ist am (.+)$",
-      "{1} er på {2}"
+      "{=1} er på {=2}"
     ],
     [
       "^(.+) ist bei (.+)$",
-      "{1} er hos {2}"
+      "{=1} er hos {=2}"
     ],
     [
       "^(.+) umgeschaltet auf (.+)$",
-      "{1} byttet til {2}"
+      "{=1} byttet til {2}"
     ],
     [
       "^(.+) aktiv · (Zuhause|Abwesend|Nacht|Urlaub|Bypass)$",
-      "{1} aktiv · {2}"
+      "{=1} aktiv · {2}"
     ],
     [
       "^Alarm scharf – (.+)$",
@@ -3436,43 +3519,43 @@
     ],
     [
       "^(.+) braucht Wasser$",
-      "{1} trenger vann"
+      "{=1} trenger vann"
     ],
     [
       "^(.+) steht zu nass$",
-      "{1} står for vått"
+      "{=1} står for vått"
     ],
     [
       "^(.+) braucht Dünger$",
-      "{1} trenger gjødsel"
+      "{=1} trenger gjødsel"
     ],
     [
       "^(.+) ist überdüngt$",
-      "{1} er overgjødslet"
+      "{=1} er overgjødslet"
     ],
     [
       "^(.+) braucht mehr Licht$",
-      "{1} trenger mer lys"
+      "{=1} trenger mer lys"
     ],
     [
       "^(.+) bekommt zu viel Sonne$",
-      "{1} får for mye sol"
+      "{=1} får for mye sol"
     ],
     [
       "^(.+) steht zu kalt$",
-      "{1} står for kaldt"
+      "{=1} står for kaldt"
     ],
     [
       "^(.+) steht zu warm$",
-      "{1} står for varmt"
+      "{=1} står for varmt"
     ],
     [
       "^(.+) steht in zu trockener Luft$",
-      "{1}: for tørr luft"
+      "{=1}: for tørr luft"
     ],
     [
       "^(.+) steht in zu feuchter Luft$",
-      "{1}: for fuktig luft"
+      "{=1}: for fuktig luft"
     ],
     [
       "^(\\d+) Reinigungen$",
@@ -3496,7 +3579,7 @@
     ],
     [
       "^(.+) entriegelt$",
-      "{1} ulåst"
+      "{=1} ulåst"
     ],
     [
       "^Gestern, (.+)$",
@@ -4088,7 +4171,7 @@
     ],
     [
       "^(.+) ist offen$",
-      "{1} er åpen"
+      "{=1} er åpen"
     ],
     [
       "^(.+) nachfüllen$",
@@ -4204,11 +4287,11 @@
     ],
     [
       "^(.+) ausgeschaltet$",
-      "{1} slått av"
+      "{=1} slått av"
     ],
     [
       "^(.+) ausgelöst$",
-      "{1} utløst"
+      "{=1} utløst"
     ],
     [
       "^Vor (\\d+) Min\\.$",
@@ -4436,11 +4519,11 @@
     ],
     [
       "^(.+) Akku fast leer$",
-      "{1} batteri nesten tomt"
+      "{=1} batteri nesten tomt"
     ],
     [
       "^(.+) Akku schwach$",
-      "{1} batteri lavt"
+      "{=1} batteri lavt"
     ],
     [
       "^(\\d+) Wiedergaben$",
@@ -5344,7 +5427,7 @@
     ],
     [
       "^(.+) braucht Aufmerksamkeit$",
-      "{1} trenger oppmerksomhet"
+      "{=1} trenger oppmerksomhet"
     ],
     [
       "^KI: 1 Breaking Change$",
@@ -5373,6 +5456,50 @@
     [
       "^Wohlfühlbereich (\\d+)–(\\d+) %$",
       "Komfortområde {1}–{2}%"
+    ],
+    [
+      "^Strom (.+) · Gas (.+)$",
+      "Strøm {1} · Gass {2}"
+    ],
+    [
+      "^Strom (\\S*\\d\\S*(?: \\S+)?)$",
+      "Strøm {1}"
+    ],
+    [
+      "^Gas (\\S*\\d\\S*(?: \\S+)?)$",
+      "Gass {1}"
+    ],
+    [
+      "^geprüft (vor .+|gestern|gerade eben)$",
+      "sjekket {1}"
+    ],
+    [
+      "^✓ Freigegeben (vor .+|gestern|gerade eben)$",
+      "✓ Godkjent {1}"
+    ],
+    [
+      "^Update auf (.+)$",
+      "Oppdatering til {1}"
+    ],
+    [
+      "^Version (.+) übersprungen$",
+      "Versjon {1} hoppet over"
+    ],
+    [
+      "^Noch (\\d+) Std\\. (\\d+) Min\\. bis Sonnenaufgang$",
+      "{1} t {2} min til soloppgang"
+    ],
+    [
+      "^Noch (\\d+) Min\\. bis Sonnenaufgang$",
+      "{1} min til soloppgang"
+    ],
+    [
+      "^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) (\\d{1,2}:\\d\\d)$",
+      "{1} {2}"
+    ],
+    [
+      "^Wetterwarnung: (.+)$",
+      "Farevarsel: {1}"
     ],
     [
       "^(\\d+) neu$",

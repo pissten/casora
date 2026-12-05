@@ -26,7 +26,7 @@
     live: ["n-phone", "nb-live"], fuel: ["n-wx", "nb-fuel"], home: ["n-house"],
   };
   // A focus inside an earlier page (a group of casora-panel-personal.js) → its block.
-  const FOCUS_BLOCK = { waste: "waste", contacts: "contacts", security: "security", scenes: "scenes", media: "media",
+  const FOCUS_BLOCK = { cameras: "cameras", waste: "waste", contacts: "contacts", security: "security", scenes: "scenes", media: "media",
     devices: "devices", calendars: "calendars", notify: "notify", notify_exclude: "notify", battery: "battery", basis: "basis", umzug: "umzug", climate: "climate" };
   const route = (pageId, focus) => {
     const id = String(pageId || "n-start");
@@ -56,11 +56,15 @@
         { k: "navbar", sec: "General", sub: "chrome", keys: ["nav_names"], title: "Room bar",
           plain: "The bar at the top with Home and your rooms, on desktop and tablet.",
           kw: "raumleiste leiste navigation räume namen zuhause haus symbol text room bar names home icon" },
+        // Living photo (52-photo-weather.js): one field of Controls › Screen, shown as a block of its own.
+        { k: "photowx", sec: "General", sub: "chrome", keys: ["photo_weather"], title: "Weather effects on the dashboard",
+          plain: "Rain, snow, fog and wind outside move lightly over the room photo.",
+          kw: "wetter foto raumfoto regen schnee nebel wind lebendig animation bewegung weather photo rain snow fog living" },
         { k: "time", sec: "Time", title: "Clock", plain: "Show the clock at the top left, as 12 or 24 hours.",
           kw: "uhr uhrzeit zeit 12 stunden 24 clock time zeitsensor suffix" },
         { k: "font", sec: "General", sub: "text", title: "Font", plain: "The typeface of this dashboard, or a font you bring yourself.",
           kw: "schrift schriftart font inter hanken eigene schrift hochladen" },
-        { k: "chrome", sec: "General", sub: "chrome", keys: ["show_assist", "badges_wrap", "casora_hide_header"],
+        { k: "chrome", sec: "General", sub: "chrome", keys: ["show_assist", "assist_popups", "badges_wrap", "casora_hide_header"],
           title: "Top bar and badges", adv: true,
           plain: "Assist button, the Home Assistant title bar and badges on several lines.",
           kw: "kopfzeile header assist taste badges umbrechen zeilen leiste" },
@@ -73,11 +77,12 @@
           kw: "halten gedrückt halten schnellmenü popup sortieren reihenfolge hold sort" },
         // #186: phone and tablet alike, so here and not under Phone (the field moved to the part chrome).
         { k: "swipe", sec: "General", sub: "chrome", keys: ["swipe_rooms"], title: "Swipe between rooms",
-          plain: "On a phone or tablet, swipe left or right on Home or an open room to get to the next or previous room, in the order of the room menu.",
+          // #217: not the hint of the switch again, only what the title does not say.
+          plain: "On phone and tablet, in the order of the room menu.",
           kw: "wischen swipe räume wechseln blättern tablet handy nächster raum" },
-        { k: "screen", sec: "General", sub: "chrome", keys: ["casora_idle_home"], title: "Wall tablet",
-          plain: "Go back to Home after a while without use.",
-          kw: "tablet inaktivität zurück zuhause idle kiosk wand" },
+        { k: "screen", sec: "General", sub: "chrome", keys: ["casora_idle_home", "casora_idle_close"], title: "Wall tablet",
+          plain: "Go back to Home and close popups after a while without use.",
+          kw: "tablet inaktivität zurück zuhause idle kiosk wand popup popups schließen schliessen sluiten close" },
         { k: "dialogs", sec: "General", sub: "dialogs", title: "Home Assistant detail windows", adv: true,
           plain: "What the windows of Home Assistant itself show: logbook, history, attributes.",
           kw: "logbuch verlauf attribute brotkrumen lichtaktionen dialog mehr infos kiosk-mode" },
@@ -88,10 +93,10 @@
     { id: "saver", label: "Screensaver", icon: "clock", tone: "set-saver",
       sub: "What a wall tablet shows when nobody touches it.",
       blocks: [
-        { k: "saver", sec: "General", sub: "chrome", keys: ["casora_screensaver", "casora_screensaver_kind", "casora_screensaver_tint", "casora_screensaver_photos",
-          "casora_screensaver_mix", "casora_screensaver_cameras", "casora_screensaver_calendars"], saver: true,
+        { k: "saver", sec: "General", sub: "chrome", keys: ["casora_screensaver", "casora_screensaver_kind", "casora_screensaver_calendar_range", "casora_screensaver_tint", "casora_screensaver_wander", "casora_screensaver_photos",
+          "casora_screensaver_mix", "casora_screensaver_cameras", "casora_screensaver_calendars", "casora_screensaver_wake", "casora_screensaver_wake_screen"], saver: true,
           title: "Screensaver", plain: "Pick a screensaver and after how long it starts. The picture shows what it looks like.",
-          kw: "bildschirmschoner screensaver wandtablet tablet uhr wortuhr himmel landschaft fotos live leerlauf idle ruhe kameras kalender abwechslung coverfarbe cameras calendar" },
+          kw: "bildschirmschoner screensaver wandtablet tablet uhr wortuhr himmel landschaft fotos live leerlauf idle ruhe kameras kalender abwechslung coverfarbe cameras calendar einbrennen einbrennschutz burn-in wandern lcd oled monat zwei wochen month two weeks aufwecken wecken bewegung präsenz anwesenheit wake motion presence occupancy fully kiosk nacht nachtuhr night" },
       ] },
     { id: "phone", label: "Phone", icon: "iphone", tone: "set-live",
       sub: "The dashboard on the phone, and progress on the lock screen.",
@@ -108,7 +113,7 @@
       blocks: [
         { k: "bell", sec: "Notifications", title: "Bell on this dashboard",
           plain: "Switch the bell on or off and choose which messages it shows here.",
-          kw: "glocke meldungen benachrichtigungen sicherheit wasser rauch co2 schloss alarm klingel türen personen sauger geräte pflanzen akku pulse updates neustart" },
+          kw: "glocke meldungen benachrichtigungen sicherheit wasser rauch co2 schloss alarm klingel türen personen sauger geräte pflanzen akku pulse updates neustart türklingel nach vorn klingeln kamera bildschirmschoner doorbell front ring" },
         { k: "vent", opt: "vent", title: "Ventilation push",
           plain: "Push to your phone when it is time to open or close the windows.",
           kw: "lüften lueften push fenster öffnen schließen co2 handy personen" },
@@ -121,11 +126,11 @@
       ] },
     // fold: every block is a section that opens on its heading; a jump from a tile or the search opens the right one.
     { id: "house", label: "Home & devices", icon: "home", tone: "set-home", fold: true,
-      sub: "Blinds, doors and windows, batteries, scenes, music, waste and calendars.",
+      sub: "Security, doors and windows, batteries, scenes, music, waste and calendars.",
       blocks: [
-        { k: "security", personal: ["security"], title: "Blinds and gates",
-          plain: "Which blinds and gates count as open when the house is checked at night.",
-          kw: "rollo rollos rollladen jalousie jalousien tor tore garage garagentor sicherheit abends nachts geschlossen covers shutters gates" },
+        { k: "security", personal: ["security"], title: "Security",
+          plain: "Smoke, water and motion detectors, and which blinds and gates count as open at night.",
+          kw: "sicherheit security melder rauchmelder rauch wassermelder wasser leck leckage gas kohlenmonoxid bewegungsmelder bewegung präsenz detectors smoke water leak motion rollo rollos rollladen jalousie jalousien tor tore garage garagentor abends nachts geschlossen covers shutters gates" },
         { k: "contacts", personal: ["contacts"], title: "Doors and windows",
           plain: "Group, rename or hide doors and windows in the security overview.",
           kw: "türen tueren fenster kontakte ausblenden umbenennen gruppen abwesenheit abwesend lüften lueften zuhause" },
@@ -134,16 +139,19 @@
           kw: "batterie batterien akku ausnahme ausnahmen warnung nicht melden battery" },
         { k: "scenes", sec: "Scenes", personal: ["scenes"], title: "Scenes",
           plain: "Which scene buttons appear here, and scenes Casora should never offer.",
-          kw: "szenen szene stimmung reihenfolge farbe ausblenden verstecken scenes" },
+          kw: "szenen szene stimmung reihenfolge farbe ausblenden verstecken handy badge scenes phone" },
         { k: "media", personal: ["media"], title: "Music and players",
           plain: "Which players the Now Playing bar shows and how they are named.",
           kw: "player medien musik wiedergabe now playing lautsprecher" },
         { k: "waste", personal: ["waste"], title: "Waste collection",
           plain: "Which bins are collected when, so tiles and the bell remind you.",
           kw: "abfall müll muell tonne abholung restmüll papier gelber sack bio" },
+        { k: "cameras", personal: ["cameras"], title: "Cameras",
+          plain: "Sensors or events that count as a detection at this camera. The name comes from Home Assistant.",
+          kw: "kamera camera cameras erkennung detection" },
         { k: "calendars", personal: ["calendars"], title: "Calendars",
           plain: "Which calendars the calendar tiles show, with name and color.",
-          kw: "kalender termine farbe calendar" },
+          kw: "kalender termine farbe calendar ausblenden verbergen filter hide" },
         { k: "devices", personal: ["devices"], title: "Other devices",
           plain: "Devices Casora found that have no place of their own, e.g. an e-bike.",
           kw: "geräte ebike e-bike fahrrad" },
@@ -244,6 +252,8 @@
     + ".cn-fold>.cn-bhead::after{content:'›';position:absolute;right:13px;top:50%;transform:translateY(-50%);font-size:20px;color:var(--ink-3)}"
     + ".cn-fold.open>.cn-bhead::after{transform:translateY(-50%) rotate(90deg)}"
     + ".cn-fold>.cn-bhead:focus-visible{outline:2px solid var(--accent);outline-offset:2px}"
+    // The camera fold is a plain button, not a block heading: full width, no border, its own text.
+    + ".camera-fold>.cn-bhead{width:100%;border:0;color:var(--ink);font:inherit;text-align:left}"
     // Tabs of a tile's side panel.
     + ".tiletabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:3px;margin:0 0 12px;border-radius:var(--r-m);background:var(--casora-studio-chip,rgba(118,118,128,.18))}"
     + ".tiletabs button{all:unset;box-sizing:border-box;cursor:pointer;min-height:36px;padding:0 4px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:calc(var(--r-m) - 3px);font-size:var(--t-foot);font-weight:500;line-height:20px;color:var(--ink)}"
@@ -286,11 +296,28 @@
     + ".cn-advbody{padding:14px 0 0}"
     // A row's sentence wraps instead of being cut off (phone).
     + ".cn-block .frow .rtext b,.cn-block .frow .rtext span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}"
-    // One look for a fold inside a plate: a dashboard section's "Erweitert" like the "Erweitert" row of the waste block.
-    + ".cn-block .adv>.advsum{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center;width:100%;min-height:44px}"
-    + ".cn-block .adv>.advsum span{color:var(--casora-studio-link,var(--accent));font-size:var(--t-callout);font-weight:500}"
-    + ":host(.is-light) .cn-block .adv>.advsum span{color:var(--casora-studio-link,#0071e3)}"
-    + ".cn-block .adv>.advsum svg{color:var(--ink-3)}"
+    // "Advanced" has one look everywhere (u03-08, owner 26.11.2026): the disclosure row of the page (.cn-adv) – the word
+    // bold in text colour, " ›" after it, " ⌄" when open. A dashboard section's fold (clock, bell) and the waste
+    // block's row (.casora-pmore, casora-panel-personal.js) draw the same; their behaviour stays.
+    + ".cn-block .adv>.advsum,.cn-block .adv.open>.advsum{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:0;width:100%;min-height:44px;padding:6px 0;box-sizing:border-box;color:var(--ink)}"
+    + ".cn-block .adv>.advsum>svg{display:none}"
+    + ".cn-block .adv>.advsum>span:not(.uxsum){font-size:var(--t-body);font-weight:650;color:var(--ink)}"
+    + ".cn-block .adv>.advsum>span:not(.uxsum)::after{content:' ›';color:var(--ink-2)}"
+    + ".cn-block .adv.open>.advsum>span:not(.uxsum)::after{content:' ⌄'}"
+    // The one grey line under the word while the row is closed (screensaver pickers: the current choice).
+    + ".cn-block .adv>.advsum{flex-wrap:wrap}"
+    + ".cn-block .adv>.advsum>.uxsum{flex:1 0 100%;max-width:none;margin:0;padding:0;text-align:left;white-space:normal;font-size:var(--t-foot);font-weight:400;color:var(--ink-3)}"
+    + ".cn-block .adv.open>.advsum>.uxsum{display:none}"
+    // One row form on the settings pages (d04-03, owner 26.11.2026): title 13 px, its sentence right under it (12 px),
+    // the field below or the control on the right – a flow row, a field of a dashboard section, a switch row alike.
+    // Rows with a symbol are choices in a list, not settings; they keep their size.
+    + ".cn-block .frow:not(.hasicon):not(.casora-pmore) .rtext b{font-size:var(--t-foot)}"
+    + ".cn-block .frow:not(.hasicon):not(.casora-pmore) .rtext span{font-size:var(--t-caption)}"
+    + ".cn-block .row label .lsub{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.4}"
+    // A label with a symbol in front (bell switches) is a flex line: its sentence goes under the title, next to the symbol.
+    + ".cn-block .row>label.haslead:has(>.cn-rowhint){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:0;align-items:center;min-width:0}"
+    + ".cn-block .row>label.haslead>.rowicon{grid-column:1;grid-row:1/span 2}"
+    + ".cn-block .row>label.haslead>.cn-rowhint{grid-column:2;margin-top:2px}"
     + ".cn-grid .cs-hubtile{min-height:96px}"
     // Start and topic pages have no "Applies to" line under the title: the fixed head height left an empty band of
     // ~40 px above "‹ Settings" (the pages with that line sat 16 px higher).
@@ -350,6 +377,8 @@
     + ".cs-num{display:flex;align-items:center;gap:8px}"
     + ".cs-num input{width:110px;padding:7px 12px;border-radius:var(--r-m);border:none;background:var(--field, var(--casora-studio-field, rgba(118,118,128,.18)));color:inherit;font:inherit;text-align:right}"
     + ".cs-num span{font-size:var(--t-callout);color:var(--ink-2)}"
+    + ".cs-num input.cs-bad{box-shadow:inset 0 0 0 2px var(--casora-popup-ui-bad, #FF453A)}"
+    + ".rtext span.cs-ferr{display:block;color:var(--casora-popup-ui-bad, #FF453A);font-size:var(--t-foot);margin-top:2px;white-space:normal}"
     + ".casora-pctl>button.ghost{padding:7px 13px;font-size:var(--t-foot)}"
     + ".frow .sw{margin-left:auto;flex:none}"
     + ".cs-empty{font-size:var(--t-foot);color:var(--ink-2)}"
@@ -559,9 +588,19 @@
       if (cs.busy) return false;
       if (!this._csDirty()) return true;
       const price = cs.O && cs.O.price_kwh;
-      if (price !== undefined && (typeof price !== "number" || isNaN(price) || price < 0 || price > 2)) {
+      if (priceBad(price)) {
         cs.err = t("The electricity price must be between 0 and 2 €/kWh.");
         this._csRepaint();
+        this._csFocusBad();
+        return false;
+      }
+      // The radius of fuel prices (1–25 km) and of charging stations (1 to the server's maximum).
+      const chMax = (cs.ch && cs.ch.radius_max) || 50;
+      const radiusErr = tankenDirty(cs) && radiusBad(cs.F.radius, 25) ? 25 : chargingDirty(cs) && radiusBad(cs.C.radius, chMax) ? chMax : 0;
+      if (radiusErr) {
+        cs.err = t("The radius must be between 1 and {n} km.").replace("{n}", radiusErr);
+        this._csRepaint();
+        this._csFocusBad();
         return false;
       }
       // Security › „Counts as closed up to“ (issue 138, casora-panel-personal.js): whole percent 0–20.
@@ -855,6 +894,21 @@
     };
     const decimalSep = (self) => (1.5).toLocaleString(String((self._hass && self._hass.locale && self._hass.locale.language)
       || (self._hass && self._hass.language) || "en")).charAt(1);
+    // A number field that holds a value it cannot take says so at the field: red rim and a line under the row's title
+    // (Prüfrunde u04-04/u04-06: the price's error stood at the top of the page, out of sight; the radius was cut short
+    // to 25 without a word).
+    const numBad = (row, inp, bad, msg) => {
+      inp.setAttribute("aria-invalid", bad ? "true" : "false");
+      inp.classList.toggle("cs-bad", !!bad);
+      const txt = row.querySelector(".rtext");
+      let m = txt && txt.querySelector(".cs-ferr");
+      if (bad && txt && !m) { m = el("span", "cs-ferr"); m.setAttribute("role", "alert"); txt.appendChild(m); }
+      if (m) { m.textContent = bad ? msg : ""; m.hidden = !bad; }
+    };
+    const priceBad = (v) => v !== undefined && (typeof v !== "number" || isNaN(v) || v < 0 || v > 2);
+    const radiusBad = (v, max) => !(typeof v === "number" && isFinite(v) && v >= 1 && v <= max);
+    // The value typed in a radius field: a number with one decimal, NaN for anything else (kept, so saving refuses it).
+    const radiusOf = (text) => { const v = Number(String(text).trim().replace(",", ".")); return text.trim() && isFinite(v) ? Math.round(v * 10) / 10 : NaN; };
     const notifyLabel = (id) => {
       const s = String(id).replace(/^notify\./, "").replace(/^mobile_app_/, "").replace(/_/g, " ").trim();
       return s ? s.charAt(0).toUpperCase() + s.slice(1) : id;
@@ -879,7 +933,7 @@
         let g = this._flowGroup(host, { header: t("Which AI"),
           footer: mcp
             ? t("Casora's AI features wait for your assistant: ask it to do Casora's open AI jobs. Casora Studio's own AI steps still need an AI task.")
-            : t("Empty: the default AI from Settings → AI tasks.") });
+            : t("Automatic: the default AI from Settings → AI tasks.") });
         ctlRow(this, g, t("Who answers"), t("An AI task in Home Assistant, or your own assistant connected over MCP."),
           [this._combo(mcp ? MCP : "task", ["task", MCP], "", (v) => {
             if (!v || v === (mcp ? MCP : "task")) return;
@@ -915,7 +969,7 @@
         ar.row.appendChild(area);
       } else if (page === "outdoor") {
         let g = this._flowGroup(host, { header: t("Outdoor values"),
-          footer: t("Empty: Casora finds outdoor sensors by their name.") });
+          footer: t("Automatic: Casora finds outdoor sensors by their name.") });
         ctlRow(this, g, t("Outdoor temperature"), t("A sensor outside, for ventilation and heating tips."), [entPick(this, cs, "outdoor_temperature", ["sensor"], ["temperature"])]);
         ctlRow(this, g, t("Outdoor humidity"), t("A sensor outside, for ventilation tips."), [entPick(this, cs, "outdoor_humidity", ["sensor"], ["humidity"])]);
         g = this._flowGroup(host, { header: t("Electricity price"),
@@ -949,12 +1003,15 @@
           sub.setAttribute("data-no-i18n", "");
           sub.hidden = O.price_kwh != null;
         }
+        const priceMsg = t("Only 0 to 2 €/kWh.");
         inp.oninput = () => {
           const v = inp.value.trim().replace(",", ".");
           if (!v) delete O.price_kwh; else O.price_kwh = /^\d*\.?\d+$/.test(v) ? Number(v) : NaN;
           if (sub) sub.hidden = !!v;
+          numBad(pr.row, inp, priceBad(O.price_kwh), priceMsg);
           this._csBar();
         };
+        if (priceBad(O.price_kwh)) { if (isNaN(O.price_kwh)) inp.value = ""; numBad(pr.row, inp, true, priceMsg); }
         wrap.append(inp, el("span", "", "€/kWh"));
         pr.row.appendChild(wrap);
       } else if (page === "update_push") {
@@ -1064,13 +1121,15 @@
       const rin = el("input", "cs-ch-radius");
       rin.type = "text";
       rin.inputMode = "decimal";
-      rin.value = String(C.radius).replace(".", decimalSep(this));
+      rin.value = isFinite(C.radius) ? String(C.radius).replace(".", decimalSep(this)) : "";
       rin.setAttribute("aria-label", t("Radius"));
+      const chMax = ch.radius_max || 50, chMsg = t("Only 1 to {n} km.").replace("{n}", chMax);
       rin.oninput = () => {
-        const v = Number(rin.value.trim().replace(",", "."));
-        if (isFinite(v) && v > 0) C.radius = Math.max(1, Math.min(ch.radius_max || 50, Math.round(v * 10) / 10));
+        C.radius = radiusOf(rin.value);
+        numBad(rr.row, rin, radiusBad(C.radius, chMax), chMsg);
         this._csBar();
       };
+      if (radiusBad(C.radius, chMax)) numBad(rr.row, rin, true, chMsg);
       wrap.append(rin, el("span", "", "km"));
       rr.row.appendChild(wrap);
       host.appendChild(el("p", "cs-lede", t("Data: Open Charge Map and its data providers, CC BY 4.0. No live availability and hardly any prices.")));
@@ -1100,14 +1159,18 @@
         return;
       }
       const tk = cs.tk, F = cs.F;
-      if (!tk.source) host.appendChild(el("div", "cs-note", t("Not set up yet: the car popup shows no fuel row. Use the Tankerkönig integration in Home Assistant or a free key below.")));
-      if (tk.source === "integration") {
+      if (!tk.source) host.appendChild(el("div", "cs-note", t("Not set up yet: the car popup shows no fuel row. Use the Tankerkönig or Fuel Prices integration in Home Assistant or a free key below.")));
+      if (tk.source === "integration" || tk.source === "fuel_prices") {
+        const isFuelPrices = tk.source === "fuel_prices";
         const g = this._flowGroup(host, { header: t("Data source"),
-          footer: t("Casora reads the existing sensors. No key needed. Add gas stations in the Tankerkönig integration.") });
-        const r = this._flowRow(g, { title: t("Tankerkönig in Home Assistant"),
-          sub: t("Found: {n} gas stations with prices").replace("{n}", tk.integration.stations), detail: t("In use") });
+          footer: isFuelPrices ? t("Casora reads the existing sensors. No key needed. Add areas in the Fuel Prices integration.")
+            : t("Casora reads the existing sensors. No key needed. Add gas stations in the Tankerkönig integration.") });
+        const r = this._flowRow(g, { title: isFuelPrices ? t("Fuel Prices in Home Assistant") : t("Tankerkönig in Home Assistant"),
+          sub: t("Found: {n} gas stations with prices").replace("{n}", (isFuelPrices ? tk.fuel_prices : tk.integration).stations), detail: t("In use") });
         r.row.classList.add("cs-tk-source");
-      } else {
+      }
+      // The key wins over Fuel Prices in tanken.py, so the key form stays under that source to switch over.
+      if (tk.source !== "integration") {
         // 1 · Key
         const g = this._flowGroup(host, { header: t("1 · Key"),
           footer: t("The key stays in Home Assistant and never goes to the browser. Casora asks at most every 10 minutes, within at most 25 km.") });
@@ -1169,13 +1232,15 @@
         const rin = el("input", "cs-tk-radius");
         rin.type = "text";
         rin.inputMode = "decimal";
-        rin.value = String(F.radius).replace(".", decimalSep(this));
+        rin.value = isFinite(F.radius) ? String(F.radius).replace(".", decimalSep(this)) : "";
         rin.setAttribute("aria-label", t("Radius"));
+        const tkMsg = t("Only 1 to {n} km.").replace("{n}", 25);
         rin.oninput = () => {
-          const v = Number(rin.value.trim().replace(",", "."));
-          if (isFinite(v) && v > 0) F.radius = Math.max(1, Math.min(25, Math.round(v * 10) / 10));
+          F.radius = radiusOf(rin.value);
+          numBad(rr.row, rin, radiusBad(F.radius, 25), tkMsg);
           this._csBar();
         };
+        if (radiusBad(F.radius, 25)) numBad(rr.row, rin, true, tkMsg);
         wrap.append(rin, el("span", "", "km"));
         rr.row.appendChild(wrap);
         const st = tk.status || {};
@@ -1201,7 +1266,7 @@
         const sp = row.querySelector(".rtext > span");
         if (sp && c.sensor) sp.setAttribute("data-no-i18n", "");
       });
-      host.appendChild(el("p", "cs-lede", t("Data: Tankerkönig, CC BY 4.0")));
+      if (tk.source !== "fuel_prices") host.appendChild(el("p", "cs-lede", t("Data: Tankerkönig, CC BY 4.0")));
     };
 
     // Content of a subpage (page on desktop, sheet on the phone).
@@ -1277,6 +1342,25 @@
     // Trim a drawn section to one block: its own head goes (the block has a title; a section switch becomes a
     // labelled first row), sub keeps one part, keys keeps only those fields (and the hint under the last one).
     const DASH_SWITCH = { Scenes: "Show scenes on this dashboard" };
+    // One row form (d04-03): a field's hint right under its row becomes the row's sentence under the title, as on
+    // every other settings row (title, sentence, then the field). The element moves as it is (code that later
+    // updates its text keeps working); a row that already has a sentence keeps the hint under it. A hint that holds a
+    // control (an "action" field's button, the energy "excluded" re-add buttons) stays where it is: inside a <label>
+    // with no `for` the button would become the label's control and a tap on the title would fire it.
+    const rowHints = (card) => {
+      [card, ...card.querySelectorAll(":scope > .subcard")].forEach((plate) => {
+        [...plate.children].forEach((h) => {
+          if (!h.classList.contains("hint")) return;
+          const row = h.previousElementSibling;
+          const lab = row && row.classList.contains("row") ? row.querySelector(":scope > label") : null;
+          if (!lab || lab.querySelector(".lsub")) return;
+          if (h.querySelector("button,a[href],input,select,textarea,[tabindex]")) return;
+          h.className = "lsub cn-rowhint";
+          lab.appendChild(h);
+        });
+      });
+    };
+    P._csRowHints = rowHints;
     const trimCard = (self, card, b) => {
       card.classList.remove("shut", "sel");
       card.classList.add("cn-card");
@@ -1308,20 +1392,23 @@
           if (!c.querySelector(".row")) c.remove();
         });
       }
-      // One plate per part: a hint between two plates belongs to the row above it, so it moves into the plate under
-      // that row and the two plates become one (before, the hint tore the plate apart).
+      // One plate per part: a hint right after a plate belongs to the row above it, so it moves into that plate. A hint
+      // between two plates moves in and the two plates become one (before, the hint tore the plate apart). A hint after
+      // the last plate of a part moves in too, so every field's hint sits inside its plate. Section descriptions (.cdesc) stay.
       for (let c = card.firstElementChild; c; c = c.nextElementSibling) {
         if (!c.classList.contains("subcard") || c.classList.contains("togglecard")) continue;
         let h = c.nextElementSibling;
-        while (h && h.classList.contains("hint") && h.nextElementSibling && h.nextElementSibling.classList.contains("subcard")
-          && !h.nextElementSibling.classList.contains("togglecard")) {
+        while (h && h.classList.contains("hint")) {
           const next = h.nextElementSibling;
+          const plateAfter = next && next.classList.contains("subcard") && !next.classList.contains("togglecard");
           c.appendChild(h);
+          if (!plateAfter) break;
           while (next.firstChild) c.appendChild(next.firstChild);
           next.remove();
           h = c.nextElementSibling;
         }
       }
+      rowHints(card);
       // The "Add a field" button comes a beat later (microtask): it belongs to the whole section, keep it only
       // where the whole section is shown.
       if (b.sub || b.keys) queueMicrotask(() => card.querySelectorAll(":scope > .fieldadd").forEach((x) => x.remove()));
@@ -1512,7 +1599,8 @@
         if (!saverLoad) {
           const imp = window.casoraImportScript || ((p) => import("/casora_scripts/" + p));
           const quiet = (p) => imp(p).catch(() => {});
-          saverLoad = Promise.all([window.casoraTr ? null : quiet("casora-i18n.js"), window.casoraEnergyPrefs ? null : quiet("local/00-finder.js")])
+          saverLoad = Promise.all([window.casoraTr ? null : quiet("casora-i18n.js"), window.casoraEnergyPrefs ? null : quiet("local/00-finder.js"),
+            window.casoraCalendarAllows ? null : quiet("local/06a-kalender-filter.js")])
             .then(() => imp("local/46-screensaver.js"));
         }
         saverLoad.then(() => {
@@ -1546,7 +1634,7 @@
         return typeof window.casoraPhotoUrl === "function" ? window.casoraPhotoUrl(ref, this._hass) : "";
       };
       const live = SV.mount(stage, null, { kind: () => show, every: 30000, sample: true,
-        context: () => ({ config: draft(), photoUrl, vars: typeof SV.vars === "function" ? SV.vars(draft()) : {} }) });
+        context: () => ({ config: draft(), photoUrl, vars: typeof SV.vars === "function" ? SV.vars(draft()) : {}, settings: this._cs ? this._cs.S : null }) });
       if (typeof this._images === "function") this._images().then(() => { if (stage.isConnected) { live.update(); extra(); } }, () => {});
       this._csSaverLive = live;
       const chips = el("div", "cs-saver-chips");
@@ -1575,6 +1663,14 @@
       };
       paint();
       wrap.appendChild(chips);
+      // Camera, calendar and photo pickers sit in the shared row (.adv > .advsum): the word, and while closed one grey
+      // line with the choice: nothing picked = all (cameras: Automatic), else the count; "Nothing to choose" when empty.
+      const foldPicker = (host, fold, title, body, picked, total) => {
+        const count = (n) => t(n === 1 ? fold.one : fold.many).replace("{n}", n);
+        const line = picked ? count(picked) : total ? t(fold.all) : t("Nothing to choose");
+        host.appendChild(this._uxFold("saver-" + fold.name, title, [body], fold.cls, line));
+      };
+      const photoFold = { name: "photos", all: "All photos", one: "1 photo", many: "{n} photos" };
       // Which room photos „Fotos“ shows: all of them, or the ones picked here (casora_screensaver_photos, the day
       // photo's name, on every room like the other screensaver settings). A draft like every setting.
       const pick = el("div", "cs-saver-photos");
@@ -1585,11 +1681,20 @@
         const rooms = (this._state && this._state.compact && this._state.compact.rooms) || [];
         const seen = new Set(), list = [];
         rooms.forEach((r) => { const ref = r.variables && r.variables.image; if (ref && !seen.has(String(ref))) { seen.add(String(ref)); list.push({ ref: String(ref), title: typeof this._roomShown === "function" ? this._roomShown(r) : r.name || "" }); } });
-        if (show !== "fotos" || !list.length) return;
-        const cur = (rooms.map((r) => (r.variables || {}).casora_screensaver_photos).find((v) => Array.isArray(v) && v.length) || []).map(String);
+        pick.hidden = show !== "fotos" && !(show === "mix" && SV.selected(SV.vars(draft())).includes("fotos"));
+        if (pick.hidden) return;
+        if (show === "mix") lists.appendChild(pick);
+        else wrap.insertBefore(pick, lists);
+        const body = el("div");
+        if (!list.length) {
+          body.appendChild(el("p", "cs-lede", t("No room photos available. Add a photo to a room.")));
+          foldPicker(pick, photoFold, "Choose photos", body, 0, 0);
+          return;
+        }
+        // Only photos that still exist count, as for cameras and calendars.
+        const cur = (rooms.map((r) => (r.variables || {}).casora_screensaver_photos).find((v) => Array.isArray(v) && v.length) || []).map(String).filter((ref) => seen.has(ref));
         const on = (ref) => !cur.length || cur.includes(ref);
-        pick.appendChild(el("div", "fhead", t("Photos")));
-        pick.appendChild(el("p", "cs-lede", t(cur.length ? "Only the photos picked here." : "All room photos. Tap a photo to show only the ones you pick.")));
+        body.appendChild(el("p", "cs-lede", t(cur.length ? "Only the photos picked here." : "All room photos. Tap a photo to show only the ones you pick.")));
         const grid = el("div", "cs-saver-grid");
         grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin:8px 0 0;";
         list.forEach((p) => {
@@ -1606,6 +1711,7 @@
             + "background:linear-gradient(transparent, rgba(0,0,0,0.55));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
           b.appendChild(cap);
           b.onclick = () => {
+            const focused = (b.getRootNode() || document).activeElement === b;
             // From „all“ the first tap picks that one photo; the last one switched off means all again.
             let next = cur.length ? (cur.includes(p.ref) ? cur.filter((x) => x !== p.ref) : cur.concat([p.ref])) : [p.ref];
             next = list.map((x) => x.ref).filter((x) => next.includes(x));
@@ -1614,10 +1720,15 @@
             if (typeof this._mirrorToPair === "function") this._mirrorToPair("casora_screensaver_photos", next.length ? next.slice() : undefined, all);
             if (typeof this._markDirty === "function") this._markDirty();
             live.update(); photos();
+            if (focused) {
+              const nextButton = Array.from(pick.querySelectorAll(".cs-saver-photo")).find((x) => x.dataset.ref === p.ref);
+              if (nextButton) nextButton.focus({ preventScroll: true });
+            }
           };
           grid.appendChild(b);
         });
-        pick.appendChild(grid);
+        body.appendChild(grid);
+        foldPicker(pick, photoFold, "Choose photos", body, cur.length, list.length);
       };
       // What alternates (One after the other), which cameras and which calendars: a list in Casora's way of choosing,
       // no ticks: a picked row is filled and its icon in colour, the others grey. None picked = all (the default); a
@@ -1625,6 +1736,7 @@
       const lists = el("div", "cs-saver-lists");
       lists.style.cssText = "margin:14px 0 0;";
       wrap.appendChild(lists);
+      const calendarKinds = new Set(["kalender", "linie", "woche"]);
       const root = wrap.getRootNode && wrap.getRootNode();
       if (root && root.appendChild && !root.querySelector("#cs-saver-list-css")) {
         const st = document.createElement("style");
@@ -1641,7 +1753,8 @@
           + ".cs-saver-row[aria-pressed=\"true\"] .cs-saver-ic{color:var(--cs-tone);background:color-mix(in srgb, var(--cs-tone) 18%, transparent);}"
           + ".cs-saver-tx{flex:1;min-width:0;display:flex;flex-direction:column;}"
           + ".cs-saver-tx b{font-size:var(--t-callout, 15px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}"
-          + ".cs-saver-tx span{font-size:var(--t-foot, 13px);color:var(--ink-3, rgba(127,127,127,.8));}";
+          + ".cs-saver-tx span{font-size:var(--t-foot, 13px);color:var(--ink-3, rgba(127,127,127,.8));}"
+          + "";
         root.appendChild(st);
       }
       const rooms0 = () => (this._state && this._state.compact && this._state.compact.rooms) || [];
@@ -1653,13 +1766,26 @@
       };
       // items: { id, label, icon, tone, sub, raw, auto }. With auto on the items (cameras) none picked means
       // „Automatic“: the items with auto true, the others grey; a row „Automatic“ on top goes back to it.
-      const pickList = (key, items, title, ledeAll, ledeSome, none, autoRow) => {
-        lists.appendChild(el("div", "fhead", t(title)));
-        if (!items.length) { lists.appendChild(el("p", "cs-lede", t(none))); return; }
+      const cameraFold = { name: "cameras", all: "Automatic", one: "1 camera", many: "{n} cameras", cls: "cs-saver-camera-picker" };
+      const cameraPicker = (host) => {
+        const why = { map: "Map or robot vacuum, not taken automatically", printer: "3D printer, not taken automatically" };
+        pickList("casora_screensaver_cameras", SV.cameraChoices(this._hass).map((c) => ({ id: c.id, label: c.name, raw: true, icon: "mdi:cctv", tone: "#5B8FC9",
+          auto: c.auto, sub: why[c.why] || "" })), "Choose cameras",
+          "Automatic: every camera with a real picture; robot vacuum maps and 3D printer cameras stay out. Tap a camera to choose them yourself. On the tablet a tap on a camera shows its live picture.",
+          "Only the cameras picked here. “Automatic” takes every camera with a real picture again.",
+          "No camera found. The preview shows an example.",
+          { id: "auto", label: "Automatic", sub: "Every camera with a real picture", icon: "mdi:auto-fix", tone: "#5B8FC9" }, host, cameraFold);
+      };
+      // With fold (a { name, all, one, many } set of texts) the list sits in the shared row named title; else under a heading.
+      const pickList = (key, items, title, ledeAll, ledeSome, none, autoRow, host = lists, fold = null) => {
+        const out = fold ? el("div") : host;
         const ids = items.map((x) => x.id);
         const auto = items.some((x) => x.auto !== undefined) ? items.filter((x) => x.auto).map((x) => x.id) : null;
         const cur = ((rooms0().map((r) => (r.variables || {})[key]).find((v) => Array.isArray(v) && v.length)) || []).map(String).filter((x) => ids.includes(x));
-        lists.appendChild(el("p", "cs-lede", t(cur.length ? ledeSome : ledeAll)));
+        const done = () => { if (fold) foldPicker(host, fold, title, out, cur.length, items.length); };
+        if (title && !fold) out.appendChild(el("div", "fhead", t(title)));
+        if (!items.length) { out.appendChild(el("p", "cs-lede", t(none))); done(); return; }
+        out.appendChild(el("p", "cs-lede", t(cur.length ? ledeSome : ledeAll)));
         const list = el("div", "cs-saver-list");
         list.dataset.key = key;
         const row = (it, on, tap) => {
@@ -1678,7 +1804,15 @@
           tx.appendChild(b);
           if (it.sub) tx.appendChild(el("span", "", t(it.sub)));
           r.append(ic, tx);
-          r.onclick = () => { tap(); live.update(); extra(); };
+          r.onclick = () => {
+            const focused = (r.getRootNode() || document).activeElement === r;
+            tap(); live.update(); extra();
+            // The list is drawn again: the keyboard stays on the tapped row, like in the photo grid.
+            if (focused) {
+              const next = Array.from(lists.querySelectorAll(".cs-saver-row")).find((x) => x.dataset.id === it.id);
+              if (next) next.focus({ preventScroll: true });
+            }
+          };
           list.appendChild(r);
         };
         if (autoRow) row(autoRow, !cur.length, () => { if (cur.length) setVar(key, []); });
@@ -1686,7 +1820,14 @@
           const on = cur.length ? cur.includes(it.id) : (!auto || auto.includes(it.id));
           row(it, on, () => setVar(key, SV.pickNext(cur, ids, auto, it.id)));
         });
-        lists.appendChild(list);
+        out.appendChild(list);
+        done();
+      };
+      const calendarFold = { name: "calendars", all: "All calendars", one: "1 calendar", many: "{n} calendars" };
+      const calendarPickerVisible = () => {
+        if (calendarKinds.has(show)) return true;
+        if (show !== "mix" || typeof SV.vars !== "function" || typeof SV.selected !== "function") return false;
+        return SV.selected(SV.vars(draft())).some((kind) => calendarKinds.has(kind));
       };
       const drawLists = () => {
         lists.textContent = "";
@@ -1695,30 +1836,30 @@
           pickList("casora_screensaver_mix", SV.KINDS.map((k) => ({ id: k.id, label: k.label, icon: k.icon, tone: k.tone, sub: k.needs })), "Take turns",
             "All of them take turns, five minutes each. Tap one to leave it out. One with nothing to show right now is skipped.",
             "Only the ones picked here take turns, five minutes each. One with nothing to show right now is skipped.", "");
+          // Cameras in rotation: their row under the list like calendars and photos, on the block's edge (r545).
+          if (typeof SV.cameraChoices === "function" && typeof SV.vars === "function" && typeof SV.selected === "function"
+            && SV.selected(SV.vars(draft())).includes("kameras")) cameraPicker(lists);
         } else if (show === "kameras" && typeof SV.cameraChoices === "function") {
-          // Every camera; „Automatic“ (the default) takes the ones with a real picture, robot vacuum maps and
-          // printer cameras stay grey with the reason (the Cameras tile's rule, SV.cameraChoices).
-          const why = { map: "Map or robot vacuum, not taken automatically", printer: "3D printer, not taken automatically" };
-          pickList("casora_screensaver_cameras", SV.cameraChoices(hass).map((c) => ({ id: c.id, label: c.name, raw: true, icon: "mdi:cctv", tone: "#5B8FC9",
-            auto: c.auto, sub: why[c.why] || "" })), "Cameras",
-            "Automatic: every camera with a real picture; robot vacuum maps and 3D printer cameras stay out. Tap a camera to choose them yourself. On the tablet a tap on a camera shows its live picture.",
-            "Only the cameras picked here. “Automatic” takes every camera with a real picture again.",
-            "No camera found. The preview shows an example.",
-            { id: "auto", label: "Automatic", sub: "Every camera with a real picture", icon: "mdi:auto-fix", tone: "#5B8FC9" });
-        } else if (["kalender", "linie", "woche"].includes(show) && typeof SV.calendars === "function") {
+          cameraPicker(lists);
+        }
+        if (calendarPickerVisible() && typeof SV.calendars === "function") {
           const S0 = (hass && hass.states) || {};
           pickList("casora_screensaver_calendars", SV.calendars(hass).map((id) => ({ id, label: String(((S0[id] || {}).attributes || {}).friendly_name || id), raw: true,
-            icon: "mdi:calendar-blank-outline", tone: "#DE8A4E" })), "Calendars",
+            icon: "mdi:calendar-blank-outline", tone: "#DE8A4E" })), "Choose calendars",
             "Appointments of all calendars. Tap one to leave it out.", "Only the appointments of the calendars picked here.",
-            "No calendar found. The preview shows an example.");
+            "No calendar found. The preview shows an example.", undefined, lists, calendarFold);
         }
       };
-      const extra = () => { photos(); drawLists(); };
+      const extra = () => { drawLists(); photos(); };
       extra();
       // The kind of the draft changes: the preview follows it (looked at while the preview is on the page).
+      // A setting the picture depends on changes in the draft (the calendar's range, the cover colour): drawn again.
+      const sig = () => JSON.stringify(typeof SV.vars === "function" ? SV.vars(draft()) : {});
+      let lastSig = sig();
       const watch = setInterval(() => {
         if (!stage.isConnected) { clearInterval(watch); live.destroy(); return; }
-        const p = picked();
+        const p = picked(), v = sig();
+        if (v !== lastSig) { lastSig = v; if (p === last) live.update(); }
         if (p === last) return;
         last = p;
         show = p || "mix"; live.update(); paint(); extra();
@@ -1871,6 +2012,7 @@
       }
       this._csDashTouched = false;
       this._csRepaint();
+      if (this._rebuildPreview) this._rebuildPreview();
     };
     // Ask, then act. true = go on, false = stay.
     P._csLeaveOk = async function () {
@@ -1920,11 +2062,12 @@
       }
     };
     // A change to the dashboard while a page of the new structure is open belongs to the bar.
+    P._csOwnsChanges = function () { return !!this._csOpen && /^n-/.test(String(this._csPage || "")); };
     const markDirty = P._markDirty;
     P._markDirty = function () {
       const before = this._lastPrint;
       const r = markDirty.apply(this, arguments);
-      if (this._csOpen && !this._csLoadingDash && /^n-/.test(String(this._csPage || "")) && this._lastPrint !== before && before !== undefined) this._csDashTouched = true;
+      if (this._csOwnsChanges() && !this._csLoadingDash && this._lastPrint !== before && before !== undefined) this._csDashTouched = true;
       // A field may change without an event the bar listens to (a menu picks on mousedown, a slider writes a beat
       // after the last move): the bar follows every change of the dashboard.
       if (this._csOpen && this._lastPrint !== before && typeof this._csBar === "function") this._csBar();
@@ -1963,6 +2106,12 @@
       }
     };
 
+    // After a refused save: the field with the wrong value in view and in focus (the message at the top may be out of sight).
+    P._csFocusBad = function () {
+      const f = this.shadowRoot && this.shadowRoot.querySelector('input[aria-invalid="true"]');
+      if (!f) return;
+      try { f.scrollIntoView({ block: "center" }); f.focus({ preventScroll: true }); } catch (e) { /* not drawn */ }
+    };
     // block: the key of a block on a tile page (e.g. "live"): only that block is drawn again. A live refresh every 5 s
     // redrew the whole tile before, including the Studio's own drawing of this dashboard's phone section, for nothing.
     P._csRepaint = function (block) {

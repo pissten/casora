@@ -27,6 +27,7 @@ korrigieren, committen → `dev/qa/gate.sh --nachholen` (Minuten statt neuer Vol
    - alle `[[[ … ]]]`-Ausdrücke der Kartenvorlagen per `new Function` (`dev/qa/check-templates.mjs`)
    - JSON gültig (Übersetzungen, manifest, Vorlagen)
    - `tools/privacy-check.py` (ganzes Repo), `tools/i18ncheck.py`, `tools/sync-changelog.py --check`
+   - gebaute Dateien passen zu ihren Quellen (`dev/qa/check-built-files.sh`: baut neu, nennt jede Abweichung vom Commit)
 2. **Unit-Tests** `dev/unit/*` (ohne HA; `--with …` aus der Aufrufzeile des Tests wird übernommen;
    Tests mit `@ha-venv` im Kopf laufen mit der Python von `tools/ha-venv.sh` in dessen Standardversion,
    z. B. die HA-Annahmen, siehe unten); `dev/qa/unit-tests.sh` startet sie nebeneinander (`UNIT_JOBS`,
@@ -52,7 +53,8 @@ Rückgabe ≠ 0 bei jedem Fehler.
 
 Bevor ein HA startet, prüft das Gate, was die Tests brauchen, aber nicht im Repo liegt:
 private Testdateien (`dev/casora_mock/fixture.json`, `scenarios.json`, `dev/e2e/testhaus.json`,
-`dev/privat-woerter.txt`, optional `skip.txt`, `einstellungen.privat.js`), Docker (bzw. `uv` mit `CASORA_HA_BACKEND=venv`), Test-Zugang
+`dev/privat-woerter.txt`, optional `skip.txt` – Syntax in `dev/casora_mock/README.md` –,
+`einstellungen.privat.js`), Docker (bzw. `uv` mit `CASORA_HA_BACKEND=venv`), Test-Zugang
 (`~/casora-haus/ZUGANG.txt`), die Zustände unter `~/casora-haus/zustaende/` und freie Ports 8301–8307.
 In einem Worktree werden fehlende private Dateien aus dem Haupt-Checkout kopiert (alle gitignored).
 Fehlt etwas ganz, startet das Gate nicht, statt später als roter Test (früher: t01/t11 ohne testhaus.json).

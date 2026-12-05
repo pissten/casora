@@ -94,6 +94,12 @@
         var modes = a.supported_color_modes || [];
         var dim = modes.some(function (x) { return x !== 'onoff'; });
         var cur = s === 'on' && num(a.brightness) != null ? Math.round(num(a.brightness) / 2.55) : null;
+        // A light group: the value of the popup's dial (its lamps, window.casoraLightLevel in 03-popups.js), not the
+        // group's own brightness – HA reported 100 % for a group whose lit lamps the dial averaged to 29 % (Prüfrunde w03-01).
+        if (s === 'on' && Array.isArray(a.entity_id) && typeof window.casoraLightLevel === 'function' && typeof window.casoraLightLamps === 'function') {
+          var lamps = window.casoraLightLamps(id, S);
+          if (lamps.length) cur = window.casoraLightLevel(lamps, S);
+        }
         if (dim) {
           m.quick.push({ kind: 'pills', label: 'Helligkeit', value: pct(cur), items: [25, 50, 100].map(function (p) {
             return svc(p + ' %', null, 'light.turn_on', { brightness_pct: p }, { on: cur != null && Math.abs(cur - p) <= 3 });
@@ -101,20 +107,24 @@
         }
         // Lichtfarbe nur bei eingeschaltetem Licht (aus: kurz halten, Nutzerrunde).
         if (s === 'on' && modes.indexOf('color_temp') !== -1) {
-          var kmin = num(a.min_color_temp_kelvin) || 2200, kmax = num(a.max_color_temp_kelvin) || 6500;
-          var warm = Math.max(kmin, 2700), cold = Math.min(kmax, 6000), mid = Math.round((warm + cold) / 2 / 100) * 100;
-          var k = a.color_mode === 'color_temp' ? num(a.color_temp_kelvin) : null;
-          var near = function (x) { return k != null && Math.abs(k - x) <= 150; };
-          m.quick.push({ kind: 'pills', label: 'Lichtfarbe', items: [
-            svc('Warm', null, 'light.turn_on', { color_temp_kelvin: warm }, { on: near(warm) }),
-            svc('Neutral', null, 'light.turn_on', { color_temp_kelvin: mid }, { on: near(mid) }),
-            svc('Kalt', null, 'light.turn_on', { color_temp_kelvin: cold }, { on: near(cold) }),
-          ] });
+          // The light popup's presets and its rule for the marked one (nearest preset, u05-07).
+          var LS = window._casoraLightSoft;
+          if (LS && LS.ctPresets && LS.ctNearest) {
+            var one = {}; one[id] = st;
+            var pr = LS.ctPresets([id], one);
+            var k = a.color_mode === 'color_temp' ? num(a.color_temp_kelvin) : null;
+            var best = LS.ctNearest(pr, k);
+            m.quick.push({ kind: 'pills', label: 'Lichtfarbe', items: pr.map(function (p, i) {
+              return svc(p.l, null, 'light.turn_on', { color_temp_kelvin: p.k }, { on: i === best });
+            }) });
+          }
         }
       } else if (dom === 'fan') {
         var pc = s === 'on' ? num(a.percentage) : null, fi = [];
-        if (feats & 1) fi = [33, 66, 100].map(function (p) {
-          return svc(p + ' %', null, 'fan.set_percentage', { percentage: p }, { on: pc != null && !a.preset_mode && Math.abs(pc - p) <= 4 });
+        // The popup's levels „1 2 3“ (33/66/100 %), marked by the same rule (u05-03/u05-08).
+        var lv = window.casoraFanLevel ? window.casoraFanLevel(pc) : pc == null ? null : pc <= 33 ? 1 : pc <= 67 ? 2 : 3;
+        if (feats & 1) fi = (window.CASORA_FAN_LEVELS || [33, 66, 100]).map(function (p, i) {
+          return svc(String(i + 1), null, 'fan.set_percentage', { percentage: p }, { on: pc != null && !a.preset_mode && lv === i + 1 });
         });
         var auto = (a.preset_modes || []).filter(function (x) { return /^auto$/i.test(x); })[0];
         if (auto) fi.push(svc('Auto', null, 'fan.set_preset_mode', { preset_mode: auto }, { on: s === 'on' && a.preset_mode === auto }));
@@ -341,8 +351,9 @@
     + '.step{display:flex;align-items:center;gap:8px;}'
     + '.step .pill{flex:0 0 48px;}'
     + '.step b{flex:1;text-align:center;font-size:var(--casora-fs-heading, 17px);font-weight:700;font-variant-numeric:tabular-nums;}'
-    + '.tm{display:flex;align-items:center;gap:8px;}'
-    + '.tm .pill{flex:0 0 auto;padding:0 12px;}'
+    /* The time left comes first (Prüfrunde u10-08: „Aus in 1…“): it never shrinks, the button wraps below when short of room. */
+    + '.tm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}'
+    + '.tm .pill{flex:0 0 auto;padding:0 12px;margin-left:auto;}'
     + '.tm > ha-icon{--mdc-icon-size:20px;width:20px;height:20px;display:flex;margin-left:8px;color:var(--casora-text-2, currentColor);}'
     /* Fertig-Zeile im Raster der Zeilen (Kreis 36 | Text), Restzeit als Unterzeile – Info, keine Aktion. */
     + '.info{display:grid;grid-template-columns:var(--casora-ic-row, 36px) minmax(0,1fr);align-items:center;column-gap:var(--casora-menu-ic-gap, 12px);'
@@ -352,7 +363,7 @@
     + '.info small{display:block;font-size:var(--casora-fs-sub, 13px);font-weight:500;line-height:16px;color:var(--casora-text-2, inherit);}'
     + '.row.quiet{color:var(--casora-text-2, inherit);font-weight:500;}'
     + '.row.quiet .ic{color:var(--casora-text-2, inherit);}'
-    + '.tm span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px;flex:1;font-size:var(--casora-fs-row, 15px);font-weight:600;padding-left:8px;}';
+    + '.tm span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px;flex:1 0 auto;max-width:100%;font-size:var(--casora-fs-row, 15px);font-weight:600;padding-left:8px;}';
 
   // lastName: Titel der Rückfrage, auch wenn das Menü schon zu ist (Hauptaktion schließt erst, dann fragt sie).
   var host = null, cur = null, poll = 0, lastName = '';
@@ -624,7 +635,7 @@
         for (var i = 1; i <= 6 && out.length < 3; i++) {
           var p = 'action_' + i + '_', a = V[p + 'action'], ent = real(V[p + 'entity']), svn = V[p + 'service'];
           if (V[p + 'enabled'] === false || typeof a !== 'string' || /\[\[\[/.test(a)) continue;
-          var lbl = typeof V[p + 'label'] === 'string' && !/\[\[\[/.test(V[p + 'label']) ? V[p + 'label'] : (ent && S[ent] && S[ent].attributes.friendly_name) || svn || ent;
+          var lbl = typeof V[p + 'label'] === 'string' && !/\[\[\[/.test(V[p + 'label']) ? V[p + 'label'] : (ent && S[ent] && (window.casoraEntityName ? window.casoraEntityName.of(null, ent, S[ent].attributes.friendly_name) : S[ent].attributes.friendly_name)) || svn || ent;
           var ic = typeof V[p + 'icon'] === 'string' && V[p + 'icon'] ? (V[p + 'icon'].indexOf(':') < 0 ? 'mdi:' + V[p + 'icon'] : V[p + 'icon']) : 'mdi:gesture-tap-button';
           if (a === 'call-service' && typeof svn === 'string' && /^[a-z_]+\.[a-z0-9_]+$/.test(svn)) {
             var sd = V[p + 'service_data'] && typeof V[p + 'service_data'] === 'object' ? V[p + 'service_data'] : {};
@@ -917,7 +928,7 @@
     host.attachShadow({ mode: 'open' });
     var phone = isPhone();
     var r = tile.getBoundingClientRect(), rad = cardRadius(tile);
-    var name = tileText(tile, '#name') || (id ? (h.states[id].attributes || {}).friendly_name || id : '');
+    var name = tileText(tile, '#name') || (id ? (window.casoraEntityName ? window.casoraEntityName.of(h, id, (h.states[id].attributes || {}).friendly_name) : (h.states[id].attributes || {}).friendly_name) || id : '');
     cur = { tile: tile, detail: detail, id: id, phone: phone, name: name, armed: false, opened: Date.now() };
     lastName = name;
     host.shadowRoot.innerHTML = '<style>' + CSS + '</style><div class="veil"></div><div class="lift"></div>'

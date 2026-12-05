@@ -564,7 +564,7 @@
   const ROOM_GROUP_MIN_TILES = 4;
   const ROOM_GROUP_BY_TEMPLATE = {
     casora_light: 'lights',
-    casora_thermostat: 'climate', casora_velair: 'climate', casora_heat_pump: 'climate', casora_air_purifier: 'climate', casora_air_device: 'climate',
+    casora_thermostat: 'climate', casora_velair: 'climate', casora_smart_heating: 'climate', casora_heat_pump: 'climate', casora_air_purifier: 'climate', casora_air_device: 'climate',
     casora_fan: 'climate', casora_humidifier: 'climate', casora_vent: 'climate', casora_cover: 'covers',
     casora_lock: 'security', casora_alarm: 'security', casora_camera: 'security', casora_cameras: 'security',
     casora_doorbell: 'security', casora_frigate: 'security', casora_reolink_doorbell: 'security', casora_motion: 'security',
@@ -705,7 +705,19 @@
     _dashExtrasRaf = 0;
     const list = Array.from(_dashExtrasQ);
     _dashExtrasQ.clear();
-    if (_activeOverlay) return;
+    if (_activeOverlay) {
+      // A room already open while the dashboard is (re)built (#221: back to it from another HA page, the room
+      // still chosen on this device): build the header anyway. Without it no capsule exists, so bell, chat and
+      // the dots menu never reach the phone bar. update() keeps the header hidden while the room is open.
+      if (!_dashHeader?.grad?.isConnected) {
+        const inst = list.find((i) => i._headerEl);
+        if (inst) {
+          _ensureDashboardHeader(inst);
+          requestAnimationFrame(() => requestAnimationFrame(() => { if (_activeOverlay) _hideChromePill(); }));
+        }
+      }
+      return;
+    }
     for (const inst of list) { try { inst._discoverElements(); } catch (_) {} }
     const containers = new Set();
     for (const inst of list) {
@@ -1699,6 +1711,9 @@
       if ((this._config.sections || []).length) { this._autoSectionsDone = true; return; }
       const container = this._container;
       if (!container || !this._helpers || !this._contentEl) return;
+      // The phone's Home builds its room sections after the load (smart-row.js, w02-02): this page reads them
+      // (a room page its own section only).
+      if (typeof window.casoraBuildDeferred === 'function') window.casoraBuildDeferred(this._config.room || null);
       const roomMode = this._config.room || null;
       const rooms = [];
       let pending = null; // last seen room header
@@ -1787,6 +1802,9 @@
           }, this._contentEl, i);
         }
         const roomCards = room.cards.map((c) => JSON.parse(JSON.stringify(c)));
+        // A room without tiles draws no empty grid (Prüfrunde u06-04); the empty hint comes below once it is clear the
+        // room has neither tiles nor scenes (d02-07).
+        if (roomMode && !roomCards.length) continue;
 
         // Casora (30.09.2026): Die Raumseite zeigt die Kacheln in der Studio-Reihenfolge
         // (room.tiles, per syncPairTiles aufs Handy übernommen). Nach Kategorien gruppiert
@@ -1812,6 +1830,10 @@
       }
       // The late scenes go in front of the first element built here (the room head and chips may come later).
       if (this._lateScenes) this._lateScenes.before = this._contentEl.children[this._lateScenes.at] || null;
+      // A room page without tiles and scenes was an empty page under its title, as if still loading (test round
+      // 26.11.2026 d02-07); the desktop's row says „Noch keine Geräte“. Its row is there (rooms holds it), so the room
+      // has loaded; scenes that come late take the hint out again (_insertLateScenes).
+      if (roomMode && !scenesShown && !rooms.some((r) => r.cards.length)) this._appendEmptyHint();
       if (this._hass) {
         for (const el of this._cardEls) { try { el.hass = this._hass; } catch (_) {} }
       }
@@ -1886,6 +1908,7 @@
       this._lateScenes = null;
       const frag = document.createDocumentFragment();
       if (!this._appendRoomScenes(L.roomMode, L.roomEntities, frag, null)) return;
+      if (this._emptyHintEl) { this._emptyHintEl.remove(); this._emptyHintEl = null; }
       if (L.flat) this._appendRevealCard(_devicesHeadCfg(), frag, null);
       const ref = L.before && L.before.parentNode === this._contentEl ? L.before : null;
       this._contentEl.insertBefore(frag, ref);

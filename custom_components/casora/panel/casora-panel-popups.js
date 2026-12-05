@@ -241,8 +241,17 @@
       try { return await this._cpExtract(el, target); } finally { h.replaceChildren(); }
     };
 
+    // The popup with the room label its card gives it on the dashboard (casora-core.js roomLabelOf). The preview's
+    // popup has no tile behind it once the source card is gone, and said „Zuhause“ for every room (#279).
+    const withRoom = (pop, card) => {
+      if (!pop || typeof window._casoraRoomLabelOf !== "function") return pop;
+      let room = "";
+      try { room = String(window._casoraRoomLabelOf(card) || ""); } catch (e) { room = ""; }
+      return { ...pop, casora_room_label: room };
+    };
+
     P._cpExtract = async function (el, target) {
-      if (target.kind === "tile") return popupOf(el);
+      if (target.kind === "tile") return withRoom(popupOf(el), el);
       // Badges are nested button-cards inside the room hero; they may arrive a beat later.
       const names = BADGE_TPL[target.bid] || [];
       const rank = (c) => {
@@ -255,7 +264,7 @@
         for (const c of cards) {
           await settle(c);
           const pop = popupOf(c);
-          if (pop) return pop;
+          if (pop) return withRoom(pop, c);
         }
         if (cards.length && i > 4) break;
         await tick(100);
@@ -383,6 +392,16 @@
       const ok = await this._cpReady();
       if (tok !== this._cpTok) return;
       if (!ok) { note(t("The popup can't be shown here – the button-card isn't installed.")); return; }
+      // The house's lights as the dashboard will read them: from the rooms being edited (casora-panel-types.js, #206).
+      if (window.casoraStudioHouseLights) {
+        window.casoraStudioHouseLights.on(() => (this.isConnected && this._cpLayer && this._state && this._state.compact
+          && Array.isArray(this._state.compact.rooms) && this._state.compact.rooms) || null);
+      }
+      // The popup's room label as the dashboard will read it: from the rooms being edited (#279).
+      if (window.casoraStudioRoomOf) {
+        window.casoraStudioRoomOf.on(() => (this.isConnected && this._cpLayer && this._state && this._state.compact
+          && Array.isArray(this._state.compact.rooms) && this._state.compact.rooms) || null);
+      }
       let cfg = null;
       try { cfg = await this._cpConfig(target); } catch (e) { cfg = null; }
       if (tok !== this._cpTok || !this._cpLayer) return;
@@ -440,6 +459,8 @@
       // The preview's room (set in _cpOpen) ends with the preview: the dashboard in the same window
       // (HA keeps one page) would otherwise take the Studio's room for its own tiles (issue #54).
       if (window._casoraStudioRoom !== undefined) delete window._casoraStudioRoom;
+      if (window.casoraStudioHouseLights) window.casoraStudioHouseLights.off();
+      if (window.casoraStudioRoomOf) window.casoraStudioRoomOf.off();
       const layer = this._cpLayer;
       this._cpLayer = null;
       if (this._cpObs) this._cpObs.disconnect();

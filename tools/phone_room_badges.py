@@ -64,6 +64,8 @@ def _tx(s):
     body = re.sub(r"(casoraHouseContactsOf\(hass,variables,'(?:door|window)',user),this\)", r"\1)", body)
     # Covers in security (#76): Home only, so never on a phone room page.
     body = body.replace("_casoraSecCovers.show(states,hass,user,variables,this)", "_casoraSecCovers.show(states,hass,user,variables)")
+    # Detectors in security (#209): a phone room page is a room, though it sits in the home view.
+    body = body.replace("(window.casoraOnHomeView && window.casoraOnHomeView(this) ? 'home' : 'room')", "'room'")
     body = re.sub(r"(?<![\w.$])variables(?![\w$])", "_rv", body)
     return "[[[ " + RV + body.lstrip(" ")
 
@@ -212,6 +214,12 @@ def derive(templates: dict) -> bool:
     return json.dumps(chips, sort_keys=True, ensure_ascii=False) != before
 
 
+def write_source(templates: dict, path: str) -> None:
+    """Write the template source as the maintainer formats it: indent 2, one final newline (CLAUDE.md)."""
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(templates, ensure_ascii=False, indent=2) + "\n")
+
+
 def main() -> int:
     with open(SRC, encoding="utf-8") as fh:
         data = json.load(fh)
@@ -223,9 +231,7 @@ def main() -> int:
         print("Handy-Raum-Badges: aktuell")
         return 0
     if changed:
-        with open(SRC, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, ensure_ascii=False, indent=1)
-            fh.write("\n")
+        write_source(data, SRC)
         print("casora_mobile_sensor_chips aus casora_room nachgezogen")
     else:
         print("Handy-Raum-Badges: aktuell")

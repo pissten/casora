@@ -402,6 +402,10 @@ window._casoraHouseLightsOf = function (rooms, states) {
   (rooms || []).forEach(function (r) {
     var V = r && r.vars;
     if (!V || V.show_lights === false) return;
+    // A room this person does not see ("Who sees this?", casora_users) is not in their house's lights either, as it
+    // is not in their room bar (Prüfrunde u10-03). The Studio has no viewer: casoraSeesRoute is the dashboard's.
+    if (Array.isArray(V.casora_users) && V.casora_users.length && window.casoraSeesRoute
+      && !window.casoraSeesRoute({ users: V.casora_users })) return;
     var slots = [];
     for (var i = 1; i <= 10; i++) if (typeof V['light_entity_' + i] === 'string' && V['light_entity_' + i]) slots.push(V['light_entity_' + i]);
     var grp = typeof V.light_group_entity === 'string' && V.light_group_entity ? V.light_group_entity : null;
@@ -534,9 +538,13 @@ window._casoraLightScope = function (entity, states, hass, vars) {
   /* The house tile is Home's light badge (_casoraHomeLightVarsOf): it takes the badge's variables and goes the badge's
      way below. Not once the badge's way resolved the rooms (house_rooms, the popup it opened), and not for a tile whose
      own list was picked by hand (lights without light_rooms_auto). */
-  if (variables.house === true && !isArr(variables.house_rooms)
+  /* d05-02 (owner, 26.11.2026): a tile on the house's HA group (Home's light badge's light_group_entity) is the house
+     tile too, also without house: true (a group picked as one light: „Beleuchtung 4 an“ under the badge's „1 an“). */
+  var houseEid = typeof eid === 'string' && eid.indexOf('light.') === 0;
+  if ((variables.house === true || (houseEid && !variables.popup_group && !variables.group_entity)) && !isArr(variables.house_rooms)
       && !(isArr(variables.lights) && variables.lights.length > 0 && variables.light_rooms_auto !== true)) {
     var hv = window._casoraHomeLightVars ? window._casoraHomeLightVars() : null;
+    if (hv && variables.house !== true && hv.light_group_entity !== eid) hv = null;
     if (hv) {
       /* Lazily: button-card's variables are a proxy that evaluates each one on read, and the tile's active_override
          calls back in here (a loop the card shows as an error). The popup goes on with these variables, so the
@@ -563,7 +571,7 @@ window._casoraLightScope = function (entity, states, hass, vars) {
     else if (picked.length > 1 && picked.some(function (x) { return isArr(membersOf(x)); })) {
       var mm = function (x) { return (membersOf(x) || []).filter(function (y) { return typeof y === 'string' && S[y]; }); };
       var pr = picked.filter(function (x) { return S[x]; }).map(function (x) {
-        return { name: String((S[x].attributes || {}).friendly_name || x), rid: x, lights: mm(x).length ? mm(x) : [x] };
+        return { name: String((window.casoraEntityName ? window.casoraEntityName.of(null, x, (S[x].attributes || {}).friendly_name) : (S[x].attributes || {}).friendly_name) || x), rid: x, lights: mm(x).length ? mm(x) : [x] };
       });
       var pids = pr.reduce(function (acc, r) { return acc.concat(r.lights.filter(function (y) { return acc.indexOf(y) < 0; })); }, []);
       if (pids.length) { vx.popup_group = pids[0]; vx.lights = pids; vx.house = true; vx.house_rooms = pr; }
@@ -617,20 +625,7 @@ window._casoraLightScope = function (entity, states, hass, vars) {
       }
     }
   }
-  var expand = function (x, seen) {
-    seen = seen || {};
-    if (!x || seen[x]) return [];
-    seen[x] = 1;
-    if (!S[x]) return [];
-    var ms = membersOf(x);
-    if (isArr(ms)) {
-      // A group whose members do not exist is itself the one lamp.
-      var r = [];
-      ms.forEach(function (m) { expand(m, seen).forEach(function (y) { r.push(y); }); });
-      return r.length ? r : (String(x).indexOf('light.') === 0 ? [x] : []);
-    }
-    return String(x).indexOf('light.') === 0 ? [x] : [];
-  };
+  var expand = function (x) { return window.casoraLightLamps(x, S); };
   var topLevelIds = membersOf(groupId) || [];
   // Rooms only when at least two members are groups themselves (27.10.2026).
   var hasRooms = !unit && variables.group_rooms === true && topLevelIds.length > 1
@@ -647,7 +642,7 @@ window._casoraLightScope = function (entity, states, hass, vars) {
     var ex = (membersOf(rid) || []).filter(function (x) { return S[x]; });
     return {
       name: (window._casoraRoomOf ? window._casoraRoomOf(rid) : null) || areaName(rid)
-        || (S[rid] && S[rid].attributes && S[rid].attributes.friendly_name) || toTitle(String(rid).split('.').pop()),
+        || (S[rid] && S[rid].attributes && (window.casoraEntityName ? window.casoraEntityName.of(null, rid, S[rid].attributes.friendly_name) : S[rid].attributes.friendly_name)) || toTitle(String(rid).split('.').pop()),
       // Members that do not exist are no nameless „Aus“ row; without any, the room group is the one row.
       lights: ex.length ? ex : (S[rid] ? [rid] : [])
     };
@@ -668,6 +663,27 @@ window._casoraLightScope = function (entity, states, hass, vars) {
     var hr = (hl.rooms || []).map(function (r) {
       return { name: r.name, rid: r.rid && S[r.rid] ? r.rid : null, lights: (r.lights || []).filter(function (x) { return S[x]; }) };
     }).filter(function (r) { return r.lights.length; });
+    /* A list picked by hand (lights without light_rooms_auto, #206): its lamps that no room's badge holds count and
+       are listed too - under the dashboard room they stand in (a tile there, else their HA area), else as a room
+       named after their area, else as a room of their own (like a single lamp picked on the badge). A lamp HA does
+       not know never counts. The setup's list (light_rooms_auto) stays out: that house follows the rooms. */
+    if (hr.length > 1 && !isArr(variables.house_rooms) && variables.light_rooms_auto !== true && isArr(variables.lights)) {
+      var held = {};
+      hr.forEach(function (r) { r.lights.forEach(function (x) { held[x] = 1; }); });
+      var key = function (n) { return String(n || '').trim().toLowerCase(); };
+      // A listed group stands for its lamps (expand), as everywhere in the count.
+      var rest = [];
+      variables.lights.forEach(function (g) { if (typeof g === 'string') expand(g).forEach(function (x) { rest.push(x); }); });
+      rest.forEach(function (x) {
+        if (!S[x] || held[x]) return;
+        held[x] = 1;
+        var names = [window._casoraRoomOf ? window._casoraRoomOf(x) : null, areaName(x)].filter(Boolean);
+        var at = null;
+        names.forEach(function (n) { if (!at) at = hr.filter(function (r) { return key(r.name) === key(n); })[0] || null; });
+        if (at) at.lights.push(x);
+        else hr.push({ name: names[names.length - 1] || String((window.casoraEntityName ? window.casoraEntityName.of(null, x, (S[x].attributes || {}).friendly_name) : (S[x].attributes || {}).friendly_name) || x), rid: null, lights: [x] });
+      });
+    }
     if (hr.length > 1) { rooms = hr; topLevelIds = hr.map(function (r) { return r.rid; }); roomsAuto = true; }
   }
   var lightIds = unit ? [eid] : roomsAuto ? [].concat.apply([], rooms.map(function (r) { return r.lights; }))
@@ -677,6 +693,24 @@ window._casoraLightScope = function (entity, states, hass, vars) {
   if (!lightIds.length && groupId && S[groupId] && String(groupId).indexOf('light.') === 0) lightIds.push(groupId);
   return { variables: variables, unit: unit, pgOff: pgOff, groupId: groupId, autoIdx: autoIdx, topLevelIds: topLevelIds, hasRooms: hasRooms,
     rooms: rooms, roomsAuto: roomsAuto, lightIds: lightIds, expand: expand, areaName: areaName, toTitle: toTitle };
+};
+/* The lamps behind an id (GLOSSARY „Lamp“): groups in it resolved, only known `light.` entities; a group whose members
+   do not exist is itself the one lamp. One rule for the light scope above and the hold menu. */
+window.casoraLightLamps = function (id, states) {
+  var S = states || {}, seen = {};
+  var go = function (x) {
+    if (!x || seen[x]) return [];
+    seen[x] = 1;
+    if (!S[x]) return [];
+    var ms = S[x].attributes && S[x].attributes.entity_id;
+    if (Array.isArray(ms)) {
+      var r = [];
+      ms.forEach(function (m) { go(m).forEach(function (y) { r.push(y); }); });
+      return r.length ? r : (String(x).indexOf('light.') === 0 ? [x] : []);
+    }
+    return String(x).indexOf('light.') === 0 ? [x] : [];
+  };
+  return go(id);
 };
 /* The count every light surface shows (badge, tile, popup status line, Studio preview), from _casoraLightScope:
    always lamps – for a room, a room group with sub-groups and the whole house alike (owner, 01.11.2026: rooms were
@@ -699,7 +733,11 @@ window._casoraLightTallyIds = function (entity, states, hass, vars) {
 window.casoraLightTally = function (entity, states, hass, vars) {
   var S = states || {};
   var ids = window._casoraLightTallyIds(entity, S, hass, vars);
-  return { kind: 'lamps', tot: ids.length, on: ids.filter(function (x) { return S[x].state === 'on'; }).length };
+  /* dead: lamps HA cannot reach (unavailable/unknown) – not "off" (Prüfrunde u10-06). */
+  var t = { kind: 'lamps', tot: ids.length, on: ids.filter(function (x) { return S[x].state === 'on'; }).length };
+  var dead = ids.filter(function (x) { return S[x].state === 'unavailable' || S[x].state === 'unknown'; }).length;
+  if (dead) t.dead = dead;
+  return t;
 };
 /* Issue 119, „Tap on badges: Switch“ (Studio › Controls › Tiles, badge_tap): what a tap on the light badge switches – the
    lamps it counts (_casoraLightTallyIds, as casoraLightTally). Its HA group alone (no picked lamps, not the rooms):
@@ -761,8 +799,16 @@ window.casoraLightBadgeTapFrom = function (states, hass, src, auto) {
 };
 /* The words for a tally (German, the dashboard translates): „Aus“/„An“ for one lamp, „Alle aus“/„Alle an“, else
    „2 an“ – a count in small letters (owner, 01.11.2026; wortliste §2). */
+/* Lamps offline (t.dead, Prüfrunde u10-06): all of them „Offline“; else the reachable ones' words plus „· 1 offline“
+   („Aus · 1 offline“, „2 aus · 1 offline“, „1 an · 1 offline“) – never „Alle aus“ while one lamp's state is unknown. */
 window.casoraLightTallyText = function (t) {
   if (!t || !t.tot) return 'Aus';
+  if (t.dead > 0) {
+    var live = t.tot - t.dead;
+    if (live <= 0) return 'Offline';
+    var base = t.on ? (live === 1 ? 'An' : t.on + ' an') : (live === 1 ? 'Aus' : live + ' aus');
+    return base + ' · ' + t.dead + ' offline';
+  }
   if (t.tot === 1) return t.on ? 'An' : 'Aus';
   if (!t.on) return 'Alle aus';
   if (t.on === t.tot) return 'Alle an';
@@ -779,31 +825,40 @@ window.casoraRoomTempOf = function (climateId, states, rooms) {
   return vals.length ? Math.round(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length * 10) / 10 : null;
 };
 /* The sensors behind casoraRoomTempOf: the readable temp_sensor_N of the first room whose header lists the climate
-   entity ([] without one). */
+   entity, the overview ({ home: true }) only when no other room does ([] without one). */
 window.casoraRoomTempIds = function (climateId, states, rooms) {
   var S = states || {};
   if (typeof climateId !== 'string' || !climateId) return [];
   try {
+    /* The Studio's preview hands in the rooms being edited (casora-panel-types.js, casoraTileState). */
+    if (!rooms && typeof window._casoraRoomTempSource === 'function') rooms = window._casoraRoomTempSource();
     if (!rooms) {
       var cfg = window._casoraLovelaceCfg && window._casoraLovelaceCfg();
       var C = window._casoraRoomTempC;
       if (C && C.cfg === cfg && cfg) rooms = C.rooms;
       else {
         rooms = [];
-        if (cfg && Array.isArray(cfg.views)) cfg.views.forEach(function (v) {
-          (function find(x, d) {
-            if (!x || typeof x !== 'object' || d > 6) return;
-            if (Array.isArray(x)) { x.forEach(function (y) { find(y, d + 1); }); return; }
-            if ([].concat(x.template || []).indexOf('casora_room') > -1 && x.variables) { rooms.push({ vars: x.variables }); return; }
-            find(x.cards, d + 1);
-          })(v && v.cards, 0);
-        });
+        if (cfg && Array.isArray(cfg.views)) {
+          // The overview (path home, else the first view) lists every thermostat of the house (review 2026-11-26 u05-01).
+          var hv = cfg.views.filter(function (v) { return v && v.path === 'home'; })[0] || cfg.views[0];
+          cfg.views.forEach(function (v) {
+            (function find(x, d) {
+              if (!x || typeof x !== 'object' || d > 6) return;
+              if (Array.isArray(x)) { x.forEach(function (y) { find(y, d + 1); }); return; }
+              if ([].concat(x.template || []).indexOf('casora_room') > -1 && x.variables) { rooms.push({ vars: x.variables, home: v === hv }); return; }
+              find(x.cards, d + 1);
+            })(v && v.cards, 0);
+          });
+        }
         if (cfg && rooms.length) window._casoraRoomTempC = { cfg: cfg, rooms: rooms };
         if (!rooms.length && window.casoraPhoneRoom && window.casoraPhoneRoom.rooms) rooms = window.casoraPhoneRoom.rooms() || [];
       }
     }
-    for (var i = 0; i < rooms.length; i++) {
-      var V = (rooms[i] && rooms[i].vars) || {};
+    /* The rooms in their own order, the overview last: it reads its house sensor, a room listing the thermostat too
+       knows where it stands (review 2026-11-26 u05-01: the bath thermostat showed the house mean). */
+    var order = rooms.filter(function (r) { return !(r && r.home); }).concat(rooms.filter(function (r) { return r && r.home; }));
+    for (var i = 0; i < order.length; i++) {
+      var V = (order[i] && order[i].vars) || {};
       var mine = false;
       for (var k in V) if (/^climate_entity_\d+$/.test(k) && V[k] === climateId) { mine = true; break; }
       if (!mine) continue;
@@ -828,6 +883,48 @@ window.casoraThermoHistoryOf = function (climateId, sensor, states) {
   if (sensor) return S[sensor] ? { entity: sensor, attribute: null } : own;
   var rs = window.casoraRoomTempIds ? window.casoraRoomTempIds(climateId, S) : [];
   return rs.length === 1 ? { entity: rs[0], attribute: null } : own;
+};
+/* The target a thermostat that is off switches on at (blueprint v2, stage 2): the last target it had while on (remembered
+   per page in window._casoraThermoLast, also from the tile), else its own target above the minimum, else 20 °C – not
+   the device's frost guard of 5 °C. Reading it while the thermostat is on remembers that target. */
+window.casoraThermoOnTarget = function (entity) {
+  var a = (entity && entity.attributes) || {}, id = entity && entity.entity_id;
+  var num = function (v) { var n = parseFloat(v); return isNaN(n) ? null : n; };
+  var target = num(a.temperature), tMin = num(a.min_temp);
+  if (tMin == null) tMin = 5;
+  var last = window._casoraThermoLast || (window._casoraThermoLast = {});
+  if (id && entity.state !== 'off' && entity.state !== 'unavailable' && entity.state !== 'unknown' && target != null) last[id] = target;
+  return id && last[id] != null ? last[id] : (target != null && target > tMin ? target : 20);
+};
+/* What the thermostat tile's switch (and its icon tap) sends, { service, data } (test round 26.11.2026 u05-02: the switch
+   set „Heizen“ at the frost guard's 5 °C, the popup's dial promised „Einschalten auf 20,0 °C“). On: any mode but off
+   switches off. Off: the helper's mode where the device knows it, else heat, else its first mode; heating a single
+   thermostat with a target goes on at casoraThermoOnTarget like the dial's first +. */
+window.casoraThermoToggle = function (entity, states) {
+  var st = entity && entity.state, id = entity && entity.entity_id, a = (entity && entity.attributes) || {};
+  var onT = window.casoraThermoOnTarget(entity);   // also remembers the target while on (the tile renders this)
+  if (st && ['off', 'unavailable', 'unknown'].indexOf(st) < 0) return { service: 'climate.set_hvac_mode', data: { entity_id: id, hvac_mode: 'off' } };
+  var modes = (a.hvac_modes || []).filter(function (m) { return m !== 'off'; });
+  var hs = (states || {})['input_select.casora_thermostat_mode'];
+  var want = (hs && hs.state) || 'heat';
+  var mode = !modes.length || modes.indexOf(want) > -1 ? want : modes.indexOf('heat') > -1 ? 'heat' : modes[0];
+  var mem = a.member_entities || a.entity_id;
+  var grp = Array.isArray(mem) && mem.length > 1;
+  var hasTarget = a.temperature != null || (Number(a.supported_features) & 1) === 1;
+  if (st === 'off' && mode === 'heat' && modes.indexOf('heat') > -1 && !grp && hasTarget) {
+    return { service: 'climate.set_temperature', data: { entity_id: id, temperature: onT, hvac_mode: 'heat' } };
+  }
+  return { service: 'climate.set_hvac_mode', data: { entity_id: id, hvac_mode: mode } };
+};
+/* A fan's or air purifier's three levels, as the popup and the hold menu set them (33/66/100 %: HA's bounds for three
+   speeds, percentage_to_ordered_list_item / ceil(percentage_to_ranged_value); 67 % is speed 3 there), and the level a
+   percentage stands at, 67 % counting as 2 for devices that report their level 2 so (test round 26.11.2026
+   u05-03/u05-08: the popup marked 67 % as level 3). null without a percentage. */
+window.CASORA_FAN_LEVELS = [33, 66, 100];
+window.casoraFanLevel = function (pct) {
+  var n = parseFloat(pct);
+  if (pct == null || isNaN(n)) return null;
+  return n <= 33 ? 1 : n <= 67 ? 2 : 3;
 };
 window.casoraPopupTitle = function (card, variables, def, defaults) {
   var V = variables || {};
@@ -1008,7 +1105,7 @@ window._casoraColGap = window._casoraColGap || function (keys) {
     var out = rows.slice();
     if (!low.length) { out.splice(idx, 1); return out; }
     low.sort(function (a, b) { return (a.pct == null ? -1 : a.pct) - (b.pct == null ? -1 : b.pct); });
-    var nm = function (st) { return (api && api.nameOf ? api.nameOf(st) : ((st.attributes || {}).friendly_name || st.entity_id)); };
+    var nm = function (st) { return (api && api.nameOf ? api.nameOf(st) : ((window.casoraEntityName ? window.casoraEntityName.of(null, st.entity_id, (st.attributes || {}).friendly_name) : (st.attributes || {}).friendly_name) || st.entity_id)); };
     var r = Object.assign({}, out[idx]);
     // Akku-Stufen (05.10.2026, window.casoraBattery): ≤ 10 % „fast leer“ und rot, sonst „schwach“ und orange.
     var crit = window.casoraBattery ? window.casoraBattery.CRIT : 10;
@@ -1096,7 +1193,7 @@ window._casoraColGap = window._casoraColGap || function (keys) {
       var el = document.createElement('button-card');
       try { el.setConfig(JSON.parse(JSON.stringify(found))); } catch (e) { return done(false); }
       // Popup title as before (the name used to sit in the config): a property of the element, never evaluated.
-      if (!hint && built) hint = String((h.states[entityId].attributes || {}).friendly_name || entityId);
+      if (!hint && built) hint = String((window.casoraEntityName ? window.casoraEntityName.of(h, entityId, (h.states[entityId].attributes || {}).friendly_name) : (h.states[entityId].attributes || {}).friendly_name) || entityId);
       if (hint) el._casoraTitleHint = hint;
       el.hass = h;
       el.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
@@ -1138,7 +1235,7 @@ window._casoraColGap = window._casoraColGap || function (keys) {
     openViaCard(id, function (ok) {
       if (!ok && window.casoraPopup) window.casoraPopup.moreInfo(id);
     }, { type: 'custom:button-card', template: 'casora_light', entity: id, variables: { icon: 'light' },
-         _title: String((st.attributes && st.attributes.friendly_name) || id) });
+         _title: String((st.attributes && (window.casoraEntityName ? window.casoraEntityName.of(null, id, st.attributes.friendly_name) : st.attributes.friendly_name)) || id) });
   }, true);
 
   // ── Popup-Verlaufsdiagramme (Pflanzen, Luftreiniger, Batterien …) ─────────
@@ -1480,6 +1577,8 @@ window._casoraColGap = window._casoraColGap || function (keys) {
             if (o && o.conversation_id) A.convId = o.conversation_id;
             var sp = o && o.response && o.response.speech;
             finish((sp && sp.plain && sp.plain.speech) || '');
+            // Assist shows the matching popup (52-assist-show.js).
+            if (window._casoraAssistShow) window._casoraAssistShow.after(o);
           } else if (ev.type === 'error') {
             finish((ev.data && ev.data.message) || 'Fehler bei der Anfrage.', true);
           } else if (ev.type === 'run-end') {
@@ -1561,6 +1660,7 @@ window._casoraColGap = window._casoraColGap || function (keys) {
               if (o && o.conversation_id) A.convId = o.conversation_id;
               var sp = o && o.response && o.response.speech;
               finish((sp && sp.plain && sp.plain.speech) || 'Keine Antwort erhalten.');
+              if (window._casoraAssistShow) window._casoraAssistShow.after(o);
             } else if (ev.type === 'tts-end') {
               var url = d.tts_output && d.tts_output.url;
               if (url && A.audio) { try { A.audio.src = url; var p2 = A.audio.play(); if (p2 && p2.catch) p2.catch(function () {}); } catch (e) {} }
@@ -1899,16 +1999,19 @@ window._casoraColGap = window._casoraColGap || function (keys) {
     var isSlot = function (reg) { return !!reg && reg.platform === 'wetter' && reg.translation_key === 'warning'; };
     // Warning area: DWD region_name, the region attribute of a combined integration, else nothing.
     var region = function (st) { var a = attrs(st); return str(a.region_name || a.region) || null; };
-    // Kind of warning for the bell: a DWD event name ("SCHWERE STURMBÖEN" → "Schwere Sturmböen"), else the headline's
-    // "… vor STURMBÖEN", else the event, else generic. Only all-caps text is recased, word by word
-    // (German nouns), with short joining words kept small.
+    // Kind of warning for the bell, the warning tile and its popup (one name everywhere, u09-11): a DWD event name
+    // ("SCHWERE STURMBÖEN" → "Schwere Sturmböen"), else the headline's "… vor STURMBÖEN", else the event, else the
+    // headline itself without a lead-in like „Gefahreninformation:“ (NINA), else generic. Only all-caps text is
+    // recased, word by word (German nouns), with short joining words kept small.
     var SMALL = /^(mit|und|oder|von|vor|im|in|am|an|bei|bis|der|die|das|den|dem|des|with|and|or|of|de|y|o|con)$/;
     var kind = function (w) {
-      var m = str(w && w.headline).match(/vor (.+)$/i);
+      var hl = str(w && w.headline);
+      var m = hl.match(/vor (.+)$/i);
       var ev = str(w && w.event);
       // DWD names its events in capitals ("SCHWERE STURMBÖEN"); other sources (Meteoalarm "Moderate wind warning")
       // keep the headline first as before.
-      var t = ev && ev === ev.toUpperCase() && /[A-ZÄÖÜ]/.test(ev) ? ev : (m ? m[1] : ev);
+      var t = ev && ev === ev.toUpperCase() && /[A-ZÄÖÜ]/.test(ev) ? ev : (m ? m[1] : ev)
+        || hl.split(' - ')[0].replace(/\s*\d{4}$/, '').replace(/^[^:]{3,30}:\s+/, '');
       if (!t) return 'Wetterwarnung';
       if (t !== t.toUpperCase()) return t.charAt(0).toUpperCase() + t.slice(1);
       return t.toLowerCase().split(/(\s+)/).map(function (p, i) {
@@ -2035,10 +2138,17 @@ window._casoraColGap = window._casoraColGap || function (keys) {
     return out;
   }
 
-  function hhmm(iso) {
+  // 12 or 24 hours like the dashboard clock (profile, else the HA user's language): „until 2:03 PM“ in English.
+  function hhmm(iso, hass) {
     var t = Date.parse(iso || '');
     if (!isFinite(t)) return '';
     var d = new Date(t);
+    var f = hass && hass.locale && hass.locale.time_format;
+    var use12 = f === '12' ? true : f === '24' ? false : (function () {
+      var lang = (hass && hass.locale && hass.locale.language) || (hass && hass.language) || (window.casoraLocale ? window.casoraLocale() : undefined);
+      try { return !!new Intl.DateTimeFormat(lang, { hour: 'numeric' }).resolvedOptions().hour12; } catch (e) { return false; }
+    })();
+    if (typeof window.casoraClockText === 'function') return window.casoraClockText(hass, use12, d);
     return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
   }
 
@@ -2246,7 +2356,7 @@ window._casoraColGap = window._casoraColGap || function (keys) {
           if (!isWarning(id, st)) return;
           // One row per warning: a binary_sensor carries one, a DWD level sensor warning_count of them.
           WR.of(st, id).forEach(function (w, i) {
-            var until = hhmm(w.end);
+            var until = hhmm(w.end, hass);
             var kind = WR.kind(w);
             out.push({
               id: 'casora:warning:' + id + (i ? ':' + i : ''),
@@ -2274,7 +2384,11 @@ window._casoraColGap = window._casoraColGap || function (keys) {
         var W = window.casoraDevice && window.casoraDevice.waste
           ? window.casoraDevice.waste(hass, c.waste_sensors ? { trash_sensors: c.waste_sensors, trash_duty_entity: c.waste_duty } : null)
           : { bins: [], duty: null };
+        // #211: a pickup confirmed as put out (waste tile icon or popup, 50-waste-out.js) leaves the bell too; undone, it is back.
+        var WO = window._casoraWasteOut;
+        var outDays = WO && WO.isOut && WO.isOut(W) ? W.days : null;
         W.bins.forEach(function (b) {
+          if (outDays != null && b.days === outDays) return;
           if (b.days === 0) today.push(b.label);
           else if (b.days === 1) tomorrow.push(b.label);
         });
@@ -2372,7 +2486,9 @@ window._casoraColGap = window._casoraColGap || function (keys) {
 (function () {
   if (window._casoraPillPlace) return;
   window._casoraPillPlace = true;
-  var fine = window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 769px)');
+  /* From 768 px, where the phone redirect ends (max-width 767px, casora-redirect.js); 769 left 768 without a bar
+     (Prüfrunde d05-01). */
+  var fine = window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 768px)');
   var RESERVE = 275;   // runde Knöpfe rechts (und gleich viel links, damit die Pille mittig bleibt)
   function walk(root, sel, out, d) {
     if (!root || d > 10 || !root.querySelectorAll) return;
@@ -2388,6 +2504,31 @@ window._casoraColGap = window._casoraColGap || function (keys) {
     } catch (e) { return null; }
   }
   var cache = { host: null, panel: null, at: 0 }, t0 = Date.now();
+  /* The narrow pill's left margin inside the content (content starts at left): 20 px from the edge, or 12 px after
+     the clock's right edge when a clock stands in that row (d05-09). */
+  window._casoraPillLeft = function (left) {
+    var cr = Number(window._casoraClockRight) || 0;
+    // Up, never to the nearest pixel: the clock guard hides the clock when the pill is less than 12 px away, and a
+    // clock edge at x.1–x.4 rounded down to 11.x px (the clock vanished depending on the time's digits, r623).
+    return Math.max(20, cr > 0 ? Math.ceil(cr - left + 12) : 0);
+  };
+  /* #268: the left edge of the Now Playing wave in the bar's row while it shows (0 without one). The wave is a
+     custom field of the room card (casora_now_playing_header registers itself in window._casoraWaves); it widens the
+     round buttons on the right, which the fixed reserve did not know. Unscaled box: the wave grows in with a scale. */
+  window._casoraPillRight = function (barTop, barBottom) {
+    var best = 0, set = window._casoraWaves;
+    if (!set) return 0;
+    set.forEach(function (card) {
+      if (!card.isConnected) { set.delete(card); return; }
+      var wv = card.shadowRoot && card.shadowRoot.querySelector('.np-head-wave');
+      if (!wv || getComputedStyle(wv).getPropertyValue('--np-head-open').trim() !== '1') return;
+      var r = wv.getBoundingClientRect();
+      if (!r.width || !r.height || (barBottom > barTop && (r.bottom <= barTop || r.top >= barBottom))) return;
+      var l = (r.left + r.right) / 2 - wv.offsetWidth / 2;
+      if (!best || l < best) best = l;
+    });
+    return best;
+  };
   setInterval(function () {
     if (document.hidden) return;
     /* Casora (06.10.2026): Die Suche durch den ganzen Baum samt Shadow-DOM lief alle 3 s
@@ -2425,10 +2566,20 @@ window._casoraColGap = window._casoraColGap || function (keys) {
        links fast bis zum Rand, und die Pille in diesem Bereich zentrieren. */
     var narrow = w - 2 * RESERVE < 420;
     if (narrow) {
-      var RIGHT = 232, LEFT = 20;
+      /* d05-09 (owner, 26.11.2026): the clock is not hidden under the pill any more – the pill starts beside it
+         (window._casoraClockRight, measured by the clock guard below; 0 without a clock). */
+      var RIGHT = 232, LEFT = window._casoraPillLeft(left);
       left += LEFT;
       w = Math.max(240, w - LEFT - RIGHT);
       max = w;
+    }
+    /* #268: the bar ends a gap before the wave like the wave before the bell (12 px), with or without it. */
+    var bb = host.shadowRoot.querySelector('.bar'), br = bb && bb.getBoundingClientRect();
+    var wl = window._casoraPillRight(br ? br.top : 0, br ? br.bottom : 0);
+    if (wl > 0) {
+      var limit = wl - 12;
+      if (narrow) { w = Math.max(240, Math.min(w, limit - left)); max = w; }
+      else max = Math.max(240, Math.min(max, Math.floor(2 * (limit - (left + w / 2)))));
     }
     if (!st) {
       st = document.createElement('style'); st.id = 'casora-desk-pill';
@@ -2475,14 +2626,18 @@ window._casoraColGap = window._casoraColGap || function (keys) {
     if (age > 30000 || (els.bar && !els.bar.isConnected)
         || (age > 4000 && (!els.bar || !els.times.length || els.times.some(function (t) { return !t.isConnected; })))) find();
     var b = els.bar && els.bar.getBoundingClientRect();
+    // d05-09: the right edge of the clock in the pill's row, for the narrow pill to start beside it (_casoraPillLeft).
+    var cr = 0;
     els.times.forEach(function (t) {
       if (!t.isConnected) return;
       var r = t.getBoundingClientRect();
+      if (r.width > 0 && (!b || (r.bottom > b.top && r.top < b.bottom))) cr = Math.max(cr, r.right);
       var hit = b && b.width > 0 && r.width > 0 && r.right + 12 > b.left && r.left < b.right + 12
         && r.bottom > b.top && r.top < b.bottom;
       var want = hit ? 'hidden' : '';
       if (t.style.visibility !== want) t.style.visibility = want;
     });
+    window._casoraClockRight = cr;
   }, 700);
 })();
 
@@ -3096,7 +3251,7 @@ window.casoraBadgeOffline = function (state) {
 };
 window.casoraBadgeOfflineColor = 'var(--casora-badge-offline-color, var(--disabled-text-color))';
 window.casoraBadgeOfflineName = function (title) {
-  var esc = window.casoraEsc || function (t) { return String(t == null ? '' : t); };
+  var esc = window.casoraEsc || function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   return '<div class="badge-wrap casora-badge-offline"><div class="badge-title">' + esc(title) + '</div>'
     + '<div class="badge-sub">' + esc('Offline') + '</div></div>';
 };

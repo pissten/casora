@@ -48,12 +48,12 @@
   var haHass = function () { var ha = document.querySelector && document.querySelector('home-assistant'); return (ha && ha.hass) || null; };
   // Temperature and humidity sensors of an HA area (as find_rooms: own area, else the device's; no plant's readings),
   // one index per registry.
-  var IDX = { ents: null, map: null };
+  var IDX = { ents: null, map: null, omap: null };
   V.sensorsOf = function (hass, k) {
     var H = hass || {}, E = H.entities;
     if (!E || !k) return { rh: [], t: [] };
     if (IDX.ents !== E) {
-      var D = H.devices || {}, S = H.states || {}, map = {}, plants = {};
+      var D = H.devices || {}, S = H.states || {}, map = {}, omap = {}, plants = {};
       if (typeof window.casoraIsPlant === 'function') Object.keys(E).forEach(function (id) {
         var e = E[id];
         if (e && e.device_id && window.casoraIsPlant(H, id)) plants[e.device_id] = true;
@@ -62,16 +62,22 @@
         var e = E[id], st = S[id], dc = st && st.attributes && st.attributes.device_class;
         var key = dc === 'humidity' ? 'rh' : dc === 'temperature' ? 't' : null;
         if (!key || id.indexOf('sensor.') !== 0 || !e || e.hidden || e.entity_category || plants[e.device_id]) return;
-        if (OUTDOOR.test(id + ' ' + (st.attributes.friendly_name || ''))) return;
         var aid = e.area_id || (e.device_id && D[e.device_id] ? D[e.device_id].area_id : null);
         if (!aid) return;
-        var m = map[aid] || (map[aid] = { rh: [], t: [] });
+        // A sensor named outdoor is no room reading; an outdoor room's chart takes it (V.outSeries, #235).
+        var to = OUTDOOR.test(id + ' ' + (st.attributes.friendly_name || '')) ? omap : map;
+        var m = to[aid] || (to[aid] = { rh: [], t: [] });
         m[key].push(id);
       });
-      IDX = { ents: E, map: map };
+      IDX = { ents: E, map: map, omap: omap };
     }
     var r = IDX.map[k] || { rh: [], t: [] };
     return { rh: r.rh.slice().sort(), t: r.t.slice().sort() };
+  };
+  // Every temperature and humidity sensor of an HA area, the outdoor-named ones too.
+  var areaSensors = function (hass, aid) {
+    var a = V.sensorsOf(hass, aid), b = (IDX.omap && IDX.omap[aid]) || { rh: [], t: [] };
+    return { rh: a.rh.concat(b.rh).sort(), t: a.t.concat(b.t).sort() };
   };
   // The sensor whose reading is closest to the room's (the backend takes the median of several).
   var nearest = function (hass, ids, v) {
@@ -297,12 +303,11 @@
   };
 
   // ── Verlauf (#202, owner 16.11.2026): temperature and humidity of one room over 24 h / 7 / 30 days ──────────
-  // A section under the stage (richtlinien §7.1) with Casora's chart (casora-chart: 24 h from the history, 7/30 days
-  // from the long-term statistics, as the chart tile 27-chart.js) and the range switch under it. Temperature and
-  // humidity are two series with their own units: the chart's own switch picks one. The room type's comfort range
-  // (casoraComfortBands) stands as two dotted lines. On Home a tap on a room row picks the room; the choice and the
-  // range hold for the session (not saved).
-  var SPANS = ['24h', '7d', '30d'], SPAN_LABEL = { '24h': '24 Std.', '7d': '7 Tage', '30d': '30 Tage' };
+  // A section under the stage (richtlinien §7.1) with Casora's chart (casora-chart, as the chart tile 27-chart.js).
+  // d03-09 (owner 26.11.2026): a Verlauf section shows a fixed 24 Std. (§7.2), no range switch; 7/30 days are on the
+  // reading page. Temperature and humidity are two series with their own units: the chart's own switch picks one.
+  // The room type's comfort range (casoraComfortBands) stands as two dotted lines. On Home a tap on a room row picks
+  // the room; the choice holds for the session (not saved).
   var SEL = { room: null, span: '24h' }, PARTS = [];
   V.SEL = SEL;
   V.chartKey = function (k, span) { return 'casora_vent:' + k + '|' + span; };
@@ -323,11 +328,43 @@
     if (h) out.push({ entity: h, name: 'Luftfeuchtigkeit', color: 'var(--casora-color-blue, #5B8FC9)', guides: b ? [b.hum_ideal_min, b.hum_ideal_max] : null });
     return out;
   };
+  /* Outdoor room (#235): its page had the stage only, no Verlauf and no lowest/highest. The lines are the house's
+     outdoor sensors (aussen.t_id/rh_id of sensor.casora_lueften, the readings the stage shows) and every temperature
+     sensor of the room's own HA area – a garden can have several. extra: sensors picked by hand on the tile (Studio
+     „More outdoor sensors“, variables.outdoor_sensors), before the area's. One temperature: temperature and humidity
+     like a room (the chart's switch). Several: the temperatures in one chart with a legend (at most four, richtlinien §7.1). */
+  var OUT_TONES = ['var(--casora-color-orange, #DE8A4E)', 'c1', 'c3', 'c4'];
+  var areaOf = function (hass, scope) {
+    var A = (hass && hass.areas) || {};
+    return Object.keys(A).filter(function (id) {
+      var n = (A[id] || {}).name;
+      return id === scope.key || slug(n) === scope.key || (!!scope.name && norm(n) === norm(scope.name));
+    })[0] || null;
+  };
+  V.outSeries = function (scope, out, hass, extra) {
+    hass = hass || haHass();
+    if (!scope || !hass) return [];
+    var S = hass.states || {}, o = out || {}, aid = areaOf(hass, scope), own = aid ? areaSensors(hass, aid) : { rh: [], t: [] };
+    var uniq = function (l) { return l.filter(function (id, i) { return !!id && !!S[id] && l.indexOf(id) === i; }); };
+    var dcOf = function (id) { return ((S[id] || {}).attributes || {}).device_class; };
+    var ex = (Array.isArray(extra) ? extra : []).filter(function (id) { return typeof id === 'string'; });
+    var exH = ex.filter(function (id) { return dcOf(id) === 'humidity'; }), exT = ex.filter(function (id) { return exH.indexOf(id) < 0; });
+    var ts = uniq([o.t_id].concat(exT, own.t)).slice(0, 4), h = uniq([o.rh_id].concat(exH, own.rh))[0];
+    var fn = function (id) { return String((window.casoraEntityName ? window.casoraEntityName.of(hass, id, (S[id].attributes || {}).friendly_name) : (S[id].attributes || {}).friendly_name) || id).trim(); };
+    if (ts.length > 1) return ts.map(function (id, i) { return { entity: id, name: fn(id), color: OUT_TONES[i], unit: unitOf(hass, id), guides: null }; });
+    var ser = [];
+    if (ts[0]) ser.push({ entity: ts[0], name: 'Temperatur', color: OUT_TONES[0], unit: unitOf(hass, ts[0]), guides: null });
+    if (h) ser.push({ entity: h, name: 'Luftfeuchtigkeit', color: 'var(--casora-color-blue, #5B8FC9)', unit: unitOf(hass, h), guides: null });
+    return ser;
+  };
   V.chartCfg = function (series, span) {
     var noEval = function (v) { return window.casoraNoEval ? window.casoraNoEval(v) : (typeof v === 'string' && /^\s*\[\[\[/.test(v) ? '\u200b' + v : v); };
-    return { type: 'custom:casora-chart', kind: 'line', span: span, height: window.innerWidth <= 760 ? 130 : 150, readout: 'own', plate: false,
+    var cfg = { type: 'custom:casora-chart', kind: 'line', span: span, height: window.innerWidth <= 760 ? 130 : 150, readout: 'own', plate: false,
       source: span === '24h' ? 'history' : 'stats', bucket: span === '24h' ? '15min' : span === '7d' ? '6h' : '1d',
       series: series.map(function (x) { return { entity: x.entity, name: noEval(x.name), color: x.color, guides: Array.isArray(x.guides) ? x.guides.map(Number) : undefined }; }) };
+    // Several sensors of one unit (an outdoor room's temperatures): one chart with a legend instead of the switch.
+    if (series.length > 1 && series[0].unit && series.every(function (x) { return x.unit === series[0].unit; })) cfg.switch = false;
+    return cfg;
   };
   // The room the chart shows: the one picked, else the first row with a sensor (the most urgent).
   var chartRoom = function (rooms, hass) {
@@ -342,13 +379,13 @@
     PARTS = PARTS.filter(function (e) { return e && e.isConnected; });
     PARTS.forEach(function (e) { try { if (window.casoraKick) window.casoraKick(e); } catch (er) { /* popup closed */ } });
   };
-  // Tap on a room row or a range segment. A finger tap counts on touchend (the popup's button-cards cancel the touch,
+  // Tap on a room row. A finger tap counts on touchend (the popup's button-cards cancel the touch,
   // no click follows on a phone, as 27-chart.js #58); a touch that moved is scrolling.
   var vHit = function (ev) {
     var p = (ev.composedPath && ev.composedPath()) || [];
     for (var i = 0; i < p.length; i++) {
       var n = p[i];
-      if (n && n.hasAttribute && (n.hasAttribute('data-casora-vroom') || n.hasAttribute('data-casora-vspan'))) return n;
+      if (n && n.hasAttribute && n.hasAttribute('data-casora-vroom')) return n;
     }
     return null;
   };
@@ -359,8 +396,7 @@
     ev.preventDefault(); ev.stopPropagation();
     if (ev.type === 'touchend') vTouchAt = Date.now();
     else if (Date.now() - vTouchAt < 700) return false;
-    var sp = n.getAttribute('data-casora-vspan'), rm = n.getAttribute('data-casora-vroom');
-    if (sp && SPAN_LABEL[sp]) SEL.span = sp;
+    var rm = n.getAttribute('data-casora-vroom');
     if (rm) SEL.room = rm;
     if (window.casoraHaptic) window.casoraHaptic('selection');
     window._casoraSuppressDismiss = Date.now() + 600;
@@ -478,14 +514,14 @@
       return pickable && typeof gh === 'string' ? gh.replace(/data-casora-mi="/g, 'data-casora-vroom="') : gh;
     }
     if (name === 'chart') {
-      if (mode !== 'house' && mode !== 'room') return '';
-      var cr = chartRoom(rooms, hass), ser = cr ? V.series(cr, hass) : [];
+      if (mode !== 'house' && mode !== 'room' && mode !== 'outdoor') return '';
+      var cr = mode === 'outdoor' ? { k: 'out:' + m.scope.key, n: m.scope.name } : chartRoom(rooms, hass);
+      var ser = mode === 'outdoor' ? V.outSeries(m.scope, o, hass, C && C.extra) : cr ? V.series(cr, hass) : [];
       if (!ser.length || !window._hpPlantCfg) return '';
       var key = V.chartKey(cr.k, SEL.span);
       window._hpPlantCfg[key] = V.chartCfg(ser, SEL.span);
       if (window._hpPlantMeta) window._hpPlantMeta[key] = [ser[0].name, SEL.span, ser[0].color];
       if (el) { remember(el); if (window._hpStageChart) window._hpStageChart(el, key); }
-      var segHtml = UI.segments ? UI.segments(SPANS.map(function (sp) { return { label: SPAN_LABEL[sp], active: sp === SEL.span, attrs: { 'data-casora-vspan': sp } }; }), null) : '';
       var title = mode === 'house' && rooms.length > 1 ? 'Verlauf · ' + cr.n : 'Verlauf';
       return '<div style="font-family:var(--primary-font-family, system-ui);text-align:left;background:var(--casora-popup-row-fill, rgba(255,255,255,0.10));'
         + 'border-radius:var(--casora-popup-row-radius, 20px);padding:16px;box-shadow:var(--casora-popup-plate-shadow, none);'
@@ -493,8 +529,26 @@
         + '<div style="font-size:var(--casora-h15-fs,17px);font-weight:var(--casora-h15-fw,700);letter-spacing:var(--casora-h15-ls,-0.01em);'
         + 'text-transform:var(--casora-h15-tt,none);color:var(--casora-h15-c, var(--casora-popup-tiles-text-primary, var(--primary-text-color)));padding:0 2px;">'
         + esc(title) + '</div>'
-        + '<div class="hp-chart-slot" style="min-height:' + (window.innerWidth <= 760 ? 170 : 190) + 'px;margin:8px 0 0;pointer-events:auto;"></div>'
-        + '<div style="margin-top:16px;">' + segHtml + '</div></div>';
+        + '<div class="hp-chart-slot" style="min-height:' + (window.innerWidth <= 760 ? 170 : 190) + 'px;margin:8px 0 0;pointer-events:auto;"></div></div>';
+    }
+    // #235: lowest and highest of the outdoor room's temperatures over the Verlauf's range (the chart tile's statistics).
+    if (name === 'minmax') {
+      var CC = window._casoraChartCard;
+      if (mode !== 'outdoor' || !CC || !CC.stats) return '';
+      var hs = hass || haHass();
+      var tl = V.outSeries(m.scope, o, hs, C && C.extra).filter(function (x) { return (((hs.states || {})[x.entity] || {}).attributes || {}).device_class === 'temperature'; });
+      if (!tl.length) return '';
+      remember(el);
+      var headT = { '24h': 'Letzte 24 Std.', '7d': 'Letzte 7 Tage', '30d': 'Letzte 30 Tage' }[SEL.span], now = Date.now(), rowsM = [], wait = false;
+      tl.forEach(function (x) {
+        var d = CC.stats(hs, x.entity, SEL.span, el), who = tl.length > 1 ? x.name : null;
+        if (d == null) { wait = true; return; }
+        var when = function (p) { return [who, CC.at ? CC.at(p.t, SEL.span, now) : null].filter(Boolean); };
+        if (d.max) rowsM.push({ icon: 'mdi:arrow-up-bold-outline', iconTone: 'bad', label: 'Höchster Wert', sub: when(d.max), value: CC.fmt(hs, x.entity, d.max.v) });
+        if (d.min) rowsM.push({ icon: 'mdi:arrow-down-bold-outline', iconTone: 'accent', label: 'Tiefster Wert', sub: when(d.min), value: CC.fmt(hs, x.entity, d.min.v) });
+      });
+      if (!rowsM.length) return wait ? UI.group([{ icon: 'mdi:timer-sand', label: 'Wird geladen …' }], headT) : '';
+      return UI.group(rowsM, headT);
     }
     if (name === 'empty') {
       /* DP-09: a hint row instead of an empty sheet – and never the other rooms (issue #54). */
@@ -574,18 +628,22 @@
        where the page (view, phone filter) is the one the tile sits on. */
     var H = window.casoraPopupHide, m = V.model(states, variables);
     var C = { hide: H ? H.list(variables) : [], scope: m.scope };
+    // #235: sensors picked by hand for an outdoor room's chart.
+    var xs = variables && Array.isArray(variables.outdoor_sensors) ? variables.outdoor_sensors.filter(function (id) { return typeof id === 'string' && !!id; }) : [];
+    if (xs.length) C.extra = xs;
     var sec = function (n) { return '[[[ return window._casoraVent ? window._casoraVent.sec(' + JSON.stringify(n) + ', states, ' + JSON.stringify(C) + ') : ""; ]]]'; };
     /* Columns by mode: house and room left rooms, right outdoor air + coach; outdoor only the air; without sensors the hint. */
     /* Popup v3 (richtlinien §4 S7): the status stage on top of the left column, the same sections below (soft kit layout). */
     var K = window._casoraSoftKit, UIv = window._casoraUI;
     if (K && K.layout && UIv.v3 && UIv.v3() && UIv.stage) {
       // #202: the Verlauf under the stage; it watches nothing (a redraw would drop the chart), picks redraw it (V.pick).
-      C.chart = !!(window._hpPlantCfg && (m.mode === 'house' || m.mode === 'room'));
+      // #235: an outdoor room too, with its own sensors.
+      C.chart = !!(window._hpPlantCfg && (m.mode === 'house' || m.mode === 'room' || m.mode === 'outdoor'));
       var cardOf = function (n) { return { card: K.secCard(n === 'chart' ? [] : watch, 'return window._casoraVent ? window._casoraVent.sec(' + JSON.stringify(n) + ', states, ' + JSON.stringify(C) + ', hass, this) : "";', states) }; };
       var fv = { stage: cardOf('stage') };
       var Lv = m.mode === 'outdoor' ? ['out'] : m.mode === 'empty' ? ['empty'] : ['rooms'];
       if (C.chart && V.sec('chart', states, C)) Lv = ['chart'].concat(Lv);
-      var Rv = m.mode === 'outdoor' || m.mode === 'empty' ? [] : ['out', 'coach'];
+      var Rv = m.mode === 'outdoor' ? ['minmax'] : m.mode === 'empty' ? [] : ['out', 'coach'];
       // Sections that are empty now (no fine dust, no coach) stay out, as in the old columns.
       Rv = Rv.filter(function (n) { return !!V.sec(n, states, C); });
       Lv.concat(Rv).forEach(function (n) { fv[n] = cardOf(n); });
@@ -851,24 +909,6 @@ window._hpMultiTap = function (ev, kind) {
   });
   if (window._hpPlantShow) window._hpPlantShow(key, null, true);
 };
-
-// ── Medien: Vor/Zurück wie Apple Music (24.09.2026) ─────────────────
-// Statt Pfeil mit Strich (skip_next/skip_previous) zwei abgerundete Dreiecke
-// (SF forward.fill/backward.fill). Überschreibt nur die Einträge in
-// window.CASORA_ICONS, damit casora-icons.js update-sicher unangetastet bleibt.
-(function () {
-  /* Same paths as casora-icons.js, so size and offset match. translate x ∓0.8543 centres the drawn
-     shape (ink box), not the path box, in the round buttons - ⏭ sat 0.8 units right of centre. */
-  var FWD = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20height%3D%2224px%22%20width%3D%2224px%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%23FFFFFF%22%3E%3Cg%20transform%3D%22scale%280.902256%29%20translate%28-0.8543%205.8000%29%22%3E%3Cpath%20d%3D%22M2.800%202.000L2.800%2013.000Q2.800%2014.600%204.183%2013.795L13.617%208.305Q15.000%207.500%2013.617%206.695L4.183%201.205Q2.800%200.400%202.800%202.000ZM14.000%202.000L14.000%2013.000Q14.000%2014.600%2015.383%2013.795L24.817%208.305Q26.200%207.500%2024.817%206.695L15.383%201.205Q14.000%200.400%2014.000%202.000Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E';
-  var BWD = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20height%3D%2224px%22%20width%3D%2224px%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%23FFFFFF%22%3E%3Cg%20transform%3D%22scale%280.902256%29%20translate%280.8543%205.8000%29%22%3E%3Cpath%20d%3D%22M23.800%202.000L23.800%2013.000Q23.800%2014.600%2022.417%2013.795L12.983%208.305Q11.600%207.500%2012.983%206.695L22.417%201.205Q23.800%200.400%2023.800%202.000ZM12.600%202.000L12.600%2013.000Q12.600%2014.600%2011.217%2013.795L1.783%208.305Q0.400%207.500%201.783%206.695L11.217%201.205Q12.600%200.400%2012.600%202.000Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E';
-  var apply = function () {
-    if (!window.CASORA_ICONS) return false;
-    window.CASORA_ICONS.skip_next = FWD; window.CASORA_ICONS.skip_previous = BWD;
-    return true;
-  };
-  if (!apply()) { var n = 0, iv = setInterval(function () { if (apply() || ++n > 40) clearInterval(iv); }, 250); }
-})();
-
 
 // ── Popup-Spalten ausgleichen (25.09.2026: „nicht eine Seite viel mehr Inhalt“) ──
 // window._casoraSplit(id, left, right, opt) → { left, right }
@@ -1228,7 +1268,7 @@ window._hpMultiTap = function (ev, kind) {
       if (ent && watch.indexOf(ent) < 0 && states[ent]) watch.push(ent);
       var icon = variables[p + 'icon'] ? String(variables[p + 'icon']) : 'mdi:gesture-tap-button';
       if (icon.indexOf(':') < 0) icon = 'mdi:' + icon;
-      var row = { icon: icon, iconTone: 'accent', label: lbl || (ent && states[ent] && states[ent].attributes.friendly_name) || svc || ent };
+      var row = { icon: icon, iconTone: 'accent', label: lbl || (ent && states[ent] && (window.casoraEntityName ? window.casoraEntityName.of(null, ent, states[ent].attributes.friendly_name) : states[ent].attributes.friendly_name)) || svc || ent };
       // Service and toggle buttons are action rows (no arrow), an entity opens its page (›).
       if (a === 'call-service' && svc && svc.indexOf('.') > 0) {
         row.svc = { domain: svc.split('.')[0], service: svc.split('.')[1], data: variables[p + 'service_data'] || {} }; row.noChev = true;
@@ -1313,8 +1353,8 @@ window._hpMultiTap = function (ev, kind) {
   };
 })();
 
-// ── Media popup: header switch for TVs and receivers (blueprint v2, decision 2) ─
-// The power row in the Einstellungen section is gone; the header switch turns a TV-like player on/off.
+// ── Media popup: header switch for players with on/off (blueprint v2, decision 2; #239) ─
+// The power row in the Einstellungen section is gone; the header switch turns a switchable player on/off.
 (function () {
   if (window._casoraMediaHead) return;
   window._casoraMediaHead = function (src, hass) {
@@ -1322,9 +1362,12 @@ window._hpMultiTap = function (ev, kind) {
     if (!/\bcasora_(media|now_playing_chip|now_playing_primary)\b/.test(tpl)) return null;
     var so = src._stateObj, id = so && so.entity_id;
     if (!id || !/^media_player\./.test(id)) return null;
-    var a = so.attributes || {}, F = a.supported_features || 0;
-    var tvLike = ['tv', 'receiver'].indexOf(a.device_class) > -1 || /apple_tv/.test(id);
-    if (!tvLike || (F & 384) !== 384) return null;
+    var cur = (hass && hass.states && hass.states[id]) || so;
+    var F = Number((cur.attributes || {}).supported_features || 0);
+    // #239: every player that can switch, not only TVs and receivers by device class (a MusicCast receiver has none).
+    // Only the way it can go: on needs TURN_OFF (256), off needs TURN_ON (128); without either nothing changes.
+    var on = !/^(off|standby|unavailable|unknown)$/.test(String(cur.state || ''));
+    if (!(F & (on ? 256 : 128))) return null;
     return { entities: [id], toggle: function (on, ids, h) {
       (h || hass).callService('media_player', on ? 'turn_off' : 'turn_on', { entity_id: ids });
     } };

@@ -239,10 +239,13 @@
   // Code „62%“ oder „62 %“ baut; bricht nie zwischen Zahl und Zeichen um.
   var PCT = /(\d)[ \u00a0\u202f]%/g;
   var PCT_DE = /(\d)[ \u00a0]?%/g;
+  // Other languages keep their own form ("50 %" or "50%"), but a space before % never breaks the line either
+  // (Prüfrunde d05-06: Polish "Zacienij 50" with "%" alone on the next line).
+  var PCT_SP = /(\d)[ \u00a0]%/g;
   function pct(s) {
     if (s.indexOf('%') < 0) return s;
     if (ph.pct) return s.replace(PCT, '$1%');
-    return ph.source ? s.replace(PCT_DE, '$1\u202f%') : s;
+    return s.replace(ph.source ? PCT_DE : PCT_SP, '$1\u202f%');
   }
   var missing = new Set();
   var GERMAN = /[äöüÄÖÜß]|\b(und|oder|nicht|kein|keine|jetzt|heute|gestern|morgen|seit|noch|vor|läuft|Uhr|Tage?|Woche|Fenster|Licht|Akku|fällig|Fehler|Alle|Zuletzt|Raum|Räume|Gerät|Geräte|Aus|An|Offen|Bereit|Fertig|Pausiert|Verbrauch|Leistung|Gesamt|Restzeit|Programm|Letzte|Nächste|Keine?|Nichts|gerade|eben|bis|Min\.|Std\.|Tippen|Öffnen|Schließen|Weiter|Zurück|Neu|Starten)\b/;
@@ -291,8 +294,10 @@
     for (var i = 0; i < ph.re.length; i++) {
       var m = core.match(ph.re[i][0]);
       if (m) {
-        return ph.re[i][1].replace(/\{(\d)\}/g, function (x, n) {
+        return ph.re[i][1].replace(/\{(=?)(\d)\}/g, function (x, keep, n) {
           var g = m[+n] == null ? '' : m[+n];
+          // {=N}: a name people gave in HA (device, person, zone) stays as it is (V24, u09-14).
+          if (keep) return g;
           // Eingebettete Teile (Namen, Zustände, „Fertig gegen …“ vor „Uhr“) ebenfalls übersetzen.
           var sub = /[A-Za-zÄÖÜäöüß]/.test(g) ? one(g, t, (depth || 0) + 1) : null;
           // Teil mit „ · “ („Heute, 14:05 · 1 Std. 5 Min.“): die Stücke einzeln wie in seg().

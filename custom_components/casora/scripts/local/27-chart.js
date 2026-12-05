@@ -118,7 +118,7 @@
       var a = S[eid].attributes || {};
       // Without a chosen colour the first series takes its reading's colour (§7.3, detail round #11: temperature orange).
       var auto = !i && window._casoraZiele && window._casoraZiele.chartColor ? window._casoraZiele.chartColor(S[eid]) : '';
-      out.push({ entity: eid, name: String(name || a.friendly_name || eid).trim(), color: String(color || '').trim() || auto || STEPS[i % 4],
+      out.push({ entity: eid, name: String(name || (window.casoraEntityName ? window.casoraEntityName.of(null, eid, a.friendly_name) : a.friendly_name) || eid).trim(), color: String(color || '').trim() || auto || STEPS[i % 4],
         unit: String(a.unit_of_measurement || '') });
     };
     add(entity && entity.entity_id, V.label_1, V.chart_color, 0);
@@ -424,6 +424,8 @@
     if (dd === 1) return T('Gestern');
     return new Date(t).toLocaleDateString(loc(), span === '30d' ? { day: 'numeric', month: 'numeric' } : { weekday: 'short' }).replace(/\.$/, '');
   };
+
+  M.at = at;
 
   M.sec = function (part, C, states, hass, el) {
     var UI = window._casoraUI;
