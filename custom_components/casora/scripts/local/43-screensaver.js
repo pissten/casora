@@ -146,8 +146,11 @@
   var forecastUnsub = null;
   var forecastFor = '';
   var events = [];
+  var eventsUnsub = null;
   var eventsFor = '';
-  var eventsAt = 0;
+  var eventsDay = '';
+  var eventsBusy = false;
+  var eventsFailAt = 0;
   var wake = null;
 
   function bump() { lastAct = Date.now(); }
@@ -377,27 +380,105 @@
     }).catch(function () { forecastFor = ''; });
   }
 
-  function takeEvents(hass, entityId) {
-    if (!entityId) { events = []; eventsFor = ''; return; }
-    if (eventsFor === entityId && Date.now() - eventsAt < 300000) return;
-    eventsFor = entityId;
-    var start = new Date();
-    var end = new Date(start.getTime() + 8 * 86400000);
-    var q = '?start=' + encodeURIComponent(start.toISOString()) + '&end=' + encodeURIComponent(end.toISOString());
-    hass.callApi('GET', 'calendars/' + entityId + q).then(function (rows) {
-      if (eventsFor !== entityId) return;
-      events = (rows || []).map(function (ev) {
-        var all = !(ev.start && ev.start.dateTime);
+  function dayStart(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
+  function dayKeyOf(d) {
+    return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+  }
+
+  function mapCalendarRows(rows) {
+    return (rows || []).map(function (ev) {
+      if (!ev) return null;
+      var st = ev.start;
+      var en = ev.end;
+      if (typeof st === 'string') {
+        var allStr = typeof ev.all_day === 'boolean' ? ev.all_day : st.indexOf('T') === -1;
         return {
           summary: ev.summary || '',
-          allDay: all,
-          start: all ? ev.start.date : ev.start.dateTime,
-          end: ev.end ? (all ? ev.end.date : ev.end.dateTime) : null,
+          allDay: allStr,
+          start: st,
+          end: typeof en === 'string' ? en : null,
         };
-      });
-      eventsAt = Date.now();
+      }
+      if (!st || typeof st !== 'object') return null;
+      var all = !st.dateTime;
+      return {
+        summary: ev.summary || '',
+        allDay: all,
+        start: all ? st.date : st.dateTime,
+        end: en ? (all ? en.date : en.dateTime) : null,
+      };
+    }).filter(Boolean);
+  }
+
+  function dropEvents() {
+    var unsub = eventsUnsub;
+    eventsUnsub = null;
+    eventsFor = '';
+    eventsDay = '';
+    eventsBusy = false;
+    eventsFailAt = 0;
+    if (typeof unsub === 'function') { try { unsub(); } catch (e) { /* already gone */ } }
+  }
+
+  function fetchEventsFallback(hass, entityId, start, end, key) {
+    if (!hass || !hass.callApi) return;
+    if (eventsFailAt && Date.now() - eventsFailAt < 60000) return;
+    eventsBusy = true;
+    var q = '?start=' + encodeURIComponent(start.toISOString()) + '&end=' + encodeURIComponent(end.toISOString());
+    hass.callApi('GET', 'calendars/' + entityId + q).then(function (rows) {
+      eventsBusy = false;
+      if (eventsFor !== entityId || eventsDay !== key) return;
+      eventsFailAt = 0;
+      events = mapCalendarRows(rows);
       if (shown) paintCalendar(hass);
-    }).catch(function () { events = []; });
+    }).catch(function () {
+      eventsBusy = false;
+      eventsFailAt = Date.now();
+    });
+  }
+
+  function takeEvents(hass, entityId) {
+    if (!entityId) { dropEvents(); events = []; return; }
+    var start = dayStart(new Date());
+    var end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 8);
+    var key = dayKeyOf(start);
+    if (eventsFor === entityId && eventsDay === key && (eventsUnsub || eventsBusy)) return;
+    dropEvents();
+    events = [];
+    eventsFor = entityId;
+    eventsDay = key;
+    if (hass && hass.connection && hass.connection.subscribeMessage) {
+      eventsBusy = true;
+      hass.connection.subscribeMessage(function (msg) {
+        if (eventsFor !== entityId || eventsDay !== key) return;
+        var list = msg && msg.events;
+        if (Array.isArray(list)) {
+          events = mapCalendarRows(list);
+          if (shown) paintCalendar(hass);
+        }
+      }, {
+        type: 'calendar/event/subscribe',
+        entity_id: entityId,
+        start: start.toISOString(),
+        end: end.toISOString(),
+      }).then(function (unsub) {
+        eventsBusy = false;
+        if (eventsFor !== entityId || eventsDay !== key) {
+          try { unsub(); } catch (e) { /* replaced */ }
+          return;
+        }
+        eventsUnsub = unsub;
+      }).catch(function () {
+        eventsBusy = false;
+        if (eventsFor !== entityId || eventsDay !== key) return;
+        fetchEventsFallback(hass, entityId, start, end, key);
+      });
+      return;
+    }
+    fetchEventsFallback(hass, entityId, start, end, key);
   }
 
   function holdWake() {
@@ -438,6 +519,7 @@
       layer.style.setProperty('display', 'none', 'important');
     }
     dropForecast();
+    dropEvents();
     releaseWake();
     bump();
   }
@@ -529,7 +611,10 @@
       if ((vars.casora_screensaver_bg || '') === 'photo') loadPhotos(view.hass);
       paintPhoto(view.hass.states[wx] && view.hass.states[wx].state, vars.casora_screensaver_bg || '');
       paintWeather(view.hass, wx);
-      if (Date.now() - eventsAt > 300000) takeEvents(view.hass, vars.casora_screensaver_calendar || '');
+      var calId = vars.casora_screensaver_calendar || '';
+      if (calId && (eventsFor !== calId || eventsDay !== dayKeyOf(new Date()))) {
+        takeEvents(view.hass, calId);
+      }
       return;
     }
     if (Date.now() - lastAct >= mins * 60000) show(view);
