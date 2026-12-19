@@ -39,8 +39,10 @@ const text = () => page.evaluate(() => { const p = window.__pierce('casora-popup
   return p ? t(p).replace(/\s+/g, ' ') : null; });
 const a = await text();
 await need('Popup offen', a);
-// Popup v3: the stage says „Alles aktuell“ (before: „Aktuell“); laid out in one column, without the list.
-await check('beim Öffnen „Alles aktuell“', /Alles aktuell/.test(a), a.slice(0, 300));
+// Popup v3: the stage says „Alles aktuell“ (before: „Aktuell“); laid out in one column, without the list. HA's open
+// repairs of the test house (#379, e.g. Casora's kept-scripts notice) stand in the System popup, not here (maintainer
+// 16.12.2026): it says „Alles aktuell“ with them too, never „N Reparaturen offen“.
+await check('beim Öffnen „Alles aktuell“ (nichts zu installieren)', a.includes('Alles aktuell') && !/Update verfügbar|Reparaturen? offen/.test(a), a.slice(0, 300));
 
 // „Nach Updates suchen“ findet etwas: ein Update wird verfügbar.
 const NEW = ids[0];

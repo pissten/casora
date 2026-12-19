@@ -128,6 +128,7 @@
     "gestern": "ontem",
     "morgen": "amanhã",
     "jetzt": "agora",
+    "beginnt jetzt": "começa agora",
     "gerade eben": "agora mesmo",
     "Gerade eben": "Agora mesmo",
     "ganztägig": "todo o dia",
@@ -148,6 +149,9 @@
     "Aktivität": "Atividade",
     "Akku": "Bateria",
     "Akku schwach": "Bateria fraca",
+    "Tablet-Akku schwach": "Bateria do tablet fraca",
+    "Tablet-Akku fast leer": "Bateria do tablet quase vazia",
+    "Dieses Wandtablet laden": "Carrega este tablet de parede",
     "Akku verbraucht": "Bateria gasta",
     "Akku & Strom": "Bateria e eletricidade",
     "Akku Lecksensor": "Bateria do sensor de fugas",
@@ -211,6 +215,7 @@
     "CO₂ hoch – Fenster öffnen": "CO₂ alto – abre uma janela",
     "Claude schaut sich das Bild an …": "O Claude está a ver a imagem…",
     "Cookidoo-App öffnen": "Abrir a app Cookidoo",
+    "Rezept in Cookidoo öffnen": "Abrir a receita no Cookidoo",
     "Apple Music öffnen": "Abrir o Apple Music",
     "Dock-Fehler": "Erro da base",
     "Dosiermenge je Stoß": "Dose por impulso",
@@ -666,6 +671,8 @@
     "Die Auswertung startet mit der Heizsaison: Sobald geheizt wird, prüft Claude jeden Montag Heizdauer, Raumtemperaturen, Heizen bei offenem Fenster und den Heizkörper im Bad.": "A análise começa com a época de aquecimento: assim que se aquecer, o Claude verifica todas as segundas o tempo de aquecimento, as temperaturas, o aquecimento com janelas abertas e o radiador da casa de banho.",
     "Gesichert": "Protegido",
     "Sicher": "Seguro",
+    "Unsicher": "Inseguro",
+    "Manipuliert": "Violado",
     "Braucht Aufmerksamkeit": "Verificar",
     "Nicht gesichert": "Não protegido",
     "Fortschritt": "Progresso",
@@ -993,6 +1000,7 @@
     "Alarm deaktiviert": "Alarme desarmado",
     "Alles aktuell": "Tudo atualizado",
     "Alles eingekauft": "Tudo comprado",
+    "Einkaufsliste ist leer": "A lista de compras está vazia",
     "Alles gelesen": "Tudo lido",
     "Als beendet markieren": "Marcar como terminado",
     "Amtliche Warnung": "Aviso oficial",
@@ -1523,6 +1531,7 @@
     "Niederlage": "Derrota",
     "1 Raum": "1 divisão",
     "1 Licht an": "1 luz ligada",
+    "Weitere Räume": "Outras divisões",
     "Keine Räume": "Sem divisões",
     "Lampen-Modi": "Modos da lâmpada",
     "Lampen-Profil": "Perfil da lâmpada",
@@ -1576,6 +1585,7 @@
     "Umkreis": "Raio",
     "bis": "até",
     "Ø pro Tag": "Ø por dia",
+    "Stand": "às",
     "Heute bis": "Hoje até",
     "letzte 2 Stunden": "últimas 2 horas",
     "letzte 4 Stunden": "últimas 4 horas",
@@ -2695,6 +2705,9 @@
     "Keine Werte": "Sem valores",
     "Solaranteil am Verbrauch": "Parte solar do consumo",
     "Preise werden gesammelt": "A recolher preços",
+    "Keine Empfehlung möglich": "Sem recomendação possível",
+    "Die Preise hier ändern sich zu selten für eine Empfehlung zur Tageszeit.": "Os preços aqui mudam com muito pouca frequência para uma recomendação por hora do dia.",
+    "Preise zu selten": "Preços mudam raramente demais",
     "Warten lohnt sich nicht.": "Não compensa esperar.",
     "Claude sucht ein Rezept …": "O Claude procura uma receita …",
     "kaum Unterschied": "quase sem diferença",
@@ -2922,10 +2935,17 @@
     "Bald laden": "Carregar em breve",
     "Laden nicht nötig": "Não é preciso carregar",
     "Keine Ladesäule": "Nenhum carregador",
+    "Nächste Ladesäule": "Carregador mais próximo",
+    "Nächster Schnelllader": "Carregador rápido mais próximo",
     "Keine kostenlose Ladesäule": "Nenhum carregador gratuito",
     "Ladeleistung": "Potência de carregamento",
     "Ladesäulen gerade nicht abrufbar": "Carregadores indisponíveis de momento",
     "Ladesäulen in der Nähe": "Carregadores próximos",
+    "Nicht eingerichtet": "Não configurado",
+    "Kein Standort": "Sem localização",
+    "Keine in der Nähe": "Nenhum por perto",
+    "In Home Assistant ist kein Standort für Zuhause eingestellt": "Não há localização da casa definida no Home Assistant",
+    "Einstellen im Studio → Ladesäulen in der Nähe": "Configurar no Studio → Carregadores próximos",
     "im Umkreis": "no raio",
     "leer": "vazia",
     "voll": "cheia",
@@ -2961,7 +2981,7 @@
     "Lamellenstellung": "Lâminas",
     "Breaking": "Alteração importante",
     "● KI-Fehler": "● Erro de IA",
-    "Tippen für das Livebild": "Toque para ver a imagem em direto",
+    "Dashboard": "Painel",
     "Bildschirmschoner starten": "Iniciar proteção de ecrã",
     "Zusammen abspielen": "Reproduzir em conjunto",
     "Person erkannt": "Pessoa detetada",
@@ -3040,6 +3060,127 @@
     "Homeoffice": "Teletrabalho",
     "Noch keine Geräte": "Ainda sem dispositivos",
     "Für alle ausblenden": "Ocultar para todos",
+    "Kein Kraftstoff gewählt": "Nenhum combustível escolhido",
+    "Keine Preisquelle": "Sem fonte de preços",
+    "Einstellen im Studio → Tanken": "Configurar no Studio → Abastecer",
+    "Tankpreise": "Preços dos combustíveis",
+    "Akkus": "Baterias",
+    "Solaranlagen": "Sistemas solares",
+    "Fernbedienung": "Comando",
+    "Fernbedienung fehlt": "Comando em falta",
+    "Firemote": "Firemote",
+    "Firemote braucht ADB": "O Firemote precisa de ADB",
+    "Für die volle Fernbedienung die Integration Android Debug Bridge für dieses Gerät einrichten.": "Para o comando completo, configure a integração Android Debug Bridge para este dispositivo.",
+    "Volle Fernbedienung mit Firemote": "Comando completo com o Firemote",
+    "Die Karte Firemote aus HACS installieren, dann steht sie hier.": "Instale o cartão Firemote a partir do HACS e ele aparece aqui.",
+    "Nach oben": "Para cima",
+    "Nach unten": "Para baixo",
+    "Nach links": "Esquerda",
+    "Nach rechts": "Direita",
+    "Startseite": "Início",
+    "Wiedergabe/Pause": "Reproduzir/Pausa",
+    "Stummschalten": "Silenciar",
+    "Apps": "Aplicações",
+    "Zurück zu den Kameras": "Voltar às câmaras",
+    "Kamera antippen für das Livebild, woanders für das Dashboard": "Toque numa câmara para a imagem em direto, noutro sítio para o painel",
+    "Küchen-Timer": "Temporizador de cozinha",
+    "Kein Timer": "Sem temporizador",
+    "Nochmal": "De novo",
+    "OK": "OK",
+    "Dauer": "Duração",
+    "Timer": "Temporizador",
+    "Zypresse": "Cipreste",
+    "Sturm": "Tempestade",
+    "Eiche": "Carvalho",
+    "Götterbaum": "Ailanto",
+    "Weide": "Salgueiro",
+    "Pilzsporen": "Esporos de fungos",
+    "Ulme": "Ulmeiro",
+    "Edelkastanie": "Castanheiro",
+    "Olive": "Oliveira",
+    "Beifuß": "Artemísia",
+    "Erle": "Amieiro",
+    "Glatteis": "Gelo",
+    "keine": "nulo",
+    "stark": "alto",
+    "Linde": "Tília",
+    "mittel": "médio",
+    "Ampfer": "Azeda",
+    "Hasel": "Aveleira",
+    "Buche": "Faia",
+    "Ambrosia": "Ambrósia",
+    "Platane": "Plátano",
+    "Esche": "Freixo",
+    "Brennnessel": "Urtiga",
+    "Roggen": "Centeio",
+    "Pollenflug": "Pólen",
+    "Kälte": "Frio",
+    "Hitze": "Calor",
+    "Birke": "Bétula",
+    "gering": "baixo",
+    "Gräser": "Gramíneas",
+    "Wegerich": "Tanchagem",
+    "Reparaturen": "Reparações",
+    "1 Reparatur": "1 reparação",
+    "1 Reparatur offen": "1 reparação pendente",
+    "Reparatur": "Reparação",
+    "Textgröße": "Tamanho do texto",
+    "Größer": "Maior",
+    "Am größten": "O maior",
+    "Wetterstation": "Estação meteorológica",
+    "Windstille": "Calmo",
+    "Leiser Zug": "Aragem",
+    "Leichte Brise": "Brisa leve",
+    "Schwache Brise": "Brisa fraca",
+    "Mäßige Brise": "Brisa moderada",
+    "Frische Brise": "Brisa forte",
+    "Starker Wind": "Vento fresco",
+    "Steifer Wind": "Vento forte",
+    "Stürmischer Wind": "Ventania",
+    "Beaufort Sturm": "Ventania forte",
+    "Schwerer Sturm": "Tempestade",
+    "Orkanartiger Sturm": "Tempestade violenta",
+    "Orkan": "Furacão",
+    "Nord": "Norte",
+    "Nordost": "Nordeste",
+    "Ost": "Este",
+    "Südost": "Sudeste",
+    "Süd": "Sul",
+    "Südwest": "Sudoeste",
+    "West": "Oeste",
+    "Nordwest": "Noroeste",
+    "Kompass N": "N",
+    "Kompass NO": "NE",
+    "Kompass O": "E",
+    "Kompass SO": "SE",
+    "Kompass S": "S",
+    "Kompass SW": "SO",
+    "Kompass W": "O",
+    "Kompass NW": "NO",
+    "Windstill": "Sem vento",
+    "Böen": "Rajadas",
+    "Böen bis": "Rajadas até",
+    "Luftdruck fällt": "Pressão a descer",
+    "Luftdruck steigt": "Pressão a subir",
+    "Luftdruck gleichbleibend": "Pressão estável",
+    "Fällt seit 3 Std.": "A descer há 3 h",
+    "Steigt seit 3 Std.": "A subir há 3 h",
+    "Gleichbleibend": "Estável",
+    "Höchstwert heute": "Máximo de hoje",
+    "Es regnet": "Está a chover",
+    "Diese Stunde": "Esta hora",
+    "Verlauf · 24 Std.": "Histórico · 24 h",
+    "Verlauf Druck": "Pressão",
+    "Automatisch leeren": "Esvaziar automaticamente",
+    "Überschuss geht ins Netz": "O excedente vai para a rede",
+    "1 Tankstelle": "1 posto",
+    "Probleme": "Problemas",
+    "1 Update": "1 atualização",
+    "1 Hinweis": "1 aviso",
+    "1 Gerät offline": "1 dispositivo offline",
+    "Speicherplatz": "Espaço em disco",
+    "Prozessor": "Processador",
+    "Update": "Atualização",
     "Tage": "dias",
     "neue Folgen": "episódios novos",
     "1 neu": "1 novo",
@@ -3052,6 +3193,30 @@
     "Adaptives Licht fortsetzen": "Retomar a iluminação adaptativa"
   },
   "patterns": [
+    [
+      "^(\\d+) Reparaturen offen$",
+      "{1} reparações pendentes"
+    ],
+    [
+      "^(\\d+) Reparaturen$",
+      "{1} reparações"
+    ],
+    [
+      "^(\\d+) Räume saugen$",
+      "Aspirar {1} divisões"
+    ],
+    [
+      "^(.+) saugen$",
+      "Aspirar {=1}"
+    ],
+    [
+      "^(.+) und (.+) gesaugt$",
+      "Aspirado: {=1} e {=2}"
+    ],
+    [
+      "^(.+) gesaugt$",
+      "Aspirado: {=1}"
+    ],
     [
       "^(\\d+) Rauchmelder offline$",
       "{1} detetores de fumo offline"
@@ -3941,6 +4106,22 @@
       "faltam {1} s"
     ],
     [
+      "^noch (\\d+)[  ]Std\\.$",
+      "faltam {1} h"
+    ],
+    [
+      "^noch (\\d+)[  ]Std\\. (\\d+)[  ]Min\\.$",
+      "faltam {1} h {2} min"
+    ],
+    [
+      "^endet in (\\d+)[  ]Min\\.$",
+      "termina em {1} min"
+    ],
+    [
+      "^um (\\d{1,2}:\\d{2}.*)$",
+      "às {1}"
+    ],
+    [
       "^noch (\\d+)[  ]Min\\.$",
       "faltam {1} min"
     ],
@@ -4797,6 +4978,10 @@
       "{1} · a recolher preços"
     ],
     [
+      "^(Super E5|Super E10|Diesel) · Preise zu selten$",
+      "{1} · preços mudam raramente demais"
+    ],
+    [
       "^Die Empfehlung kommt, sobald genug Preise gesammelt sind, in etwa (\\d+) Tagen\\.$",
       "A recomendação chega quando houver preços suficientes, em cerca de {1} dias."
     ],
@@ -4859,6 +5044,22 @@
     [
       "^1 Tankstelle in (\\d+) km$",
       "1 posto em {1} km"
+    ],
+    [
+      "^Angefordert (\\d{1,2}:\\d{2}(?: [AP]M)?)(?: …)?$",
+      "Pedido {1} …"
+    ],
+    [
+      "^Abgerufen (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
+      "Obtido {1}"
+    ],
+    [
+      "^([\\d.,]+) Std\\. geheizt \\(7 T\\.\\)$",
+      "{1} h de aquecimento (7 d)"
+    ],
+    [
+      "^(\\d+) Tankstellen$",
+      "{1} postos"
     ],
     [
       "^(\\d[\\d.,]*) km · offen$",
@@ -5381,6 +5582,10 @@
       "a partir de {1} km"
     ],
     [
+      "^(\\d+) in der Nähe$",
+      "{1} por perto"
+    ],
+    [
       "^(\\d+) Ladesäulen$",
       "{1} carregadores"
     ],
@@ -5507,6 +5712,38 @@
     [
       "^Wetterwarnung: (.+)$",
       "Aviso meteorológico: {1}"
+    ],
+    [
+      "^(\\d+) Timer$",
+      "{1} temporizadores"
+    ],
+    [
+      "^(.+) ist fertig$",
+      "{=1} terminou"
+    ],
+    [
+      "^\\+(\\d+) Min\\.$",
+      "+{1} min"
+    ],
+    [
+      "^(.+), (\\d{1,2}:\\d{2}(?: [AP]M)?) bis (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
+      "{1}, das {=2} às {=3}"
+    ],
+    [
+      "^(\\d+) Updates$",
+      "{1} atualizações"
+    ],
+    [
+      "^(\\d+) Hinweise$",
+      "{1} avisos"
+    ],
+    [
+      "^(\\d+) Geräte offline$",
+      "{1} dispositivos offline"
+    ],
+    [
+      "^Batterien unter (.+)$",
+      "Baterias abaixo de {1}"
     ],
     [
       "^(\\d+) neu$",

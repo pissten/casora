@@ -5,15 +5,18 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { loadDayWord } from './lib/day_word.mjs';
+import { loadBasis } from './lib/local_env.mjs';
 
 globalThis.window = globalThis;
 loadDayWord(globalThis);
+loadBasis();
 // Sprache der Oberfläche fest (sonst gälte die des Rechners): Deutsch, für einzelne Prüfungen Englisch.
 let LANG = 'de';
 globalThis.document = { querySelector: (q) => (q === 'home-assistant' ? { hass: { locale: { language: LANG } } } : null) };
 globalThis.addEventListener = () => {};
 globalThis.customElements = { whenDefined: () => new Promise(() => {}), get: () => null };
 const src = (p) => fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
+new Function(fs.readFileSync(new URL('../../custom_components/casora/scripts/local/00-finder.js', import.meta.url), 'utf8'))();
 new Function(src('custom_components/casora/scripts/local/11-fussball.js'))();
 const K = window._casoraFootball;
 window._casoraUI = { hero: (o) => '<hero>' + o.value + '|' + (o.sub || '') + '</hero>', tokens: { ink: '#000', ink2: '#333', ink3: '#666', font: 'x' } };
@@ -325,6 +328,10 @@ assert.match(cfg.extra_styles, /"hero hero" "match match" "left right"/);
   const rows = areas.match(/"[^"]+"/g).map((r) => r.slice(1, -1));
   assert.ok(rows.indexOf('right') > -1 && rows.indexOf('right') < rows.indexOf('left'), 'phone: match/form before the table (#107), got ' + areas);
   assert.match(c3.extra_styles, /min-width: 761px\) \{ #container \{ grid-template-areas: "head head" "right left" !important/, 'desktop: match/form left, table right (same order as the phone)');
+  // Text size 130 %: the zoom doubles the middle column's share, so the names ("FC Nordhafen") were cut at three lines.
+  const mid = c3.custom_fields.right.card.extra_styles;
+  assert.match(mid, /\.cfb-mr\{grid-template-columns:minmax\(0,1fr\) calc\(120px \/ var\(--casora-tz,1\) \/ var\(--casora-tz,1\)\) minmax\(0,1fr\) !important/, 'middle column shrinks with the zoom');
+  assert.match(mid, /\.cfb-big\{font-size:calc\(clamp\(28px,4vw,36px\) \/ var\(--casora-tz,1\)\) !important/, 'time keeps its screen size');
 }
 assert.match(K.html('hero', S), /Platz 7\|Serie A · 14 Punkte/);
 assert.ok(!/TV/.test(K.html('match', S)), 'kein US-TV-Sender');
@@ -336,6 +343,14 @@ assert.match(tHtml, /data-cfb="full">Ganze Tabelle/);
 assert.match(tHtml, /data-z="down"/);
 const mHtml = K.html('match', S);
 assert.match(mHtml, /class="cfb-m"><div[^>]*><div[^>]*>Nächstes Spiel<span> · Serie A<\/span>/, 'Etikett im Spielkasten');
+{ // Text size 115/130 %: the match card wraps its label (it was cut at the card edge), team names wrap inside their column.
+  const mCss = mHtml.slice(0, mHtml.indexOf('<div class="cfb">'));
+  assert.match(mCss, /\.cfb-m\{[^}]*white-space:normal/, 'match card wraps its text');
+  assert.match(mCss, /\.cfb-m\{[^}]*overflow-wrap:anywhere/, 'match card breaks a long word instead of cutting it');
+  assert.match(mCss, /\.cfb-sd b\{[^}]*[;{]width:100%/, 'team name takes its whole column');
+  assert.match(mCss, /\.cfb-sd b\{[^}]*overflow-wrap:anywhere/, 'team name breaks inside its column');
+  assert.match(mCss, /\.cfb-sd b\{[^}]*-webkit-line-clamp:2/, 'team name stays at two lines');
+}
 assert.ok(mHtml.indexOf('Cagliari') < mHtml.indexOf('Juventus'), 'Auswärtsspiel: Gegner links (Heim)');
 assert.match(mHtml, /20:45/);
 assert.match(K.html('form', S), /cfb-res L" data-no-i18n>N/);

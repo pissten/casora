@@ -102,8 +102,7 @@
 
   /* Sensor → einheitliche Spieldaten. null, wenn es kein Team-Tracker-Sensor ist. */
   K.is = function (st) {
-    var a = st && st.attributes;
-    return !!(a && a.sport_path != null && 'team_abbr' in a && 'opponent_abbr' in a);
+    return window.casoraTeamTracker(null, st);
   };
   /* Team Tracker hängt das Elfmeterschießen an: „1(3)“. */
   var score = function (x) {
@@ -549,11 +548,11 @@
     var plate = soft ? '' : 'box-shadow:var(--casora-popup-plate-shadow, none);backdrop-filter:var(--casora-popup-plate-backdrop, none);-webkit-backdrop-filter:var(--casora-popup-plate-backdrop, none);';
     return '<style>'
       + '.cfb{font-family:' + T.font + ';text-align:left;color:' + T.ink + ';}'
-      + '.cfb-m{background:' + row + ';border-radius:calc(' + rad + ' + 4px);padding:18px 22px 20px;' + plate + '}'
+      + '.cfb-m{background:' + row + ';border-radius:calc(' + rad + ' + 4px);padding:18px 22px 20px;white-space:normal;overflow-wrap:anywhere;' + plate + '}'
       + '.cfb-mr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);align-items:start;gap:10px;}'
-      + '@media (min-width:761px){.cfb-mr{grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr);}}'
+      + '@media (min-width:761px){.cfb-mr{grid-template-columns:minmax(0,1fr) calc(200px / var(--casora-tz,1)) minmax(0,1fr);}}'
       + '.cfb-sd{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;text-align:center;}'
-      + '.cfb-sd b{font-size:15px;font-weight:600;line-height:1.2;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto;}'
+      + '.cfb-sd b{font-size:15px;font-weight:600;line-height:1.2;width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto;}'
       + '.cfb-sd small{font-size:12px;font-weight:500;color:' + T.ink3 + ';}'
       + '.cfb-cr{width:60px;height:60px;border-radius:50%;background:' + crestBg + ';display:grid;place-items:center;flex:none;box-shadow:0 0 0 1px var(--casora-football-crest-ring, rgba(58,50,43,0.06));}'
       + '.cfb-cr img{width:66%;height:66%;object-fit:contain;}'
@@ -813,30 +812,13 @@
   };
   /* Column of sections, as in the calendar popup; stageKeys: these sections stand in the v3 stage. */
   var colCard = function (keys, entityId, stageKeys) {
-    var colStyle = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
-      + ' border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;'
-      + ' -webkit-backdrop-filter: none !important; padding: 0 !important; cursor: default !important; overflow: visible !important; }'
-      + ' ha-card.disabled { pointer-events: auto !important; } ha-ripple { display: none !important; }'
-      + ' #container { background: transparent !important; }';
-    var cf = {}, cs = {};
-    keys.forEach(function (k) {
-      var inner = 'window._casoraFootball.sec(' + JSON.stringify(k) + ', entity)';
-      if (stageKeys && stageKeys.indexOf(k) > -1) inner = 'window._casoraFootball.stage(' + inner + ')';
-      cf[k] = '[[[ return window._casoraFootball ? ' + inner + ' : ""; ]]]';
-      cs[k] = [{ 'justify-self': 'stretch' }];
-    });
-    return {
-      type: 'custom:button-card', entity: entityId, triggers_update: [entityId],
-      tap_action: { action: 'none' }, show_icon: false, show_name: false, show_label: false, show_state: false,
-      card_mod: { style: colStyle }, extra_styles: window._casoraColGap ? window._casoraColGap(keys) : '',
-      styles: {
-        card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-        grid: [{ 'grid-template-areas': keys.map(function (k) { return '"' + k + '"'; }).join(' ') }, { 'grid-template-columns': 'minmax(0, 1fr)' },
-               { 'row-gap': 'var(--casora-popup-sec-gap, 18px)' }, { 'align-content': 'start' }],
-        custom_fields: cs,
+    return window._casoraColumn(keys, { entity: entityId, watch: [entityId], rowGap: 'var(--casora-popup-sec-gap, 18px)',
+      field: function (k) {
+        var inner = 'window._casoraFootball.sec(' + JSON.stringify(k) + ', entity)';
+        if (stageKeys && stageKeys.indexOf(k) > -1) inner = 'window._casoraFootball.stage(' + inner + ')';
+        return '[[[ return window._casoraFootball ? ' + inner + ' : ""; ]]]';
       },
-      custom_fields: cf,
-    };
+      style: function () { return [{ 'justify-self': 'stretch' }]; } });
   };
   K.popup = function (entity) {
     if (!entity) return { type: 'vertical-stack', cards: [] };
@@ -871,8 +853,9 @@
         },
         // head: the status line, lifted into the popup's head by the frame (§3).
         custom_fields: { head: fld('head'), left: { card: colCard(['table'], id, ['table']) }, right: { card: Object.assign(colCard(['match', 'form'], id), { extra_styles: (window._casoraColGap ? window._casoraColGap(['match', 'form']) : '')
-          /* Half the popup wide: a narrower middle so the team names keep their room. */
-          + ' @media (min-width:761px){.cfb-mr{grid-template-columns:minmax(0,1fr) 120px minmax(0,1fr) !important;}.cfb-sub span{display:block;}.cfb-sub span+span::before{content:none !important;}}' }) } },
+          /* Half the popup wide: a narrower middle so the team names keep their room. Text size (--casora-tz): the zoom
+             widens the middle and the names a second time, so the middle, the gap and the time shrink by it. */
+          + ' @media (min-width:761px){.cfb-mr{grid-template-columns:minmax(0,1fr) calc(120px / var(--casora-tz,1) / var(--casora-tz,1)) minmax(0,1fr) !important;gap:calc(10px / var(--casora-tz,1) / var(--casora-tz,1)) !important;}.cfb-big{font-size:calc(clamp(28px,4vw,36px) / var(--casora-tz,1)) !important;}.cfb-sub span{display:block;}.cfb-sub span+span::before{content:none !important;}}' }) } },
       };
     }
     return {

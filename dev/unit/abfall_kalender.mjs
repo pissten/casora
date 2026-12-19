@@ -3,12 +3,16 @@
 // Popup-Ausdruck der Vorlage casora_trash ausführen.  node dev/unit/abfall_kalender.mjs
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { loadBasis } from './lib/local_env.mjs';
+import { loadSaverClock } from './lib/core_clock.mjs';
 
 globalThis.window = globalThis;
+loadBasis();
 globalThis.document = { querySelector: () => null };
 globalThis.addEventListener = () => {};
 globalThis.setTimeout = () => 0;  // Mitternachts-/Nachzeichnen-Timer nicht abwarten
 const load = (p) => new Function(fs.readFileSync(new URL('../../custom_components/casora/scripts/local/' + p, import.meta.url), 'utf8'))();
+loadSaverClock(window);
 load('00-finder.js');
 load('06-kalender.js');
 // Popup-Bausteine (casora-core) nur so weit, wie das Abfall-Popup sie braucht.

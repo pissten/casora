@@ -7,6 +7,7 @@ Laufen alte Casora-Pakete noch, hören die Sensoren zusätzlich auf deren Events
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
@@ -47,6 +48,22 @@ def _cut(value: Any, n: int) -> str:
     return s if len(s) <= n else s[: n - 1].rstrip() + "…"
 
 
+# A clause of the recipe reason about the AI's own search (link, URL, web search) – process talk, not a reason
+# (owner 11.12.2026: „…; ein geprüfter Cookidoo-Link konnte nicht gefunden werden.“ stood under the idea).
+_SEARCH_TALK = re.compile(r"link|\burl\b|web.?such|web.?search|internetsuche", re.IGNORECASE)
+
+
+def _reason(value: Any) -> str:
+    """The recipe's reason without clauses about the search; unchanged when there is none."""
+    s = "" if value is None else str(value).strip()
+    parts = re.split(r"(?<=[.;!?])\s+", s)
+    keep = [p for p in parts if not _SEARCH_TALK.search(p)]
+    if len(keep) == len(parts):
+        return s
+    out = " ".join(keep).strip()
+    return re.sub(r"[;,:]$", ".", out)
+
+
 def _list(value: Any, n: int) -> list:
     return list(value or [])[:n] if isinstance(value, (list, tuple)) else []
 
@@ -72,6 +89,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     timers = hass.data[DOMAIN].get("timers")
     if timers:
         async_add_entities([TimerSensor(timers)])
+    vrooms = hass.data[DOMAIN].get("vacuum_rooms")
+    if vrooms:
+        async_add_entities([VacuumRoomsSensor(vrooms)])
 
     # Tanken: günstigster Preis je Auto/Kraftstoff (tanken.py), kommen und gehen mit der Einrichtung.
     tk = hass.data[DOMAIN].get("tanken")
@@ -172,6 +192,38 @@ class TimerSensor(SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"timers": {k: dict(v) for k, v in self.tracker.timers.items()}}
+
+
+class VacuumRoomsSensor(SensorEntity):
+    """Clean one room (vacuum_rooms.py): number of vacuums with rooms; attributes areas, active, runs
+    for window.casoraVacRooms (02-devices.js) and the bell."""
+
+    _attr_should_poll = False
+    _attr_unique_id = f"{DOMAIN}_vacuum_rooms"
+    _attr_has_entity_name = True
+    _attr_translation_key = "vacuum_rooms"
+    _attr_icon = "mdi:robot-vacuum"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _unrecorded_attributes = frozenset({"areas", "active", "runs"})
+
+    def __init__(self, tracker) -> None:
+        self.tracker = tracker
+        self.entity_id = "sensor.casora_vacuum_rooms"
+
+    async def async_added_to_hass(self) -> None:
+        self.tracker.listeners.append(self.async_write_ha_state)
+        self.async_on_remove(lambda: self.tracker.listeners.remove(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> int:
+        return len(self.tracker.areas)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        t = self.tracker
+        return {"areas": {k: list(v) for k, v in t.areas.items()},
+                "active": {k: dict(v) for k, v in t.active.items()},
+                "runs": {k: [dict(r) for r in v] for k, v in t.runs.items()}}
 
 
 class KiSensor(RestoreEntity, SensorEntity):
@@ -288,7 +340,7 @@ class KiSensor(RestoreEntity, SensorEntity):
             self._state = _cut(r.get("name") or self._state, 120)
             a["minuten"] = r.get("minutes")
             a["link"] = r.get("link", "")
-            a["warum"] = _cut(r.get("reason"), 300)
+            a["warum"] = _cut(_reason(r.get("reason")), 300)
             a["zutaten"] = _list(r.get("ingredients"), 10)
             a["erstellt"] = dt_util.now().isoformat()
         self._attrs = a

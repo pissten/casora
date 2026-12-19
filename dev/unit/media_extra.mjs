@@ -1,18 +1,22 @@
-// @deckt: custom_components/casora/scripts/local/47-media-extra.js#_casoraMediaGroup,_casoraCamTimeline,_casoraMediaExtra
+// @deckt: custom_components/casora/scripts/local/47-media-extra.js#_casoraMediaGroup,_casoraCamTimeline,_casoraMediaExtra custom_components/casora/scripts/casora-time.js#casoraUse12
 // Media popup grouping and the camera timeline (47-media-extra.js): which speakers can play together and how a row
 // joins/unjoins, that a player without grouping keeps its popup, which sensors feed a camera's timeline and how the
 // history answer becomes today's events. Also checks the test house (dev/casora_mock/medien.py).
 //   node dev/unit/media_extra.mjs
+// The fixtures write device clock times (06:00 on the axis): pin the zone so the test reads the same off CI.
+process.env.TZ = 'UTC';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
+import { loadSaverClock } from './lib/core_clock.mjs';
 
 // Arrays from the vm context are of another realm: compare as JSON.
 const J = (x) => JSON.parse(JSON.stringify(x));
 const deq = (a, b, m) => assert.deepEqual(J(a), J(b), m);
 const read = (p) => fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
-const win = {};
+let lang = 'de-DE';
+const win = loadSaverClock({ casoraLocale: () => lang });   // the real casoraUse12
 const box = { window: win, console, Date, Math, JSON, String, Number, Array, Object, isFinite, encodeURIComponent };
 vm.createContext(box);
 vm.runInContext(read('custom_components/casora/scripts/local/47-media-extra.js'), box);
@@ -205,6 +209,13 @@ assert.equal((out.match(/class="ctl-m /g) || []).length, 3);
 assert.ok(out.includes('Person erkannt') && out.includes('Aufnahmen'));
 assert.ok(!C.render({ list: ev }, 'camera.flur', ch, now).includes('Aufnahmen'));
 assert.ok(C.render({ list: null }, 'camera.garten', ch, now).includes('aria-busy'), 'loading: plate at full height');
+// #399: on a phone „Person erkannt 14:44 · gerade eben Aufnahmen ↗“ ran over the plate: the row's texts may shrink
+// (ellipsis, the time first), the link never does. Layout in the browser: r399b_camera_timeline_fit.
+const css = C.css(), rule = (sel) => (css.match(new RegExp('(?:^|[}\'])' + sel.replace(/[.]/g, '\\.') + '\\{([^}]*)\\}')) || [])[1] || '';
+assert.match(css, /\.ctl-w,\.ctl-t\{[^}]*min-width:0;[^}]*white-space:nowrap;[^}]*overflow:hidden;[^}]*text-overflow:ellipsis/, 'word and time truncate');
+assert.match(rule('.ctl-t'), /flex:0 1 auto/, 'the time gives way');
+assert.match(rule('.ctl-w'), /flex:none;max-width:55%/, 'the word only past 55 % of the row');
+assert.match(rule('.ctl-go'), /flex:none;white-space:nowrap/, 'the link stays whole');
 // Prüfrunde u07-03: no events and the camera offline → no reassuring tick „Heute keine Bewegung“.
 const rows0 = [];
 win._casoraUI = { label: (t) => '<b>' + t + '</b>', group: (r) => { rows0.push(...r); return 'G'; } };
@@ -221,6 +232,7 @@ const r12 = C.render({ list: ev }, 'camera.garten', { ...ch, locale: { time_form
 assert.ok(r12.includes('>6:00 AM<') && r12.includes('>12:00 AM<') && !r12.includes('>06:00<'), '12 h axis: ' + (r12.match(/<span style="left:[^>]*>[^<]*/g) || []).join(' | '));
 assert.ok(/class="ctl-t">\d{1,2}:\d\d [AP]M · /.test(r12), '12 h readout');
 assert.ok(C.render({ list: ev }, 'camera.garten', { ...ch, locale: { time_format: 'language', language: 'de' } }, now).includes('>06:00<'), 'German HA user: 24 h');
+lang = 'en-US';
 assert.ok(C.render({ list: ev }, 'camera.garten', { ...ch, locale: { time_format: 'language', language: 'en' } }, now).includes('>6:00 AM<'), 'English HA user: 12 h');
 
 // ── Test house: the media popup and the camera popup have something to show ────────────────────────────

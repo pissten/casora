@@ -22,6 +22,7 @@ from .preload import async_set_preload, async_unload_preload
 from .theme import async_setup_theme, async_unload_theme, remove_old_theme_file
 from .lueften_push import async_start as async_start_lueften_push
 from .update_push import async_start as async_start_update_push
+from .hazard_push import async_start as async_start_hazard_push
 from .raumklima import async_start as async_start_raumklima
 from .settings import async_setup_settings
 from .kachelart import async_setup_kachelart
@@ -48,6 +49,7 @@ from .room_icons import CasoraRoomIconsView
 from .templates import CasoraTemplatesView
 from .const import (
     ASSETS_DIR,
+    CORE_PARTS,
     DOMAIN,
     PANEL_ICON,
     PANEL_TITLE,
@@ -115,6 +117,12 @@ async def _sync_script_resources(hass: HomeAssistant, scripts_dir: str, keep_hem
             path = os.path.join(scripts_dir, n)
             if os.path.isfile(path):
                 found[n] = int(os.path.getmtime(path))
+        # casora-core.js imports its parts (CORE_PARTS) with its own ?v=: count them in.
+        if "casora-core.js" in found:
+            for n in CORE_PARTS:
+                path = os.path.join(scripts_dir, n)
+                if os.path.isfile(path):
+                    found["casora-core.js"] = max(found["casora-core.js"], int(os.path.getmtime(path)))
         # casora-i18n.js fetches its language files (scripts/i18n/*.json) with its own ?v=: count them in.
         i18n_dir = os.path.join(scripts_dir, I18N_DIR)
         if I18N_SCRIPT in found and os.path.isdir(i18n_dir):
@@ -393,6 +401,11 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data[DOMAIN]["timers"] = timers = TimerTracker(hass)
     await timers.async_start()
+    # Clean one room: which vacuum maps which HA area, which rooms it cleans now (vacuum_rooms.py).
+    from .vacuum_rooms import RoomCleanTracker
+
+    hass.data[DOMAIN]["vacuum_rooms"] = vrooms = RoomCleanTracker(hass)
+    await vrooms.async_start()
     # Tanken im Auto-Popup (tanken.py): Sensoren je Auto/Kraftstoff, Abruf nur mit Einrichtung.
     from .tanken import async_setup_tanken
 
@@ -420,15 +433,17 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # Push bei neuen Casora-Versionen (update_push.py) – erst jetzt steht fest, ob HACS Casora verwaltet.
     hass.data[DOMAIN]["update_push"] = await async_start_update_push(hass, entry)
+    # Critical push when a smoke, gas, CO or water detector or an alarm panel goes off (hazard_push.py, #377).
+    hass.data[DOMAIN]["hazard_push"] = await async_start_hazard_push(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_options_changed))
     hass.data[DOMAIN]["options_seen"] = dict(entry.options)
 
     return True
 
 
-# Options read at run time (lueften_push.py and update_push.py read entry.options on every check,
+# Options read at run time (lueften_push.py, update_push.py and hazard_push.py read entry.options on every check,
 # ki.ai_models the typed model names on every call): saving them needs no reload of the integration.
-LIVE_OPTIONS = frozenset({"lueften_push", "lueften_personen", "update_push", "ai_task_models"})
+LIVE_OPTIONS = frozenset({"lueften_push", "lueften_personen", "update_push", "gefahr_push", "ai_task_models"})
 
 
 def live_only(old: dict, new: dict) -> bool:
@@ -515,9 +530,15 @@ async def _async_teardown(hass: HomeAssistant, entry: ConfigEntry, *, remove_pan
     timers = hass.data.get(DOMAIN, {}).pop("timers", None)
     if timers:
         timers.stop()
+    vrooms = hass.data.get(DOMAIN, {}).pop("vacuum_rooms", None)
+    if vrooms:
+        vrooms.stop()
     upush = hass.data.get(DOMAIN, {}).pop("update_push", None)
     if upush:
         upush.stop()
+    hpush = hass.data.get(DOMAIN, {}).pop("hazard_push", None)
+    if hpush:
+        hpush.stop()
     tk = hass.data.get(DOMAIN, {}).pop("tanken", None)
     if tk:
         tk.stop()

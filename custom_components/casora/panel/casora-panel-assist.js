@@ -202,13 +202,25 @@
       }
       if (used.has(entity)) return;
       const room = roomOfArea(areaOf(entity));
-      // Dasselbe Gerät doppelt (z. B. Hersteller-Integration + WashData): nur einmal.
-      // Bei Wäschegeräten gewinnt die bessere Quelle (Rang 0 = Hersteller, 1 = WashData).
+      // One physical device through two integrations (maker integration + WashData, no area): only once, the better
+      // source wins (rank 0 = maker, 1 = WashData). Only when the ranks differ; equal ranks are two real devices
+      // that merely share a name (e.g. speakers named after the room) and both stay.
       const rank = lc ? lc.rank : dw ? dw.rank : 9;
-      const dup = out.findIndex((x) => x.type === type && norm(x.name) === norm(name) && x.area === ((A[areaOf(entity)] || {}).name || null));
+      const dup = out.findIndex((x) => x.type === type && x.rank !== rank && norm(x.name) === norm(name) && x.area === ((A[areaOf(entity)] || {}).name || null));
       if (dup >= 0 && !(out[dup].rank > rank)) return;
       if (dup >= 0) out.splice(dup, 1);
       out.push({ id, device: id, name, room: room ? room.name : null, area: (A[areaOf(entity)] || {}).name || null, type, entity, reason, rank });
+    });
+    // Weather stations: sensors only, often modules behind a base – found by what they measure (wind or rain together
+    // with the outdoor air, casoraWeatherStationFind), one tile per station while none of its tiles is there.
+    const WF = window.casoraWeatherStationFind;
+    if (WF && typeIds.has("casora_weather_station")) WF.all(hass).forEach((s) => {
+      const d = D[s.device] || {}, e = (hass.entities || {})[s.anchor] || {}, aid = e.area_id || d.area_id, r = roomOfArea(aid);
+      // Already there, also when the tile stands on another sensor of the same station.
+      const R = hass.entities || {}, there = /casora_weather_station/.test(JSON.stringify(rooms)) && [...used].some((x) => R[x] && s.devices.indexOf(R[x].device_id) >= 0);
+      if (d.disabled_by || there || used.has(s.anchor)) return;
+      out.push({ id: s.device, device: s.device, name: devName(d), room: r ? r.name : null, area: (A[aid] || {}).name || null,
+        type: "casora_weather_station", entity: s.anchor, reason: "key", rank: 9 });
     });
     // Fußball: Team-Tracker-Sensoren haben kein Gerät – je Team eine Fußball-Kachel, vorgeschlagen für die
     // Startseite („Zuhause“). Erkannt an der Integration, sonst an den Attributen des Sensors.
@@ -217,21 +229,22 @@
       const home = rooms.find((r) => r.path === "home") || rooms[0] || null;
       Object.keys(S).filter((eid) => /^sensor\./.test(eid)).sort().forEach((eid) => {
         const r = R[eid] || {}, a = (S[eid] || {}).attributes || {};
-        const tt = r.platform === "teamtracker" || (a.sport_path != null && "team_abbr" in a && "opponent_abbr" in a);
-        if (!tt || r.hidden || r.disabled_by || used.has(eid) || r.device_id) return;
+        if (!(window.casoraTeamTracker && window.casoraTeamTracker(r, S[eid])) || r.hidden || r.disabled_by || used.has(eid) || r.device_id) return;
         out.push({ id: eid, device: null, name: a.friendly_name || eid, room: home ? home.name : null, area: null,
           type: "casora_football", entity: eid, reason: "key", rank: 9 });
       });
     }
-    // Pulse: eine Kachel fürs ganze Haus auf der Startseite, solange noch keine Pulse-Kachel da ist.
-    // Hauptentität ist Pulses Sensor „Probleme“ (Integration + translation_key, nicht die Entity-ID).
-    if (typeIds.has("casora_pulse") && !JSON.stringify(rooms).includes("casora_pulse")) {
+    // Pulse: one tile for the whole house on Home, while there is no Pulse tile yet and the Pulse card counts Pulse as
+    // installed (casoraPulseInstalled). The main entity is Pulse's "Problems" sensor (integration + translation_key,
+    // not the entity id); without it empty ("Automatic").
+    if (typeIds.has("casora_pulse") && window.casoraPulseInstalled && window.casoraPulseInstalled(hass)
+      && !JSON.stringify(rooms).includes("casora_pulse")) {
       const R = hass.entities || {}, S = hass.states || {};
       const eid = Object.keys(R).sort().find((id) => R[id] && R[id].platform === "pulse" && R[id].translation_key === "problems" && S[id]);
-      if (eid && !used.has(eid)) {
+      if (!eid || !used.has(eid)) {
         const home = rooms.find((r) => r.path === "home") || rooms[0] || null;
-        out.push({ id: eid, device: null, name: "Pulse", room: home ? home.name : null, area: null,
-          type: "casora_pulse", entity: eid, reason: "key", rank: 9 });
+        out.push({ id: eid || "casora_pulse", device: null, name: "Pulse", room: home ? home.name : null, area: null,
+          type: "casora_pulse", entity: eid || "", reason: "key", rank: 9 });
       }
     }
     // Solar-Tipp und Raumklima kommen nicht von selbst dazu – nur über „Kachel hinzufügen“.
@@ -258,6 +271,7 @@
     media: ["fernseher", "tv", "lautsprecher", "homepod", "sonos", "speaker", "musik"],
     casora_camera: ["kamera", "camera", "klingel", "doorbell"],
     fan: ["ventilator", "fan"],
+    casora_weather_station: ["wetterstation", "wetter", "windmesser", "regenmesser", "weather", "station"],
   };
   const PURIFIER = ["luftreiniger", "purifier", "luft"];
   // Füllwörter zählen nicht („den“ steckt sonst in „Fussbodenheizung“).

@@ -652,11 +652,6 @@
     var sp = m.mode === 'outdoor' ? { left: ['out'], right: [] } : m.mode === 'empty' ? { left: ['empty'], right: [] }
       : (window._casoraSplit ? window._casoraSplit('vent', ['rooms'], ['out', 'coach']) : { left: ['rooms'], right: ['out', 'coach'] });
     var oneCol = !sp.right.length;
-    var colStyle = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
-      + ' border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;'
-      + ' -webkit-backdrop-filter: none !important; padding: 0 !important; cursor: default !important; overflow: visible !important; }'
-      + ' ha-card.disabled { pointer-events: auto !important; } ha-ripple { display: none !important; }'
-      + ' #container { background: transparent !important; }';
     var wrapperStyle = [
       ':host { --ha-card-box-shadow: none !important; --button-card-box-shadow: none !important; --button-card-box-shadow-hover: none !important; overflow: visible !important; }',
       'ha-card { background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; cursor: default !important; overflow: visible !important; }',
@@ -668,20 +663,7 @@
       '#container { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }',
     ].join('\n');
     var makeCol = function (keys) {
-      var cf = {}, cs = {};
-      keys.forEach(function (k) { cf[k] = sec(k); cs[k] = [{ 'justify-self': 'stretch' }]; });
-      return {
-        type: 'custom:button-card', entity: entity.entity_id, triggers_update: watch,
-        tap_action: { action: 'none' }, show_icon: false, show_name: false, show_label: false, show_state: false,
-        card_mod: { style: colStyle }, extra_styles: window._casoraColGap ? window._casoraColGap(keys) : '',
-        styles: {
-          card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-          grid: [{ 'grid-template-areas': keys.map(function (k) { return '"' + k + '"'; }).join(' ') }, { 'grid-template-columns': 'minmax(0, 1fr)' },
-                 { 'row-gap': '0' }, { 'align-content': 'start' }],
-          custom_fields: cs,
-        },
-        custom_fields: cf,
-      };
+      return window._casoraColumn(keys, { entity: entity.entity_id, watch: watch, field: sec, style: function () { return [{ 'justify-self': 'stretch' }]; } });
     };
     return {
       type: 'custom:button-card', entity: entity.entity_id, triggers_update: watch,
@@ -732,28 +714,17 @@ window._casoraStdLayout = function (ui, o) {
     if (plan.one) { L = L.concat(R); R = []; }
     else if (plan.k) { L = L.concat(R.slice(0, plan.k)); R = R.slice(plan.k); }
   }
-  var pick = function (src, keys) { var r = {}; keys.forEach(function (k) { if (src[k] !== undefined) r[k] = src[k]; }); return r; };
   var colStyle = ':host { --ha-card-box-shadow: none !important; --button-card-box-shadow: none !important; --button-card-box-shadow-hover: none !important; overflow: visible !important; }'
     + '\nha-card { background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; cursor: default !important; overflow: visible !important; will-change: auto !important; pointer-events: auto !important; }'
     + '\nha-card::before, ha-card::after, #container::before, #container::after { display: none !important; }'
     + '\nha-card:hover { box-shadow: none !important; }\nha-ripple { display: none !important; }';
   var col = function (keys) {
-    var cs = pick(st, keys);
-    keys.forEach(function (k) { if (!cs[k]) cs[k] = [{ 'justify-self': 'stretch' }]; });
-    return {
-      type: 'custom:button-card', entity: ui.entity, triggers_update: ui.triggers_update, variables: ui.variables,
-      tap_action: { action: 'none' }, hold_action: { action: 'none' },
-      show_icon: false, show_name: false, show_label: false, show_state: false,
-      card_mod: { style: colStyle },
-      extra_styles: (window._casoraColGap ? window._casoraColGap(keys) : '') + (ui.extra_styles_col || ''),
-      styles: {
-        card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-        grid: [{ 'grid-template-areas': keys.map(function (k) { return '"' + k + '"'; }).join(' ') },
-               { 'grid-template-columns': 'minmax(0, 1fr)' }, { 'row-gap': '0' }, { 'align-content': 'start' }],
-        custom_fields: cs,
-      },
-      custom_fields: pick(f, keys),
-    };
+    var card = window._casoraColumn(keys, { entity: ui.entity, watch: ui.triggers_update, extra: ui.extra_styles_col,
+      field: function (k) { return f[k]; }, style: function (k) { return st[k] || [{ 'justify-self': 'stretch' }]; } });
+    card.variables = ui.variables;
+    card.hold_action = { action: 'none' };
+    card.card_mod = { style: colStyle };
+    return card;
   };
   var outF = {}, outS = {}, narrow = [], wide = [];
   var center = o.center || [];
@@ -986,10 +957,11 @@ window._hpMultiTap = function (ev, kind) {
     root.querySelectorAll('*').forEach(function (n) { if (n.shadowRoot) deep(n.shadowRoot, out); });
     return out;
   };
-  var measure = function () {
+  // from: where to search (the open popup, as the timers of wrapOpen pass it). Without it the whole page, as before.
+  var measure = function (from) {
     if (window.innerWidth <= 760) return;
     var ha = document.querySelector('home-assistant');
-    var list = deep(document.body, []).concat(deep(ha && ha.shadowRoot, []));
+    var list = from ? deep(from, []) : deep(document.body, []).concat(deep(ha && ha.shadowRoot, []));
     var changed = false;
     list.forEach(function (st) {
       var re = /\/\*hs:([^:]+):([^*]+)\*\//g, mm;
@@ -1024,7 +996,8 @@ window._hpMultiTap = function (ev, kind) {
     var o = P.open;
     P.open = function () {
       var r = o.apply(this, arguments);
-      [1200, 3000, 6000].forEach(function (t) { setTimeout(measure, t); });
+      // Searched from the popup; one that closed meanwhile has nothing left to measure.
+      [1200, 3000, 6000].forEach(function (t) { setTimeout(function () { var s = window.casoraPopup.surface; if (s) measure(s); }, t); });
       return r;
     };
     P._hsWrapped = true;

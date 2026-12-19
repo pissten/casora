@@ -128,6 +128,7 @@
     "gestern": "yesterday",
     "morgen": "tomorrow",
     "jetzt": "now",
+    "beginnt jetzt": "starting now",
     "gerade eben": "just now",
     "Gerade eben": "Just now",
     "ganztägig": "all day",
@@ -148,6 +149,9 @@
     "Aktivität": "Activity",
     "Akku": "Battery",
     "Akku schwach": "Battery low",
+    "Tablet-Akku schwach": "Tablet battery low",
+    "Tablet-Akku fast leer": "Tablet battery almost empty",
+    "Dieses Wandtablet laden": "Charge this wall tablet",
     "Akku verbraucht": "Battery depleted",
     "Akku & Strom": "Battery & Power",
     "Akku Lecksensor": "Leak sensor battery",
@@ -211,6 +215,7 @@
     "CO₂ hoch – Fenster öffnen": "CO₂ high – open a window",
     "Claude schaut sich das Bild an …": "Claude is looking at the image…",
     "Cookidoo-App öffnen": "Open Cookidoo app",
+    "Rezept in Cookidoo öffnen": "Open recipe in Cookidoo",
     "Apple Music öffnen": "Open Apple Music",
     "Dock-Fehler": "Dock error",
     "Dosiermenge je Stoß": "Dose per pulse",
@@ -666,6 +671,8 @@
     "Die Auswertung startet mit der Heizsaison: Sobald geheizt wird, prüft Claude jeden Montag Heizdauer, Raumtemperaturen, Heizen bei offenem Fenster und den Heizkörper im Bad.": "The review starts with the heating season: once the heating runs, Claude checks heating time, room temperatures, heating with open windows and the bathroom radiator every Monday.",
     "Gesichert": "Secured",
     "Sicher": "Secure",
+    "Unsicher": "Unsafe",
+    "Manipuliert": "Tampered",
     "Braucht Aufmerksamkeit": "Needs attention",
     "Nicht gesichert": "Not secure",
     "Fortschritt": "Progress",
@@ -993,6 +1000,7 @@
     "Alarm deaktiviert": "Alarm disarmed",
     "Alles aktuell": "All up to date",
     "Alles eingekauft": "All bought",
+    "Einkaufsliste ist leer": "Shopping list is empty",
     "Alles gelesen": "All read",
     "Als beendet markieren": "Mark as finished",
     "Amtliche Warnung": "Official warning",
@@ -1523,6 +1531,7 @@
     "Niederlage": "Loss",
     "1 Raum": "1 room",
     "1 Licht an": "1 light on",
+    "Weitere Räume": "Other rooms",
     "Keine Räume": "No rooms",
     "Lampen-Modi": "Light modes",
     "Lampen-Profil": "Light profile",
@@ -1576,6 +1585,7 @@
     "Umkreis": "Radius",
     "bis": "to",
     "Ø pro Tag": "Ø per day",
+    "Stand": "as of",
     "Heute bis": "Today until",
     "letzte 2 Stunden": "last 2 hours",
     "letzte 4 Stunden": "last 4 hours",
@@ -2677,6 +2687,9 @@
     "Keine Werte": "No values",
     "Solaranteil am Verbrauch": "Solar share of consumption",
     "Preise werden gesammelt": "Collecting prices",
+    "Keine Empfehlung möglich": "No recommendation possible",
+    "Die Preise hier ändern sich zu selten für eine Empfehlung zur Tageszeit.": "Prices here change too rarely for a time-of-day recommendation.",
+    "Preise zu selten": "Prices change too rarely",
     "Warten lohnt sich nicht.": "Waiting is not worth it.",
     "Claude sucht ein Rezept …": "Claude is looking for a recipe …",
     "kaum Unterschied": "hardly any difference",
@@ -2904,10 +2917,17 @@
     "Bald laden": "Charge soon",
     "Laden nicht nötig": "No need to charge",
     "Keine Ladesäule": "No charger",
+    "Nächste Ladesäule": "Nearest charger",
+    "Nächster Schnelllader": "Nearest fast charger",
     "Keine kostenlose Ladesäule": "No free charger",
     "Ladeleistung": "Charging power",
     "Ladesäulen gerade nicht abrufbar": "Chargers not available right now",
     "Ladesäulen in der Nähe": "Chargers nearby",
+    "Nicht eingerichtet": "Not set up",
+    "Kein Standort": "No location",
+    "Keine in der Nähe": "None nearby",
+    "In Home Assistant ist kein Standort für Zuhause eingestellt": "No home location is set in Home Assistant",
+    "Einstellen im Studio → Ladesäulen in der Nähe": "Set up in Studio → Chargers nearby",
     "im Umkreis": "within the radius",
     "leer": "empty",
     "voll": "full",
@@ -2943,7 +2963,7 @@
     "Lamellenstellung": "Slats",
     "Breaking": "Breaking change",
     "● KI-Fehler": "● AI error",
-    "Tippen für das Livebild": "Tap for the live picture",
+    "Dashboard": "Dashboard",
     "Bildschirmschoner starten": "Start screensaver",
     "Zusammen abspielen": "Play together",
     "Person erkannt": "Person detected",
@@ -3022,6 +3042,127 @@
     "Homeoffice": "Home office",
     "Noch keine Geräte": "No devices yet",
     "Für alle ausblenden": "Hide for everyone",
+    "Kein Kraftstoff gewählt": "No fuel chosen",
+    "Keine Preisquelle": "No fuel price source",
+    "Einstellen im Studio → Tanken": "Set up in Studio → Fuel prices",
+    "Tankpreise": "Fuel prices",
+    "Akkus": "Batteries",
+    "Solaranlagen": "Solar systems",
+    "Fernbedienung": "Remote",
+    "Fernbedienung fehlt": "Remote missing",
+    "Firemote": "Firemote",
+    "Firemote braucht ADB": "Firemote needs ADB",
+    "Für die volle Fernbedienung die Integration Android Debug Bridge für dieses Gerät einrichten.": "For the full remote, set up the Android Debug Bridge integration for this device.",
+    "Volle Fernbedienung mit Firemote": "Full remote with Firemote",
+    "Die Karte Firemote aus HACS installieren, dann steht sie hier.": "Install the Firemote card from HACS and it shows here.",
+    "Nach oben": "Up",
+    "Nach unten": "Down",
+    "Nach links": "Left",
+    "Nach rechts": "Right",
+    "Startseite": "Home",
+    "Wiedergabe/Pause": "Play/Pause",
+    "Stummschalten": "Mute",
+    "Apps": "Apps",
+    "Zurück zu den Kameras": "Back to the cameras",
+    "Kamera antippen für das Livebild, woanders für das Dashboard": "Tap a camera for the live picture, anywhere else for the dashboard",
+    "Küchen-Timer": "Kitchen timer",
+    "Kein Timer": "No timer",
+    "Nochmal": "Again",
+    "OK": "OK",
+    "Dauer": "Duration",
+    "Timer": "Timer",
+    "Zypresse": "Cypress",
+    "Sturm": "Storm",
+    "Eiche": "Oak",
+    "Götterbaum": "Tree of heaven",
+    "Weide": "Willow",
+    "Pilzsporen": "Fungal spores",
+    "Ulme": "Elm",
+    "Edelkastanie": "Sweet chestnut",
+    "Olive": "Olive",
+    "Beifuß": "Mugwort",
+    "Erle": "Alder",
+    "Glatteis": "Black ice",
+    "keine": "none",
+    "stark": "high",
+    "Linde": "Linden",
+    "mittel": "moderate",
+    "Ampfer": "Dock",
+    "Hasel": "Hazel",
+    "Buche": "Beech",
+    "Ambrosia": "Ragweed",
+    "Platane": "Plane tree",
+    "Esche": "Ash",
+    "Brennnessel": "Nettle",
+    "Roggen": "Rye",
+    "Pollenflug": "Pollen",
+    "Kälte": "Cold",
+    "Hitze": "Heat",
+    "Birke": "Birch",
+    "gering": "low",
+    "Gräser": "Grasses",
+    "Wegerich": "Plantain",
+    "Reparaturen": "Repairs",
+    "1 Reparatur": "1 repair",
+    "1 Reparatur offen": "1 repair open",
+    "Reparatur": "Repair",
+    "Textgröße": "Text size",
+    "Größer": "Larger",
+    "Am größten": "Largest",
+    "Wetterstation": "Weather station",
+    "Windstille": "Calm",
+    "Leiser Zug": "Light air",
+    "Leichte Brise": "Light breeze",
+    "Schwache Brise": "Gentle breeze",
+    "Mäßige Brise": "Moderate breeze",
+    "Frische Brise": "Fresh breeze",
+    "Starker Wind": "Strong breeze",
+    "Steifer Wind": "Near gale",
+    "Stürmischer Wind": "Gale",
+    "Beaufort Sturm": "Strong gale",
+    "Schwerer Sturm": "Storm",
+    "Orkanartiger Sturm": "Violent storm",
+    "Orkan": "Hurricane",
+    "Nord": "North",
+    "Nordost": "Northeast",
+    "Ost": "East",
+    "Südost": "Southeast",
+    "Süd": "South",
+    "Südwest": "Southwest",
+    "West": "West",
+    "Nordwest": "Northwest",
+    "Kompass N": "N",
+    "Kompass NO": "NE",
+    "Kompass O": "E",
+    "Kompass SO": "SE",
+    "Kompass S": "S",
+    "Kompass SW": "SW",
+    "Kompass W": "W",
+    "Kompass NW": "NW",
+    "Windstill": "Calm",
+    "Böen": "Gusts",
+    "Böen bis": "Gusts to",
+    "Luftdruck fällt": "Pressure falling",
+    "Luftdruck steigt": "Pressure rising",
+    "Luftdruck gleichbleibend": "Pressure steady",
+    "Fällt seit 3 Std.": "Falling for 3 h",
+    "Steigt seit 3 Std.": "Rising for 3 h",
+    "Gleichbleibend": "Steady",
+    "Höchstwert heute": "Highest today",
+    "Es regnet": "It's raining",
+    "Diese Stunde": "This hour",
+    "Verlauf · 24 Std.": "History · 24 h",
+    "Verlauf Druck": "Pressure",
+    "Automatisch leeren": "Empty automatically",
+    "Überschuss geht ins Netz": "Surplus goes to the grid",
+    "1 Tankstelle": "1 station",
+    "Probleme": "Problems",
+    "1 Update": "1 update",
+    "1 Hinweis": "1 notice",
+    "1 Gerät offline": "1 device offline",
+    "Speicherplatz": "Disk space",
+    "Prozessor": "Processor",
+    "Update": "Update",
     "Tage": "days",
     "neue Folgen": "new episodes",
     "1 neu": "1 new",
@@ -3034,6 +3175,30 @@
     "Adaptives Licht fortsetzen": "Resume adaptive lighting"
   },
   "patterns": [
+    [
+      "^(\\d+) Reparaturen offen$",
+      "{1} repairs open"
+    ],
+    [
+      "^(\\d+) Reparaturen$",
+      "{1} repairs"
+    ],
+    [
+      "^(\\d+) Räume saugen$",
+      "Vacuum {1} rooms"
+    ],
+    [
+      "^(.+) saugen$",
+      "Vacuum {=1}"
+    ],
+    [
+      "^(.+) und (.+) gesaugt$",
+      "{=1} and {=2} vacuumed"
+    ],
+    [
+      "^(.+) gesaugt$",
+      "{=1} vacuumed"
+    ],
     [
       "^(\\d+) Rauchmelder offline$",
       "{1} smoke detectors offline"
@@ -3923,6 +4088,22 @@
       "{1} s left"
     ],
     [
+      "^noch (\\d+)[  ]Std\\.$",
+      "{1} h left"
+    ],
+    [
+      "^noch (\\d+)[  ]Std\\. (\\d+)[  ]Min\\.$",
+      "{1} h {2} min left"
+    ],
+    [
+      "^endet in (\\d+)[  ]Min\\.$",
+      "ends in {1} min"
+    ],
+    [
+      "^um (\\d{1,2}:\\d{2}.*)$",
+      "at {1}"
+    ],
+    [
       "^noch (\\d+)[  ]Min\\.$",
       "{1} min left"
     ],
@@ -4779,6 +4960,10 @@
       "{1} · collecting prices"
     ],
     [
+      "^(Super E5|Super E10|Diesel) · Preise zu selten$",
+      "{1} · prices change too rarely"
+    ],
+    [
       "^Die Empfehlung kommt, sobald genug Preise gesammelt sind, in etwa (\\d+) Tagen\\.$",
       "The recommendation comes once enough prices are collected, in about {1} days."
     ],
@@ -4841,6 +5026,22 @@
     [
       "^1 Tankstelle in (\\d+) km$",
       "1 station within {1} km"
+    ],
+    [
+      "^Angefordert (\\d{1,2}:\\d{2}(?: [AP]M)?)(?: …)?$",
+      "Requested {1} …"
+    ],
+    [
+      "^Abgerufen (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
+      "Fetched {1}"
+    ],
+    [
+      "^([\\d.,]+) Std\\. geheizt \\(7 T\\.\\)$",
+      "{1} h heated (7 d)"
+    ],
+    [
+      "^(\\d+) Tankstellen$",
+      "{1} stations"
     ],
     [
       "^(\\d[\\d.,]*) km · offen$",
@@ -5363,6 +5564,10 @@
       "from {1} km"
     ],
     [
+      "^(\\d+) in der Nähe$",
+      "{1} nearby"
+    ],
+    [
       "^(\\d+) Ladesäulen$",
       "{1} chargers"
     ],
@@ -5489,6 +5694,38 @@
     [
       "^Wetterwarnung: (.+)$",
       "Weather warning: {1}"
+    ],
+    [
+      "^(\\d+) Timer$",
+      "{1} timers"
+    ],
+    [
+      "^(.+) ist fertig$",
+      "{=1} is done"
+    ],
+    [
+      "^\\+(\\d+) Min\\.$",
+      "+{1} min"
+    ],
+    [
+      "^(.+), (\\d{1,2}:\\d{2}(?: [AP]M)?) bis (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
+      "{1}, {=2} to {=3}"
+    ],
+    [
+      "^(\\d+) Updates$",
+      "{1} updates"
+    ],
+    [
+      "^(\\d+) Hinweise$",
+      "{1} notices"
+    ],
+    [
+      "^(\\d+) Geräte offline$",
+      "{1} devices offline"
+    ],
+    [
+      "^Batterien unter (.+)$",
+      "Batteries under {1}"
     ],
     [
       "^(\\d+) neu$",

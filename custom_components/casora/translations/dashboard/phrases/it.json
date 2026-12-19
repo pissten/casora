@@ -128,6 +128,7 @@
     "gestern": "ieri",
     "morgen": "domani",
     "jetzt": "ora",
+    "beginnt jetzt": "inizia ora",
     "gerade eben": "proprio ora",
     "Gerade eben": "Proprio ora",
     "ganztägig": "tutto il giorno",
@@ -148,6 +149,9 @@
     "Aktivität": "Attività",
     "Akku": "Batteria",
     "Akku schwach": "Batteria scarica",
+    "Tablet-Akku schwach": "Batteria del tablet scarica",
+    "Tablet-Akku fast leer": "Batteria del tablet quasi vuota",
+    "Dieses Wandtablet laden": "Ricarica questo tablet a parete",
     "Akku verbraucht": "Batteria esaurita",
     "Akku & Strom": "Batteria e corrente",
     "Akku Lecksensor": "Batteria sensore perdite",
@@ -211,6 +215,7 @@
     "CO₂ hoch – Fenster öffnen": "CO₂ alta – apri una finestra",
     "Claude schaut sich das Bild an …": "Claude sta guardando l'immagine…",
     "Cookidoo-App öffnen": "Apri l'app Cookidoo",
+    "Rezept in Cookidoo öffnen": "Apri la ricetta in Cookidoo",
     "Apple Music öffnen": "Apri Apple Music",
     "Dock-Fehler": "Errore della base",
     "Dosiermenge je Stoß": "Dose per impulso",
@@ -666,6 +671,8 @@
     "Die Auswertung startet mit der Heizsaison: Sobald geheizt wird, prüft Claude jeden Montag Heizdauer, Raumtemperaturen, Heizen bei offenem Fenster und den Heizkörper im Bad.": "L'analisi parte con la stagione di riscaldamento: appena si accende, Claude controlla ogni lunedì durata del riscaldamento, temperature, riscaldamento a finestre aperte e il termosifone del bagno.",
     "Gesichert": "Protetto",
     "Sicher": "Sicuro",
+    "Unsicher": "Non sicuro",
+    "Manipuliert": "Manomesso",
     "Braucht Aufmerksamkeit": "Da controllare",
     "Nicht gesichert": "Non protetto",
     "Fortschritt": "Avanzamento",
@@ -993,6 +1000,7 @@
     "Alarm deaktiviert": "Allarme disinserito",
     "Alles aktuell": "Tutto aggiornato",
     "Alles eingekauft": "Tutto comprato",
+    "Einkaufsliste ist leer": "La lista della spesa è vuota",
     "Alles gelesen": "Tutto letto",
     "Als beendet markieren": "Segna come terminato",
     "Amtliche Warnung": "Avviso ufficiale",
@@ -1515,6 +1523,7 @@
     "Niederlage": "Sconfitta",
     "1 Raum": "1 stanza",
     "1 Licht an": "1 luce accesa",
+    "Weitere Räume": "Altre stanze",
     "Keine Räume": "Nessuna stanza",
     "Lampen-Modi": "Modalità della lampada",
     "Lampen-Profil": "Profilo della lampada",
@@ -1568,6 +1577,7 @@
     "Umkreis": "Raggio",
     "bis": "fino a",
     "Ø pro Tag": "Ø al giorno",
+    "Stand": "alle",
     "Heute bis": "Oggi fino a",
     "letzte 2 Stunden": "ultime 2 ore",
     "letzte 4 Stunden": "ultime 4 ore",
@@ -2695,6 +2705,9 @@
     "Keine Werte": "Nessun valore",
     "Solaranteil am Verbrauch": "Quota solare del consumo",
     "Preise werden gesammelt": "Raccolta dei prezzi",
+    "Keine Empfehlung möglich": "Nessun consiglio possibile",
+    "Die Preise hier ändern sich zu selten für eine Empfehlung zur Tageszeit.": "I prezzi qui cambiano troppo di rado per un consiglio sull'orario.",
+    "Preise zu selten": "Prezzi aggiornati troppo di rado",
     "Warten lohnt sich nicht.": "Non conviene aspettare.",
     "Claude sucht ein Rezept …": "Claude cerca una ricetta …",
     "kaum Unterschied": "quasi nessuna differenza",
@@ -2922,10 +2935,17 @@
     "Bald laden": "Ricarica presto",
     "Laden nicht nötig": "Non serve ricaricare",
     "Keine Ladesäule": "Nessuna colonnina",
+    "Nächste Ladesäule": "Colonnina più vicina",
+    "Nächster Schnelllader": "Colonnina rapida più vicina",
     "Keine kostenlose Ladesäule": "Nessuna colonnina gratuita",
     "Ladeleistung": "Potenza di ricarica",
     "Ladesäulen gerade nicht abrufbar": "Colonnine non disponibili al momento",
     "Ladesäulen in der Nähe": "Colonnine vicine",
+    "Nicht eingerichtet": "Non configurato",
+    "Kein Standort": "Nessuna posizione",
+    "Keine in der Nähe": "Nessuna nelle vicinanze",
+    "In Home Assistant ist kein Standort für Zuhause eingestellt": "In Home Assistant non è impostata la posizione di casa",
+    "Einstellen im Studio → Ladesäulen in der Nähe": "Impostare in Studio → Colonnine vicine",
     "im Umkreis": "nel raggio",
     "leer": "scarica",
     "voll": "carica",
@@ -2961,7 +2981,7 @@
     "Lamellenstellung": "Lamelle",
     "Breaking": "Cambiamento importante",
     "● KI-Fehler": "● Errore IA",
-    "Tippen für das Livebild": "Tocca per l’immagine dal vivo",
+    "Dashboard": "Dashboard",
     "Bildschirmschoner starten": "Avvia salvaschermo",
     "Zusammen abspielen": "Riproduci insieme",
     "Person erkannt": "Persona rilevata",
@@ -3040,6 +3060,127 @@
     "Homeoffice": "Smart working",
     "Noch keine Geräte": "Ancora nessun dispositivo",
     "Für alle ausblenden": "Nascondi per tutti",
+    "Kein Kraftstoff gewählt": "Nessun carburante scelto",
+    "Keine Preisquelle": "Nessuna fonte di prezzi",
+    "Einstellen im Studio → Tanken": "Impostare in Studio → Rifornimento",
+    "Tankpreise": "Prezzi carburante",
+    "Akkus": "Batterie",
+    "Solaranlagen": "Impianti solari",
+    "Fernbedienung": "Telecomando",
+    "Fernbedienung fehlt": "Telecomando mancante",
+    "Firemote": "Firemote",
+    "Firemote braucht ADB": "Firemote richiede ADB",
+    "Für die volle Fernbedienung die Integration Android Debug Bridge für dieses Gerät einrichten.": "Per il telecomando completo, configura l'integrazione Android Debug Bridge per questo dispositivo.",
+    "Volle Fernbedienung mit Firemote": "Telecomando completo con Firemote",
+    "Die Karte Firemote aus HACS installieren, dann steht sie hier.": "Installa la scheda Firemote da HACS e apparirà qui.",
+    "Nach oben": "Su",
+    "Nach unten": "Giù",
+    "Nach links": "Sinistra",
+    "Nach rechts": "Destra",
+    "Startseite": "Home",
+    "Wiedergabe/Pause": "Riproduci/Pausa",
+    "Stummschalten": "Disattiva audio",
+    "Apps": "App",
+    "Zurück zu den Kameras": "Torna alle telecamere",
+    "Kamera antippen für das Livebild, woanders für das Dashboard": "Tocca una telecamera per l’immagine dal vivo, altrove per la dashboard",
+    "Küchen-Timer": "Contaminuti",
+    "Kein Timer": "Nessun timer",
+    "Nochmal": "Di nuovo",
+    "OK": "OK",
+    "Dauer": "Durata",
+    "Timer": "Contaminuti",
+    "Zypresse": "Cipresso",
+    "Sturm": "Tempesta",
+    "Eiche": "Quercia",
+    "Götterbaum": "Ailanto",
+    "Weide": "Salice",
+    "Pilzsporen": "Spore fungine",
+    "Ulme": "Olmo",
+    "Edelkastanie": "Castagno",
+    "Olive": "Olivo",
+    "Beifuß": "Artemisia",
+    "Erle": "Ontano",
+    "Glatteis": "Ghiaccio",
+    "keine": "nullo",
+    "stark": "alto",
+    "Linde": "Tiglio",
+    "mittel": "medio",
+    "Ampfer": "Romice",
+    "Hasel": "Nocciolo",
+    "Buche": "Faggio",
+    "Ambrosia": "Ambrosia",
+    "Platane": "Platano",
+    "Esche": "Frassino",
+    "Brennnessel": "Ortica",
+    "Roggen": "Segale",
+    "Pollenflug": "Pollini",
+    "Kälte": "Freddo",
+    "Hitze": "Caldo",
+    "Birke": "Betulla",
+    "gering": "basso",
+    "Gräser": "Graminacee",
+    "Wegerich": "Piantaggine",
+    "Reparaturen": "Riparazioni",
+    "1 Reparatur": "1 riparazione",
+    "1 Reparatur offen": "1 riparazione aperta",
+    "Reparatur": "Riparazione",
+    "Textgröße": "Dimensione del testo",
+    "Größer": "Più grande",
+    "Am größten": "Il più grande",
+    "Wetterstation": "Stazione meteo",
+    "Windstille": "Calma di vento",
+    "Leiser Zug": "Bava di vento",
+    "Leichte Brise": "Brezza leggera",
+    "Schwache Brise": "Brezza tesa",
+    "Mäßige Brise": "Vento moderato",
+    "Frische Brise": "Vento teso",
+    "Starker Wind": "Vento fresco",
+    "Steifer Wind": "Vento forte",
+    "Stürmischer Wind": "Burrasca",
+    "Beaufort Sturm": "Burrasca forte",
+    "Schwerer Sturm": "Tempesta",
+    "Orkanartiger Sturm": "Tempesta violenta",
+    "Orkan": "Uragano",
+    "Nord": "Nord",
+    "Nordost": "Nord-est",
+    "Ost": "Est",
+    "Südost": "Sud-est",
+    "Süd": "Sud",
+    "Südwest": "Sud-ovest",
+    "West": "Ovest",
+    "Nordwest": "Nord-ovest",
+    "Kompass N": "N",
+    "Kompass NO": "NE",
+    "Kompass O": "E",
+    "Kompass SO": "SE",
+    "Kompass S": "S",
+    "Kompass SW": "SO",
+    "Kompass W": "O",
+    "Kompass NW": "NO",
+    "Windstill": "Senza vento",
+    "Böen": "Raffiche",
+    "Böen bis": "Raffiche fino a",
+    "Luftdruck fällt": "Pressione in calo",
+    "Luftdruck steigt": "Pressione in aumento",
+    "Luftdruck gleichbleibend": "Pressione stabile",
+    "Fällt seit 3 Std.": "In calo da 3 ore",
+    "Steigt seit 3 Std.": "In aumento da 3 ore",
+    "Gleichbleibend": "Stabile",
+    "Höchstwert heute": "Massimo di oggi",
+    "Es regnet": "Piove",
+    "Diese Stunde": "Quest'ora",
+    "Verlauf · 24 Std.": "Cronologia · 24 ore",
+    "Verlauf Druck": "Pressione",
+    "Automatisch leeren": "Svuota automaticamente",
+    "Überschuss geht ins Netz": "Il surplus va alla rete",
+    "1 Tankstelle": "1 distributore",
+    "Probleme": "Problemi",
+    "1 Update": "1 aggiornamento",
+    "1 Hinweis": "1 avviso",
+    "1 Gerät offline": "1 dispositivo offline",
+    "Speicherplatz": "Spazio su disco",
+    "Prozessor": "Processore",
+    "Update": "Aggiornamento",
     "Tage": "giorni",
     "neue Folgen": "nuovi episodi",
     "1 neu": "1 nuovo",
@@ -3052,6 +3193,30 @@
     "Adaptives Licht fortsetzen": "Riprendi l'illuminazione adattiva"
   },
   "patterns": [
+    [
+      "^(\\d+) Reparaturen offen$",
+      "{1} riparazioni aperte"
+    ],
+    [
+      "^(\\d+) Reparaturen$",
+      "{1} riparazioni"
+    ],
+    [
+      "^(\\d+) Räume saugen$",
+      "Aspirare {1} stanze"
+    ],
+    [
+      "^(.+) saugen$",
+      "Aspira {=1}"
+    ],
+    [
+      "^(.+) und (.+) gesaugt$",
+      "Aspirazione completata: {=1} e {=2}"
+    ],
+    [
+      "^(.+) gesaugt$",
+      "Aspirazione completata: {=1}"
+    ],
     [
       "^(\\d+) Rauchmelder offline$",
       "{1} rilevatori di fumo offline"
@@ -3941,6 +4106,22 @@
       "mancano {1} s"
     ],
     [
+      "^noch (\\d+)[  ]Std\\.$",
+      "mancano {1} h"
+    ],
+    [
+      "^noch (\\d+)[  ]Std\\. (\\d+)[  ]Min\\.$",
+      "mancano {1} h {2} min"
+    ],
+    [
+      "^endet in (\\d+)[  ]Min\\.$",
+      "finisce tra {1} min"
+    ],
+    [
+      "^um (\\d{1,2}:\\d{2}.*)$",
+      "alle {1}"
+    ],
+    [
       "^noch (\\d+)[  ]Min\\.$",
       "mancano {1} min"
     ],
@@ -4797,6 +4978,10 @@
       "{1} · raccolta prezzi in corso"
     ],
     [
+      "^(Super E5|Super E10|Diesel) · Preise zu selten$",
+      "{1} · prezzi aggiornati troppo di rado"
+    ],
+    [
       "^Die Empfehlung kommt, sobald genug Preise gesammelt sind, in etwa (\\d+) Tagen\\.$",
       "Il consiglio arriverà quando ci saranno abbastanza prezzi, tra circa {1} giorni."
     ],
@@ -4859,6 +5044,22 @@
     [
       "^1 Tankstelle in (\\d+) km$",
       "1 distributore entro {1} km"
+    ],
+    [
+      "^Angefordert (\\d{1,2}:\\d{2}(?: [AP]M)?)(?: …)?$",
+      "Richiesto {1} …"
+    ],
+    [
+      "^Abgerufen (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
+      "Recuperato {1}"
+    ],
+    [
+      "^([\\d.,]+) Std\\. geheizt \\(7 T\\.\\)$",
+      "{1} h di riscaldamento (7 g)"
+    ],
+    [
+      "^(\\d+) Tankstellen$",
+      "{1} distributori"
     ],
     [
       "^(\\d[\\d.,]*) km · offen$",
@@ -5381,6 +5582,10 @@
       "da {1} km"
     ],
     [
+      "^(\\d+) in der Nähe$",
+      "{1} nelle vicinanze"
+    ],
+    [
       "^(\\d+) Ladesäulen$",
       "{1} colonnine"
     ],
@@ -5507,6 +5712,38 @@
     [
       "^Wetterwarnung: (.+)$",
       "Allerta meteo: {1}"
+    ],
+    [
+      "^(\\d+) Timer$",
+      "{1} contaminuti"
+    ],
+    [
+      "^(.+) ist fertig$",
+      "{=1} è finito"
+    ],
+    [
+      "^\\+(\\d+) Min\\.$",
+      "+{1} min"
+    ],
+    [
+      "^(.+), (\\d{1,2}:\\d{2}(?: [AP]M)?) bis (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
+      "{1}, dalle {=2} alle {=3}"
+    ],
+    [
+      "^(\\d+) Updates$",
+      "{1} aggiornamenti"
+    ],
+    [
+      "^(\\d+) Hinweise$",
+      "{1} avvisi"
+    ],
+    [
+      "^(\\d+) Geräte offline$",
+      "{1} dispositivi offline"
+    ],
+    [
+      "^Batterien unter (.+)$",
+      "Batterie sotto {1}"
     ],
     [
       "^(\\d+) neu$",

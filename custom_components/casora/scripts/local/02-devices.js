@@ -1017,30 +1017,8 @@
   /* Fixed grid: temperature + history across the full width on top, below on the left controls
      (light, control, equipment), on the right readings (energy, sensors, dosing). Each column
      is its own stack so plates of different heights leave no gaps. */
-  const colStyle = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
-    + ' border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;'
-    + ' -webkit-backdrop-filter: none !important; padding: 0 !important; cursor: default !important; overflow: visible !important; }'
-    + ' ha-card.disabled { pointer-events: auto !important; } ha-ripple { display: none !important; }'
-    + ' #container { background: transparent !important; }';
   const makeCol = (keys) => {
-    const cf = {}, cs = {};
-    keys.forEach((k) => { cf[k] = fields[k]; cs[k] = fstyle[k]; });
-    return {
-      type: 'custom:button-card',
-      entity: cfg.temp,
-      triggers_update: watch,
-      tap_action: { action: 'none' },
-      show_icon: false, show_name: false, show_label: false, show_state: false,
-      card_mod: { style: colStyle },
-      extra_styles: window._casoraColGap(keys),
-      styles: {
-        card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-        grid: [{ 'grid-template-areas': keys.map((k) => '"' + k + '"').join(' ') }, { 'grid-template-columns': 'minmax(0, 1fr)' },
-               { 'row-gap': '0' }, { 'align-content': 'start' }],
-        custom_fields: cs,
-      },
-      custom_fields: cf,
-    };
+    return window._casoraColumn(keys, { entity: cfg.temp, watch: watch, field: (k) => fields[k], style: (k) => fstyle[k] });
   };
   /* Aquarium doctor (service casora.aquarium_doktor): gets this tank's entities.
      Section only with an AI task set up or an existing assessment. */
@@ -1347,11 +1325,6 @@
   // layout of the light popup: full-width header, controls on the left, info on the right,
   // „Mehr“ bottom right. Each column and the more section are their own button-cards with
   // triggers_update – the frame itself is only built when opening.
-  var COL_CSS = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
-    + ' border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;'
-    + ' -webkit-backdrop-filter: none !important; padding: 0 !important; cursor: default !important; overflow: visible !important; }'
-    + ' ha-card.disabled { pointer-events: auto !important; } ha-ripple { display: none !important; }'
-    + ' #container { background: transparent !important; }';
   var WRAP_CSS = [
     ':host { --ha-card-box-shadow: none !important; --button-card-box-shadow: none !important; --button-card-box-shadow-hover: none !important; overflow: visible !important; }',
     'ha-card { background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; cursor: default !important; overflow: visible !important; }',
@@ -1366,21 +1339,8 @@
   ].join('\n');
   /* Column: fields stacked, gap only between non-empty fields (_casoraColGap). */
   H.col = function (keys, fields, watch, entity, extra) {
-    var cf = {}, cs = {};
-    keys.forEach(function (k) { cf[k] = H.own(fields[k]); cs[k] = [{ 'justify-self': 'stretch' }, { 'min-width': '0' }]; });
-    return {
-      type: 'custom:button-card', entity: entity || undefined, triggers_update: watch || [], tap_action: { action: 'none' },
-      show_icon: false, show_name: false, show_label: false, show_state: false,
-      card_mod: { style: COL_CSS },
-      extra_styles: (window._casoraColGap ? window._casoraColGap(keys) : '').replace('margin-top: 18px', 'margin-top: 20px') + (extra || ''),
-      styles: {
-        card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-        grid: [{ 'grid-template-areas': keys.map(function (k) { return '"' + k + '"'; }).join(' ') },
-               { 'grid-template-columns': 'minmax(0, 1fr)' }, { 'row-gap': '0' }, { 'align-content': 'start' }],
-        custom_fields: cs,
-      },
-      custom_fields: cf,
-    };
+    return window._casoraColumn(keys, { entity: entity || undefined, watch: watch || [], gap: 20, extra: extra,
+      field: function (k) { return H.own(fields[k]); }, style: function () { return [{ 'justify-self': 'stretch' }, { 'min-width': '0' }]; } });
   };
   /* o = { entity, watch, fields, top: ['hero'], left: [...], right: [...], colExtra } – fehlende Felder fallen weg. */
   // Inner button-cards evaluate their templates themselves (do_not_eval) – like own() in 05-weich-mehr.js:
@@ -1511,14 +1471,18 @@
     + ' .hui-more.open > .hui-mbd { display: block !important; column-count: 2; column-gap: var(--casora-popup-col-gap, 26px) !important; }'
     + ' .hui-more.open > .hui-mbd > * { break-inside: avoid; -webkit-column-break-inside: avoid; display: block; margin: 0; padding-bottom: 18px; }'
     + ' .hui-more.open > .hui-mbd > style { display: none; margin: 0; } }';
+  /* The card of such a page, also the content of a popup of its own (tile „Ladesäulen“, 45-charging.js). */
+  H.pageCard = function (watch, code, entity) {
+    var col = H.col(['p'], { p: '[[[\n' + code + '\n]]]' }, watch, entity);
+    col.card_mod = { style: WRAP_CSS };
+    col.styles.card = [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0 26px 24px 26px' }];
+    return col;
+  };
   /* Blueprint v2 (rule 7): sub page in the same popup (‹ back, label = page before) with one live section;
      code = body (… return html); extra: further popup settings (gear: the settings section of its gear). */
   H.page = function (title, watch, code, entity, extra) {
     if (!window.casoraPopup || !window.casoraPopup.sub) return;
-    var col = H.col(['p'], { p: '[[[\n' + code + '\n]]]' }, watch, entity);
-    col.card_mod = { style: WRAP_CSS };
-    col.styles.card = [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0 26px 24px 26px' }];
-    window.casoraPopup.sub(Object.assign({ title: title, content: col }, extra || {}));
+    window.casoraPopup.sub(Object.assign({ title: title, content: H.pageCard(watch, code, entity) }, extra || {}));
   };
   /* More section as its own button-card with triggers_update; code = body (… return html). */
   H.moreCard = function (watch, code, entity) {
@@ -2747,27 +2711,8 @@
         left: left, right: right, settings: states[c.st] ? c.st : null, settingsSide: WD ? 'left' : 'right' });
     }
 
-    var colStyle = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
-      + ' border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;'
-      + ' -webkit-backdrop-filter: none !important; padding: 0 !important; cursor: default !important; overflow: visible !important; }'
-      + ' ha-card.disabled { pointer-events: auto !important; } ha-ripple { display: none !important; }'
-      + ' #container { background: transparent !important; }';
     var makeCol = function (keys) {
-      var cf = {}, cs = {};
-      keys.forEach(function (k) { cf[k] = fields[k]; cs[k] = fstyle[k]; });
-      return {
-        type: 'custom:button-card', entity: c.st, triggers_update: watch, tap_action: { action: 'none' },
-        show_icon: false, show_name: false, show_label: false, show_state: false,
-        card_mod: { style: colStyle },
-        extra_styles: window._casoraColGap(keys),
-        styles: {
-          card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-          grid: [{ 'grid-template-areas': keys.map(function (k) { return '"' + k + '"'; }).join(' ') },
-                 { 'grid-template-columns': 'minmax(0, 1fr)' }, { 'row-gap': '0' }, { 'align-content': 'start' }],
-          custom_fields: cs,
-        },
-        custom_fields: cf,
-      };
+      return window._casoraColumn(keys, { entity: c.st, watch: watch, field: function (k) { return fields[k]; }, style: function (k) { return fstyle[k]; } });
     };
     /* Left: what is happening + controls; right: consumption and history. */
     var L0 = ['unload', 'run', 'pick', 'act', 'last', 'dev', 'ctrl', 'plug'].filter(function (k) { return fields[k] !== undefined; });
@@ -3661,27 +3606,8 @@
         settings: states[c.st] ? c.st : null, settingsSide: active ? 'left' : 'right' });
     }
 
-    var colStyle = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
-      + ' border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;'
-      + ' -webkit-backdrop-filter: none !important; padding: 0 !important; cursor: default !important; overflow: visible !important; }'
-      + ' ha-card.disabled { pointer-events: auto !important; } ha-ripple { display: none !important; }'
-      + ' #container { background: transparent !important; }';
     var makeCol = function (keys) {
-      var cf = {}, cs = {};
-      keys.forEach(function (k) { cf[k] = fields[k]; cs[k] = fstyle[k]; });
-      return {
-        type: 'custom:button-card', entity: c.st, triggers_update: watch, tap_action: { action: 'none' },
-        show_icon: false, show_name: false, show_label: false, show_state: false,
-        card_mod: { style: colStyle },
-        extra_styles: window._casoraColGap(keys),
-        styles: {
-          card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-          grid: [{ 'grid-template-areas': keys.map(function (k) { return '"' + k + '"'; }).join(' ') },
-                 { 'grid-template-columns': 'minmax(0, 1fr)' }, { 'row-gap': '0' }, { 'align-content': 'start' }],
-          custom_fields: cs,
-        },
-        custom_fields: cf,
-      };
+      return window._casoraColumn(keys, { entity: c.st, watch: watch, field: function (k) { return fields[k]; }, style: function (k) { return fstyle[k]; } });
     };
     /* Left: cycle or program choice + start, options, plug; right: hints, care, consumption, statistics, device. */
     var top = {}, topStyle = {}, topAreas = ['hero'];
@@ -4093,7 +4019,7 @@
         var lbl = a.empty ? 'Leer' : (a.name || st.state);
         return { icon: on ? 'mdi:printer-3d-nozzle' : 'mdi:circle-slice-8', iconTone: a.empty ? DIM : swatch(a.color),
           label: (id === c.ext ? 'Extern · ' : 'Slot ' + (a.slot || i + 1) + ' · ') + lbl,
-          sub: [a.type && a.type !== '?' ? a.type : null, on ? 'wird gerade genutzt' : null].filter(Boolean).join(' · ') || null,
+          sub: [a.type && a.type !== '?' ? a.type : null, on ? 'Wird genutzt' : null].filter(Boolean).join(' · ') || null,
           value: r != null ? r + ' %' : null, valueTone: r != null && r <= 15 ? 'warn' : null,
           bar: r != null ? r / 100 : null, barTone: r != null && r <= 15 ? 'warn' : 'good' };
       }).filter(Boolean);
@@ -4421,28 +4347,10 @@
           + ' #container > #camai { overflow: visible !important; }' });
     }
 
-    var colStyle = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
-      + ' border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;'
-      + ' -webkit-backdrop-filter: none !important; padding: 0 !important; cursor: default !important; overflow: visible !important; }'
-      + ' ha-card.disabled { pointer-events: auto !important; } ha-ripple { display: none !important; }'
-      + ' #container { background: transparent !important; }';
     var makeCol = function (keys) {
-      var cf = {}, cs = {};
-      keys.forEach(function (k) { cf[k] = fields[k]; cs[k] = fstyle[k]; });
-      return {
-        type: 'custom:button-card', entity: c.st, triggers_update: watch, tap_action: { action: 'none' },
-        show_icon: false, show_name: false, show_label: false, show_state: false,
-        card_mod: { style: colStyle },
-        /* AI look is the camera image's heading: no section gap in between. */
-        extra_styles: window._casoraColGap(keys) + (keys[0] === 'camai' ? ' #container > #cam { margin-top: 0 !important; } #container > #camai { overflow: visible !important; }' : ''),
-        styles: {
-          card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-          grid: [{ 'grid-template-areas': keys.map(function (k) { return '"' + k + '"'; }).join(' ') },
-                 { 'grid-template-columns': 'minmax(0, 1fr)' }, { 'row-gap': '0' }, { 'align-content': 'start' }],
-          custom_fields: cs,
-        },
-        custom_fields: cf,
-      };
+      /* AI look is the camera image's heading: no section gap in between. */
+      return window._casoraColumn(keys, { entity: c.st, watch: watch, field: function (k) { return fields[k]; }, style: function (k) { return fstyle[k]; },
+        extra: keys[0] === 'camai' ? ' #container > #cam { margin-top: 0 !important; } #container > #camai { overflow: visible !important; }' : '' });
     };
     /* Popup standard (24.09.2026): status on top, history full width; controls on the left
        (hints, print, control, temperatures, plug), info on the right (camera + AI, filament, consumption, device). */
@@ -4886,14 +4794,24 @@
     el.classList.toggle('on', i === -1);
     var go = box.querySelector('.hv-go');
     go.classList.toggle('hint', !sel.length);
-    go.textContent = V.goLabel(sel.length);
+    go.textContent = V.goLabel(sel.length, sel);
   };
   // Nothing chosen: a hint, not a greyed-out button („Räume auswählen“ read as disabled, owner 01.11.2026).
-  V.goLabel = function (n) { return n ? (n === 1 ? '1 Raum reinigen' : n + ' Räume reinigen') : 'Räume antippen'; };
+  // With the room names (casoraVacRooms.goText, owner 08.12.2026): „Küche + Flur saugen“.
+  V.goLabel = function (n, ids) {
+    if (!n) return 'Räume antippen';
+    var R = window.casoraVacRooms, ha = document.querySelector('home-assistant');
+    var t = R && ids && ha && ha.hass ? R.goText(ha.hass, ids) : '';
+    return t || (n === 1 ? '1 Raum reinigen' : n + ' Räume reinigen');
+  };
   /* Rooms of the running cleaning, as started from this popup; forgotten once the robot is idle again (a minute of
      grace, the state lags behind the start). */
   V.started = V.started || {};
   V.startedRooms = function (vid, busy) {
+    // The room clean the house knows (any device, automation or voice) before the one started here.
+    var R = window.casoraVacRooms, ha = document.querySelector('home-assistant'), h = ha && ha.hass;
+    var act = R && h && busy ? R.activeAreas(h.states || {}, vid).map(function (a) { return R.areaName(h, a); }).filter(Boolean) : [];
+    if (act.length) return act;
     var r = V.started[vid];
     if (!r) return [];
     if (!busy && Date.now() - r.t > 60000) { delete V.started[vid]; return []; }
@@ -5004,6 +4922,7 @@
         // While cleaning the head already says „Reinigt“ (richtlinien §3: head and wheel do not repeat), so the wheel's
         // word is only the room(s) – whole, never cut („Reinigt Küc…“, owner 01.11.2026) – and area/time the small line.
         var startedR = V.startedRooms(c.st, busy);
+        var VR = window.casoraVacRooms, roomRun = !!(VR && s.run && VR.activeAreas(states, c.st).length);
         var busyW = busy ? V.roomsWord(startedR.length > 1 || !room ? startedR : [room]) : null;
         var busyP = busy ? [area != null ? U.f(area, 1) + ' m²' : null, mins != null ? U.dur(mins) : null].filter(Boolean).join(', ') : null;
         return UI.stage('progress', { value: busy && pct != null ? String(Math.round(pct)) : value, unit: busy && pct != null ? '%' : '',
@@ -5014,7 +4933,10 @@
           program: busy ? busyP || null : subW.slice(1).join(' · ') || null,
           // Dial (richtlinien §4.8): cleaning progress, else the battery as the ring; the cleaning modes as moons.
           progress: busy && pct != null ? Math.max(0, Math.min(1, pct / 100)) : bat != null ? Math.max(0, Math.min(1, bat / 100)) : null,
-          action: s.dead ? null : { text: s.run ? 'Pause' : s.paused ? 'Fortsetzen' : 'Start', icon: s.run ? 'mdi:pause' : 'mdi:play', primary: true,
+          // A room clean running (casoraVacRooms): „Stopp“ sends the robot home instead of pausing it in the room.
+          action: s.dead ? null : roomRun ? { text: 'Stopp', icon: 'mdi:stop', primary: true,
+            svc: { domain: 'vacuum', service: 'return_to_base', data: {}, target: { entity_id: c.st } } }
+            : { text: s.run ? 'Pause' : s.paused ? 'Fortsetzen' : 'Start', icon: s.run ? 'mdi:pause' : 'mdi:play', primary: true,
             svc: { domain: 'vacuum', service: s.run ? 'pause' : 'start', data: {}, target: { entity_id: c.st } } },
           moons: function () { return window._casoraLaundry.inner('v_quick', c, states); },
           state: s.dead ? 'na' : null });
@@ -5194,7 +5116,7 @@
         + '<div class="hv-rooms" data-vac="' + esc(c.st) + '">' + (SF ? HH.label('Räume reinigen') + '<div><div class="hv-rw">'
           : '<div class="hv-rl">Räume reinigen</div><div style="' + PL + '"><div class="hv-rw">')
         + ids.map(function (a) { return btn('hv-room' + (sel.indexOf(a) !== -1 ? ' on' : ''), esc(hass.areas[a].name), ' data-area="' + esc(a) + '"'); }).join('')
-        + '</div>' + btn('hv-go' + (sel.length ? '' : ' hint'), esc(V.goLabel(sel.length))) + '</div></div>';
+        + '</div>' + btn('hv-go' + (sel.length ? '' : ' hint'), esc(V.goLabel(sel.length, sel))) + '</div></div>';
     }
 
     if (kind === 'v_ctl') {
@@ -5384,6 +5306,10 @@
         if (m) V.areas[c.st] = Object.keys(m);
       }).catch(function () {});
     }
+    // Casora's own sensor carries the mapping live and for non-admins too (the registry call above needs admin and
+    // answers after the first draw).
+    var _vrA = window.casoraVacRooms ? window.casoraVacRooms.areasOf(states, c.st) : [];
+    if (_vrA.length) V.areas[c.st] = _vrA;
     if (!V.areas[c.st] && Array.isArray(variables && variables.clean_areas)) V.areas[c.st] = variables.clean_areas;
     var _c = JSON.stringify(c);
     var watch = V.watch(c);
@@ -5455,27 +5381,8 @@
         left: v3V ? ['ctl', 'rooms', 'mode'] : ['rooms', 'mode'], right: ['map', 'attn', 'more'], settings: states[c.st] ? c.st : null });
     }
 
-    var colStyle = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
-      + ' border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;'
-      + ' -webkit-backdrop-filter: none !important; padding: 0 !important; cursor: default !important; overflow: visible !important; }'
-      + ' ha-card.disabled { pointer-events: auto !important; } ha-ripple { display: none !important; }'
-      + ' #container { background: transparent !important; }';
     var makeCol = function (keys) {
-      var cf = {}, cs = {};
-      keys.forEach(function (k) { cf[k] = fields[k]; cs[k] = fstyle[k]; });
-      return {
-        type: 'custom:button-card', entity: c.st, triggers_update: watch, tap_action: { action: 'none' },
-        show_icon: false, show_name: false, show_label: false, show_state: false,
-        card_mod: { style: colStyle },
-        extra_styles: window._casoraColGap(keys),
-        styles: {
-          card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-          grid: [{ 'grid-template-areas': keys.map(function (k) { return '"' + k + '"'; }).join(' ') },
-                 { 'grid-template-columns': 'minmax(0, 1fr)' }, { 'row-gap': '0' }, { 'align-content': 'start' }],
-          custom_fields: cs,
-        },
-        custom_fields: cf,
-      };
+      return window._casoraColumn(keys, { entity: c.st, watch: watch, field: function (k) { return fields[k]; }, style: function (k) { return fstyle[k]; } });
     };
     /* Popup standard (24.09.2026): status + buttons on top, history full width; controls on the left
        (hints, cleaning, rooms, mode, station, settings), info on the right (map, battery, care, consumption, statistics). */
@@ -5519,6 +5426,76 @@
   };
 })();
 
+
+// ── Clean one room (owner decision 08.12.2026, „Diesen Raum saugen“) ────────────────────────────────
+// HA (since 2026.3) cleans areas: vacuum.clean_area with cleaning_area_id, for a vacuum with the feature CLEAN_AREA
+// (16384) whose segments the user mapped to areas. Which vacuum maps which area, and which rooms it is cleaning now,
+// comes from sensor.casora_vacuum_rooms (vacuum_rooms.py: areas, active, runs) – the same for every device.
+// Pure parts for dev/unit/vacuum_room_clean.mjs; the vacuum tile, its popup, the bell and the Studio hint read them.
+// (A room-head badge „Saugen“ was dropped by the owner on 08.12.2026: rooms are picked in the vacuum popup.)
+(function () {
+  if (window.casoraVacRooms) return;
+  var SENSOR = 'sensor.casora_vacuum_rooms';
+  var CLEAN_AREA = 16384;
+  var R = window.casoraVacRooms = {};
+  var attrs = function (states) { var s = states && states[SENSOR]; return (s && s.attributes) || {}; };
+  R.SENSOR = SENSOR;
+  R.supports = function (st) { return !!st && (Number((st.attributes || {}).supported_features) & CLEAN_AREA) === CLEAN_AREA; };
+  // Areas a vacuum maps (in the user's order), [] without a mapping.
+  R.areasOf = function (states, vid) { var a = (attrs(states).areas || {})[vid]; return Array.isArray(a) ? a.slice() : []; };
+  // The room clean in progress: its areas while the robot cleans (or pauses in it), else [].
+  R.activeAreas = function (states, vid) {
+    var run = (attrs(states).active || {})[vid], st = states && states[vid];
+    if (!run || !Array.isArray(run.areas) || !st) return [];
+    return st.state === 'cleaning' || st.state === 'paused' ? run.areas.slice() : [];
+  };
+  R.areaName = function (hass, a) { var ar = hass && hass.areas && hass.areas[a]; return ar && ar.name ? String(ar.name) : null; };
+  // „Küche“, „Küche + Flur“, „3 Räume“.
+  R.roomsText = function (hass, ids) {
+    var n = (ids || []).map(function (a) { return R.areaName(hass, a); }).filter(Boolean);
+    if (!n.length) return '';
+    return n.length <= 2 ? n.join(' + ') : n.length + ' Räume';
+  };
+  // The start button of the vacuum popup's room chips: „Küche saugen“, „Küche + Flur saugen“, „3 Räume saugen“.
+  R.goText = function (hass, ids) { var t = R.roomsText(hass, ids); return t ? t + ' saugen' : ''; };
+  // The bell when a room clean ends: „Küche gesaugt“, „Küche und Flur gesaugt“, „Küche, Flur und Bad gesaugt“.
+  R.doneText = function (hass, ids) {
+    var n = (ids || []).map(function (a) { return R.areaName(hass, a); }).filter(Boolean);
+    if (!n.length) return '';
+    return (n.length === 1 ? n[0] : n.slice(0, -1).join(', ') + ' und ' + n[n.length - 1]) + ' gesaugt';
+  };
+  // The rooms of one cleaning: every start from a moment before it began (the call comes first) until it docked
+  // (`end`; a robot that resumes within the quiet time stays in the same cleaning). A plain start in between means the
+  // whole home: no room words then.
+  R.runAreas = function (states, vid, start, end) {
+    var runs = (attrs(states).runs || {})[vid];
+    if (!Array.isArray(runs) || !isFinite(start)) return [];
+    var to = (isFinite(end) && end > start ? end : start) + 120000, out = [], whole = false, hit = false;
+    runs.forEach(function (r) {
+      var t = Date.parse(r && r.at);
+      if (!isFinite(t) || t < start - 600000 || t > to || !Array.isArray(r.areas)) return;
+      hit = true;
+      if (!r.areas.length) whole = true;
+      r.areas.forEach(function (a) { if (out.indexOf(a) === -1) out.push(a); });
+    });
+    return hit && !whole ? out : [];
+  };
+  // The vacuum tile while a room clean runs: „Wohnzimmer · läuft“, else ''. On the phone (owner 08.12.2026) the narrow
+  // tile shows only the room: „Wohnzimmer“, several „Wohnzimmer +1“.
+  R.tileWord = function (hass, vid, phone) {
+    var ids = R.activeAreas((hass && hass.states) || {}, vid);
+    if (phone) {
+      var n = ids.map(function (a) { return R.areaName(hass, a); }).filter(Boolean);
+      return n.length ? n[0] + (n.length > 1 ? ' +' + (n.length - 1) : '') : '';
+    }
+    var t = R.roomsText(hass, ids);
+    return t ? t + ' · läuft' : '';
+  };
+  // Studio: a robot that could clean rooms but has none assigned.
+  R.needsMapping = function (states, vid) {
+    return !!vid && R.supports(states && states[vid]) && !!(states && states[SENSOR]) && !R.areasOf(states, vid).length;
+  };
+})();
 
 // ── Notifications: line wrapping (23.09.2026) ───────────────────────────────
 // Titles in the bell may take two lines instead of being cut off with „…“.

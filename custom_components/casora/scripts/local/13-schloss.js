@@ -70,22 +70,19 @@
     if (s === 'unlocking' || s === 'opening') return 'lock-unlocking-fill';
     return (s === 'unlocked' || s === 'open' || s === 'jammed') ? 'lock-open-fill' : 'lock-fill';
   };
-  // 12-Stunden-Uhr (Englisch) ohne führende Null („2:19 AM“), 24 Stunden zweistellig.
+  // The clock time in the Display zone, 12 or 24 hours as the profile says (casora-time.js).
   var hm = function (d) {
-    var o = { hour: '2-digit', minute: '2-digit' };
-    try { if (new Intl.DateTimeFormat(loc(), o).resolvedOptions().hour12) o.hour = 'numeric'; } catch (e) { /* alter Browser */ }
-    return d.toLocaleTimeString(loc(), o);
+    return window.casoraClockText(undefined, window.casoraUse12(), d);
   };
-  var dayStart = function (d) { var x = new Date(d || Date.now()); x.setHours(0, 0, 0, 0); return x; };
-  // „22:14“ heute, „gestern 22:14“, sonst Datum.
+  // „22:14“ heute, „gestern 22:14“, sonst Datum, in the Display zone (casora-time.js), like the event list.
   L.when = function (iso) {
     var t = typeof iso === 'number' ? new Date(iso) : new Date(Date.parse(iso || ''));
     if (isNaN(t)) return null;
-    var d0 = dayStart().getTime();
-    if (t.getTime() >= d0) return hm(t);
+    var now = Date.now();
+    if (t.getTime() >= window.casoraDayStart(now)) return hm(t);
     // Yesterday's midnight by the calendar (the day after a clock change yesterday had 23 or 25 hours).
-    if (t.getTime() >= dayStart(d0 - 1).getTime()) return 'gestern ' + hm(t);
-    return t.toLocaleDateString(loc(), { day: '2-digit', month: '2-digit' }) + '.';
+    if (t.getTime() >= window.casoraDayStart(now, undefined, -1)) return 'gestern ' + hm(t);
+    return window.casoraShortDate(t);
   };
 
   // ── Auslöser aus dem Logbuch ──────────────────────────────────────────────
@@ -169,7 +166,7 @@
   L.fetch = function (id) {
     var h = hass();
     if (!h || !h.callWS) return Promise.resolve(null);
-    var start = dayStart(dayStart().getTime() - 1).toISOString(), end = new Date(Date.now() + 60000).toISOString();
+    var start = new Date(window.casoraDayStart(Date.now(), undefined, -1)).toISOString(), end = new Date(Date.now() + 60000).toISOString();
     return h.callWS({ type: 'logbook/get_events', start_time: start, end_time: end, entity_ids: [id] }).then(function (r) {
       return Array.isArray(r) ? r : null;
     }, function () {
@@ -214,7 +211,7 @@
     var lv = level(id, s);
     // issue 106: the same time as the popup head (casoraSinceMs: nothing after HA's start).
     var since = L.when(window.casoraSinceMs ? window.casoraSinceMs(e) : e.last_changed);
-    var today = dayStart().getTime();
+    var today = window.casoraDayStart(Date.now());
     // Statuszeile: Zustand · seit … · wer (nur wenn der letzte Eintrag den jetzigen Zustand belegt).
     var lastEv = ev && ev.length ? ev[ev.length - 1] : null;
     var who = lastEv && lastEv.s === s ? L.trigText(lastEv.tr, false) : '';
@@ -345,6 +342,8 @@
     var pad = lefts.length ? Math.max(0, Math.min(40, Math.round(Math.min.apply(null, lefts)))) : (window.innerWidth > 760 ? 26 : 14);
     var ttlEl = sr.querySelector('.header-title'), ring = sr.querySelector('.header-ring');
     V = { pop: pop, id: id, hidden: [], ev: undefined, title: ttlEl ? ttlEl.textContent : '' };
+    // Title and ring are this view's until it leaves (#312); the status line stays the popup's.
+    if (typeof pop._claimHead === 'function') pop._claimHead('lock');
     // Inhalt in eine ausgeblendete Hülle: am Handy setzt die Karte selbst display:flex !important
     // (:host im eigenen Schattenbaum, schlägt jede Regel von außen) – die Hülle blendet trotzdem aus.
     var hide = document.createElement('div');
@@ -414,7 +413,10 @@
     // Ring des Popups neu zeichnen lassen (Gruppenzustand kann sich geändert haben).
     var ring = sr.querySelector('.header-ring');
     if (ring) { ring.style.removeProperty('--ring'); ring.hidden = !!v.ringHidden; }
-    try { v.pop._ringHtml = null; if (v.pop._paintSoft) v.pop._paintSoft(false); } catch (e) { /* älteres Popup */ }
+    try {
+      if (typeof v.pop._releaseHead === 'function') v.pop._releaseHead('lock');
+      else { v.pop._ringHtml = null; if (v.pop._paintSoft) v.pop._paintSoft(false); }
+    } catch (e) { /* älteres Popup */ }
     var content = sr.querySelector('.content');
     if (content && !closing) content.scrollTop = 0;
   };
@@ -442,8 +444,7 @@
     var id = V.id;
     try { window.casoraPopup.close(); } catch (e) { /* schon zu */ }
     // Ganzer heutiger Tag (HA zeigt ohne Zeitraum nur die letzten Stunden).
-    var d0 = new Date(); d0.setHours(0, 0, 0, 0);
-    var d1 = new Date(d0.getTime()); d1.setDate(d1.getDate() + 1);
+    var d0 = new Date(window.casoraDayStart(Date.now())), d1 = new Date(window.casoraDayStart(Date.now(), undefined, 1));
     history.pushState(null, '', '/logbook?entity_id=' + encodeURIComponent(id)
       + '&start_date=' + encodeURIComponent(d0.toISOString()) + '&end_date=' + encodeURIComponent(d1.toISOString()));
     window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));

@@ -164,6 +164,14 @@ check("light.other_ceiling" in t and "light.example_ceiling" not in t, "whole va
 check("states['sensor.other_power']" in t, "entity inside custom card code mapped")
 check('"perform_action": "light.toggle"' in t, "services untouched")
 check(sh.apply_mapping(DESK, {"light.example_ceiling": "switch.x"}) == DESK, "other domain is not mapped")
+# Names per entity (#402: popup_extra_names beside popup_extra_entities) follow the mapped ID as dict keys.
+tile = {"variables": {"popup_extra_entities": ["switch.example_boost"], "popup_extra_names": {"switch.example_boost": "Boost"},
+                      "free_value_labels": {"switch.example_boost": "A", "switch.other_boost": "B"}}}
+mt = sh.apply_mapping(tile, {"switch.example_boost": "switch.other_boost"})["variables"]
+check(mt["popup_extra_entities"] == ["switch.other_boost"] and mt["popup_extra_names"] == {"switch.other_boost": "Boost"},
+      f"own popup names follow the mapping: {mt}")
+check(mt["free_value_labels"] == {"switch.example_boost": "A", "switch.other_boost": "B"}, "a key already there is not overwritten")
+check(tile["variables"]["popup_extra_names"] == {"switch.example_boost": "Boost"}, "mapping works on a copy")
 
 out = sh.prepare(staged, url_path="casora-copy", mobile_url="casora-copy-mobile",
                  mapping={"cover.example_blind": "cover.living_blind"}, renames={"kitchen-0123456789ab": "kitchen-ffffffffffff"},
@@ -535,6 +543,26 @@ check(out["settings"] == NORMAL_SETS, f"settings unchanged: {out['settings']}")
 check(sh.tiles_of(w_cfg) == sh.tiles_of(NORMAL) and sh.rooms_of(w_cfg) == sh.rooms_of(NORMAL), "same rooms and tiles")
 nav_tpl = [r for r in (tp.first_routes(w_cfg.get("button_card_templates")) or [])]
 check(not nav_tpl or nav_tpl == NORMAL_VIEWS[0]["cards"][1]["routes"], "templates point at the dashboard's rooms")
+
+print("own bin types travel with the waste settings")
+BIN_TYPES = {"list": [{"words": ["textil"], "color": "#AF52DE", "icon": "mdi:tshirt-crew"}]}
+z4 = zipfile.ZipFile(io.BytesIO(export(settings={"waste": {"duty_months": [3]}, "bin_types": BIN_TYPES})))
+check(json.loads(z4.read("settings.json")).get("bin_types") == BIN_TYPES, "export: bin_types next to waste")
+st4 = sh.read_file(zip_of({"manifest.json": '{"kind": "casora-dashboard", "format": 1}', "dashboard.json": '{"views": []}',
+                           "settings.json": json.dumps({"bin_types": BIN_TYPES})}))
+check(st4["settings"].get("bin_types") == BIN_TYPES, f"import: bin_types taken: {st4['settings']}")
+out4 = sh.prepare(dict(st4, manifest={"url_path": "x"}, photos={}, icons={}, mobile=None), url_path="x", mobile_url=None,
+                  mapping={}, renames={}, with_settings=True)
+check(out4["settings"].get("bin_types") == BIN_TYPES, f"import: bin_types written unchanged: {out4['settings']}")
+# The import writes the store directly (not through settings/set): a file's colour and icon get the same check.
+st5 = sh.read_file(zip_of({"manifest.json": '{"kind": "casora-dashboard", "format": 1}', "dashboard.json": '{"views": []}',
+                           "settings.json": json.dumps({"bin_types": {"list": [
+                               {"words": ["textil"], "color": "url(https://example.invalid/t.png)", "icon": "x", "y": 1},
+                               {"words": []}]}})}))
+check(st5["settings"].get("bin_types") == {"list": [{"words": ["textil"]}]}, f"import: bin_types cleaned: {st5['settings']}")
+st6 = sh.read_file(zip_of({"manifest.json": '{"kind": "casora-dashboard", "format": 1}', "dashboard.json": '{"views": []}',
+                           "settings.json": json.dumps({"bin_types": {"list": "x"}})}))
+check("bin_types" not in st6["settings"], f"import: a broken bin_types is not taken: {st6['settings']}")
 
 print("staging")
 store: dict = {}

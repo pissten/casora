@@ -217,10 +217,11 @@
     for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
     return true;
   };
-  var brandSweep = function () {
+  // root: where to look for brand images (the open popup); without it the whole HA tree.
+  var brandSweep = function (root) {
     var ha = document.querySelector('home-assistant');
     var hass = ha && ha.hass; if (!hass || !hass.fetchWithAuth) return;
-    deep(ha.shadowRoot, 'img[src*="brands.home-assistant.io/_/"]', []).forEach(function (img) {
+    deep(root || ha.shadowRoot, 'img[src*="brands.home-assistant.io/_/"]', []).forEach(function (img) {
       var m = String(img.getAttribute('src')).match(/brands\.home-assistant\.io\/_\/([^/]+)\/(dark_)?icon/);
       if (!m) return;
       var d = m[1];
@@ -247,6 +248,7 @@
         var b = x[0], ph = x[1];
         if (b && ph && sameBytes(b.buf, ph.buf)) BR[d] = 'missing';
         else BR[d] = b ? URL.createObjectURL(b.blob) : false;
+        // Other callers skip a domain while its fetch runs, so the finished fetch fixes the whole tree.
         brandSweep();
       }).catch(function () { BR[d] = false; brandSweep(); });
     });
@@ -260,7 +262,8 @@
     var o = P.open;
     P.open = function () {
       var r = o.apply(this, arguments);
-      [300, 1000, 2500, 5000].forEach(function (t) { setTimeout(brandSweep, t); });
+      // Searched from the popup; one that closed meanwhile has no brand images left to fix.
+      [300, 1000, 2500, 5000].forEach(function (t) { setTimeout(function () { var s = window.casoraPopup.surface; if (s) brandSweep(s); }, t); });
       return r;
     };
     P._hbWrapped = true;
@@ -538,7 +541,7 @@
     var deg = function (n) { return n != null ? fmt(n) + ' ' + TU() : null; };
     var tt = deg(t) || (lo != null && hi != null ? fmt(lo) + '–' + fmt(hi) + ' ' + TU() : null);
     var a = window.casoraClimateActive ? window.casoraClimateActive(e) || {} : {};
-    if (e.state === 'unavailable') return 'Nicht verfügbar';
+    if (e.state === 'unavailable') return 'Offline';
     if (e.state === 'off') return 'Aus';
     if (a.cooling) { var c = deg(t != null ? t : hi); return c ? 'Kühlt auf ' + c : 'Kühlt'; }
     if (F.heating(o, states)) { var h = deg(t != null ? t : lo); return h ? 'Heizt auf ' + h : 'Heizt'; }
@@ -1115,11 +1118,6 @@
         left: ['ctl'], right: ['more'], settings: id });
     }
 
-    var colStyle = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
-      + ' border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;'
-      + ' -webkit-backdrop-filter: none !important; padding: 0 !important; cursor: default !important; overflow: visible !important; }'
-      + ' ha-card.disabled { pointer-events: auto !important; } ha-ripple { display: none !important; }'
-      + ' #container { background: transparent !important; }';
     var wrapperStyle = [
       ':host { --ha-card-box-shadow: none !important; --button-card-box-shadow: none !important; --button-card-box-shadow-hover: none !important; overflow: visible !important; }',
       'ha-card { background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; cursor: default !important; overflow: visible !important; }',
@@ -1131,21 +1129,7 @@
       '#container { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }',
     ].join('\n');
     var makeCol = function (keys) {
-      var cf = {}, cs = {};
-      keys.forEach(function (k) { cf[k] = fields[k]; cs[k] = fstyle[k]; });
-      return {
-        type: 'custom:button-card', entity: id, triggers_update: watch,
-        tap_action: { action: 'none' }, show_icon: false, show_name: false, show_label: false, show_state: false,
-        card_mod: { style: colStyle },
-        extra_styles: window._casoraColGap ? window._casoraColGap(keys) : '',
-        styles: {
-          card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-          grid: [{ 'grid-template-areas': keys.map(function (k) { return '"' + k + '"'; }).join(' ') }, { 'grid-template-columns': 'minmax(0, 1fr)' },
-                 { 'row-gap': '0' }, { 'align-content': 'start' }],
-          custom_fields: cs,
-        },
-        custom_fields: cf,
-      };
+      return window._casoraColumn(keys, { entity: id, watch: watch, field: function (k) { return fields[k]; }, style: function (k) { return fstyle[k]; } });
     };
     var top = {}, topStyle = {}, topAreas = [];
     ['hero', 'chart'].forEach(function (k) { if (fields[k] !== undefined) { top[k] = fields[k]; topStyle[k] = fstyle[k]; topAreas.push(k); } });
@@ -1517,6 +1501,8 @@
     FR: ['fr', 'fr-FR'], ES: ['es', 'es-ES'], IT: ['it', 'it-IT'], PL: ['pl', 'pl-PL'], PT: ['pt', 'pt-PT'],
     BE: ['be', 'nl-BE', 'fr-BE'], CZ: ['cz', 'cs-CZ'], AU: ['com.au', 'en-AU'], CA: ['ca', 'en-CA'], US: ['com', 'en-US'] };
   var CK_LANG = { de: 'DE', fr: 'FR', es: 'ES', it: 'IT', pl: 'PL', pt: 'PT', cs: 'CZ' };
+  // A Cookidoo recipe page: an app path on every cookidoo.* domain (apple-app-site-association /recipes/recipe/*).
+  var CK_RECIPE = /^https:\/\/cookidoo\.[a-z]{2,3}(?:\.[a-z]{2})?\/recipes\/recipe\/[a-z]{2}(?:-[A-Z]{2})?\/[A-Za-z0-9-]+\/?(?:[?#][^\s"<>]*)?$/;
   R.ckWeb = function (states, hass) {
     var a = ((states || {})[IDEA] || {}).attributes || {};
     var m = /^https:\/\/(cookidoo\.[a-z]{2,3}(?:\.[a-z]{2})?)\/recipes\/recipe\/([a-z]{2}(?:-[A-Z]{2})?)\//.exec(String(a.link || ''));
@@ -1535,9 +1521,13 @@
      (and on a computer) cookidoo.de opens. Android: cookidoo.* has assetlinks.json for com.vorwerk.cookidoo
      (cookidoo.com: …cookidoo.us), but which paths the app takes is not public. The HA app starts „app://<package>“
      itself (the app, else its Play Store page); a browser gets an intent: URL with the page as fallback. */
+  /* A recipe page (owner 11.12.2026) in the HA app on Android: app:// only starts the app's home screen and an intent:
+     forced onto the package fails with a snackbar if the app does not take the path, so the https page goes to the
+     HA app's external link handling (ACTION_VIEW): the Cookidoo app if it claims /recipes/recipe/*, else the browser. */
   R.ckTarget = function (web, ua, haApp) {
     if (!/Android/i.test(String(ua || ''))) return { url: web, how: 'open' };
     var pkg = /^https:\/\/cookidoo\.com\//.test(web) ? 'com.vorwerk.cookidoo.us' : 'com.vorwerk.cookidoo';
+    if (haApp && CK_RECIPE.test(web)) return { url: web, how: 'assign' };
     if (haApp) return { url: 'app://' + pkg, how: 'assign' };
     return { url: 'intent://' + web.replace(/^https:\/\//, '') + '#Intent;scheme=https;package=' + pkg
       + ';S.browser_fallback_url=' + encodeURIComponent(web) + ';end', how: 'assign' };
@@ -1549,10 +1539,13 @@
     if (t.how === 'assign') window.location.assign(t.url);
     else window.open(t.url, '_blank', 'noopener');
   };
-  R.ckHtml = function (states, hass) {
-    var t = 'Cookidoo-App öffnen';
+  /* recipe: the Cookidoo recipe page the stage shows (owner 11.12.2026) – the button opens it in the app; without one
+     the shopping list. Search is no app path in the apple-app-site-association (checked 11.12.2026), so an unknown
+     recipe gets no search link. */
+  R.ckHtml = function (states, hass, recipe) {
+    var t = recipe ? 'Rezept in Cookidoo öffnen' : 'Cookidoo-App öffnen';
     return '<div class="hui-st-act hrs-ck" role="button" tabindex="0" aria-label="' + esc(t) + '" data-casora-ck="1" data-casora-link="'
-      + esc(R.ckWeb(states, hass)) + '"><ha-icon icon="mdi:chef-hat"></ha-icon><span>' + esc(t) + '</span></div>';
+      + esc(recipe || R.ckWeb(states, hass)) + '"><ha-icon icon="mdi:chef-hat"></ha-icon><span>' + esc(t) + '</span></div>';
   };
   R.stageHtml = function (states) {
     var UI = window._casoraUI; if (!UI || !UI.stage) return '';
@@ -1562,7 +1555,7 @@
       return '<div class="hui-st-act' + (primary ? ' pri' : '') + '" role="button" tabindex="0" aria-label="' + esc(text) + '" ' + attrHtml + '><span>' + esc(text) + '</span></div>';
     };
     var hass0 = (function () { var ha1 = document.querySelector('home-assistant'); return ha1 && ha1.hass; })();
-    var html;
+    var html, recipe = '';
     var td = R.today(states);
     if (td) {
       // „Heute geplant“ is the status line – the caption names the source instead of saying it twice.
@@ -1579,14 +1572,15 @@
           + '<div class="hrs-m">' + esc([mins(a.minuten), 'Thermomix'].filter(Boolean).join(' · ')) + '</div>'
           + (a.warum ? '<div class="hrs-w">' + esc(a.warum) + '</div>' : '');
       } else html += '<div class="hrs-n">' + (a.status === 'error' ? 'Keine Idee gefunden' : 'Noch keine Idee') + '</div>';
-      var link = has && !running && /^https:\/\/cookidoo\./.test(a.link || '');
-      var pillsHtml = (link ? pillHtml('Rezept öffnen', 'data-casora-link="' + esc(a.link) + '"', true) : '')
-        + (has && !running && (a.zutaten || []).length && window.casoraSvc ? pillHtml('Auf die Einkaufsliste', 'data-casora-svc="' + esc(JSON.stringify(window.casoraSvc('casora_rezept_auf_liste'))) + '"', false) : '')
+      // A known Cookidoo recipe goes on the green button below, not on a pill of its own.
+      var link = has && !running && CK_RECIPE.test(a.link || '');
+      if (link) recipe = a.link;
+      var pillsHtml = (has && !running && (a.zutaten || []).length && window.casoraSvc ? pillHtml('Auf die Einkaufsliste', 'data-casora-svc="' + esc(JSON.stringify(window.casoraSvc('casora_rezept_auf_liste'))) + '"', false) : '')
         + (!running && window.casoraSvc ? pillHtml(has ? 'Andere Idee' : 'Idee holen', 'data-casora-svc="' + esc(JSON.stringify(window.casoraSvc('casora_rezept_neu'))) + '"', !has && !link) : '');
       if (pillsHtml) html += '<div class="hrs-b" style="margin-top:10px;">' + pillsHtml + '</div>';
     }
     // The Cookidoo app under both stages (today's dish and the idea): the whole popup is Cookidoo's meal plan and list.
-    html += R.ckHtml(states, hass0);
+    html += R.ckHtml(states, hass0, recipe);
     return UI.stage('content', { html: STAGE_CSS + '<div class="hrs">' + html + '</div>' });
   };
   /* Status line (§3): a short word – what the stage is – never the recipe's name again (prod test 01.11.2026: the name
@@ -1638,7 +1632,7 @@
     };
     var empty = '<div class="hrw-b"><ha-icon icon="mdi:calendar-blank-outline" style="--mdc-icon-size:18px;width:18px;height:18px;display:flex;"></ha-icon></div>';
     if (!C.list) return CAL_CSS + lbl + '<div class="hrw">' + row('', empty, C.err ? 'Speiseplan nicht verfügbar' : 'Wird geladen …') + '</div>';
-    if (!C.list.length) return CAL_CSS + lbl + '<div class="hrw">' + row('', empty, 'Nichts geplant', 'In der Cookidoo-App auf „Meine Woche“ planen') + '</div>';
+    if (!C.list.length) return CAL_CSS + lbl + '<div class="hrw">' + row('', empty, 'Nichts geplant', 'In der Cookidoo-App auf "Meine Woche" planen') + '</div>';
     return CAL_CSS + lbl + '<div class="hrw">' + C.list.map(function (x) {
       var dn = dayName(x.when), rel = dn === 'Heute' || dn === 'Morgen';
       return row(dn === 'Heute' ? ' now' : '', '<div class="hrw-b"><b>' + esc(dayUp(x.when)) + '</b><span>' + x.when.getDate() + '</span></div>',
@@ -2100,13 +2094,15 @@
       } else {
         out += '<div style="font-size:18px;font-weight:600;color:' + T.ink + ';margin-top:6px;">' + (a.status === 'error' ? 'Keine Idee gefunden' : 'Noch keine Idee') + '</div>';
       }
+      var rec = has && !running && CK_RECIPE.test(a.link || '');
       out += '</div><div class="hri-b" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">'
-        + (has && !running && /^https:\/\/cookidoo\./.test(a.link || '') ? btn('Rezept öffnen', 'data-casora-link="' + esc(a.link) + '"', true) : '')
+        // A known Cookidoo recipe (owner 11.12.2026): one button opens it in the app (R.ckOpen), no second app button.
+        + (rec ? btn('Rezept in Cookidoo öffnen', 'data-casora-ck="1" data-casora-link="' + esc(a.link) + '"', true) : '')
         + (has && !running && (a.zutaten || []).length ? btn('Auf die Einkaufsliste', 'data-casora-svc="' + esc(JSON.stringify(window.casoraSvc('casora_rezept_auf_liste'))) + '"', false) : '')
         + (!running ? btn(has ? 'Andere Idee' : 'Idee holen', 'data-casora-svc="' + esc(JSON.stringify(window.casoraSvc('casora_rezept_neu'))) + '"', !has) : '')
         /* Cookidoo-App (24.09.2026): /shopping/* ist ein Universal Link der Cookidoo-App (apple-app-site-association),
            iPhone/iPad springt damit in die App (Einkaufsliste), ohne App bzw. am Mac öffnet cookidoo.de. */
-        + (SF ? '' : btn('Cookidoo-App öffnen', 'data-casora-link="https://cookidoo.de/shopping/de-DE"', false))
+        + (SF || rec ? '' : btn('Cookidoo-App öffnen', 'data-casora-link="https://cookidoo.de/shopping/de-DE"', false))
         + '</div></div>';
       return out;
     }
@@ -2186,11 +2182,6 @@
          zweispaltig, „Mehr“. Keine Spalte kann leer auslaufen. */
       return HH.layout({ entity: entity.entity_id, watch: watch, fields: fields, top: ['hero', 'week', 'ideaBand'], left: ['todoWide'], right: ['more'] });
     }
-    var colStyle = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
-      + ' border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;'
-      + ' -webkit-backdrop-filter: none !important; padding: 0 !important; cursor: default !important; overflow: visible !important; }'
-      + ' ha-card.disabled { pointer-events: auto !important; } ha-ripple { display: none !important; }'
-      + ' #container { background: transparent !important; }';
     var wrapperStyle = [
       ':host { --ha-card-box-shadow: none !important; --button-card-box-shadow: none !important; --button-card-box-shadow-hover: none !important; overflow: visible !important; }',
       'ha-card { background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; cursor: default !important; overflow: visible !important; }',
@@ -2202,20 +2193,7 @@
       '#container { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }',
     ].join('\n');
     var makeCol = function (keys) {
-      var cf = {}, cs = {};
-      keys.forEach(function (k) { cf[k] = fields[k]; cs[k] = fstyle[k]; });
-      return {
-        type: 'custom:button-card', entity: entity.entity_id, triggers_update: watch,
-        tap_action: { action: 'none' }, show_icon: false, show_name: false, show_label: false, show_state: false,
-        card_mod: { style: colStyle }, extra_styles: window._casoraColGap ? window._casoraColGap(keys) : '',
-        styles: {
-          card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-          grid: [{ 'grid-template-areas': keys.map(function (k) { return '"' + k + '"'; }).join(' ') }, { 'grid-template-columns': 'minmax(0, 1fr)' },
-                 { 'row-gap': '0' }, { 'align-content': 'start' }],
-          custom_fields: cs,
-        },
-        custom_fields: cf,
-      };
+      return window._casoraColumn(keys, { entity: entity.entity_id, watch: watch, field: function (k) { return fields[k]; }, style: function (k) { return fstyle[k]; } });
     };
     return {
       type: 'custom:button-card', entity: entity.entity_id,
@@ -2799,11 +2777,6 @@
       return HH.layout({ entity: entity.entity_id, watch: watch, fields: fc, top: v3C ? ['line'] : undefined, stage: v3C ? 'stage' : null,
         left: v3C ? ['tank_s', 'state_s'] : ['state_s'], right: ['service_s', 'more'], settings: entity.entity_id });
     }
-    var colStyle = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
-      + ' border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;'
-      + ' -webkit-backdrop-filter: none !important; padding: 0 !important; cursor: default !important; overflow: visible !important; }'
-      + ' ha-card.disabled { pointer-events: auto !important; } ha-ripple { display: none !important; }'
-      + ' #container { background: transparent !important; }';
     var wrapperStyle = [
       ':host { --ha-card-box-shadow: none !important; --button-card-box-shadow: none !important; --button-card-box-shadow-hover: none !important; overflow: visible !important; }',
       'ha-card { background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; cursor: default !important; overflow: visible !important; }',
@@ -2815,20 +2788,7 @@
       '#container { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }',
     ].join('\n');
     var makeCol = function (keys) {
-      var cf = {}, cs = {};
-      keys.forEach(function (k) { cf[k] = sec(k); cs[k] = [{ 'justify-self': 'stretch' }]; });
-      return {
-        type: 'custom:button-card', entity: entity.entity_id, triggers_update: watch,
-        tap_action: { action: 'none' }, show_icon: false, show_name: false, show_label: false, show_state: false,
-        card_mod: { style: colStyle }, extra_styles: window._casoraColGap ? window._casoraColGap(keys) : '',
-        styles: {
-          card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-          grid: [{ 'grid-template-areas': keys.map(function (k) { return '"' + k + '"'; }).join(' ') }, { 'grid-template-columns': 'minmax(0, 1fr)' },
-                 { 'row-gap': '0' }, { 'align-content': 'start' }],
-          custom_fields: cs,
-        },
-        custom_fields: cf,
-      };
+      return window._casoraColumn(keys, { entity: entity.entity_id, watch: watch, field: sec, style: function () { return [{ 'justify-self': 'stretch' }]; } });
     };
     return {
       type: 'custom:button-card', entity: entity.entity_id, triggers_update: watch,
@@ -3806,11 +3766,6 @@
       return HH.layout({ entity: entity.entity_id, watch: watch, fields: fb, top: v3B ? [] : undefined, stage: v3B ? 'stage' : null,
         left: G ? ['live', 'range'] : ['range'], right: v3B ? ['service', 'last_s', 'ai'] : ['service', 'ai', 'more'], settings: entity.entity_id });
     }
-    var colStyle = ':host { display: block; } ha-card { background: transparent !important; border: none !important;'
-      + ' border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;'
-      + ' -webkit-backdrop-filter: none !important; padding: 0 !important; cursor: default !important; overflow: visible !important; }'
-      + ' ha-card.disabled { pointer-events: auto !important; } ha-ripple { display: none !important; }'
-      + ' #container { background: transparent !important; }';
     var wrapperStyle = [
       ':host { --ha-card-box-shadow: none !important; --button-card-box-shadow: none !important; --button-card-box-shadow-hover: none !important; overflow: visible !important; }',
       'ha-card { background: transparent !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; cursor: default !important; overflow: visible !important; }',
@@ -3822,20 +3777,7 @@
       '#container { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }',
     ].join('\n');
     var makeCol = function (keys) {
-      var cf = {}, cs = {};
-      keys.forEach(function (k) { cf[k] = sec(k); cs[k] = [{ 'justify-self': 'stretch' }]; });
-      return {
-        type: 'custom:button-card', entity: entity.entity_id, triggers_update: watch,
-        tap_action: { action: 'none' }, show_icon: false, show_name: false, show_label: false, show_state: false,
-        card_mod: { style: colStyle }, extra_styles: window._casoraColGap ? window._casoraColGap(keys) : '',
-        styles: {
-          card: [{ background: 'transparent' }, { border: 'none' }, { 'box-shadow': 'none' }, { padding: '0' }],
-          grid: [{ 'grid-template-areas': keys.map(function (k) { return '"' + k + '"'; }).join(' ') }, { 'grid-template-columns': 'minmax(0, 1fr)' },
-                 { 'row-gap': '0' }, { 'align-content': 'start' }],
-          custom_fields: cs,
-        },
-        custom_fields: cf,
-      };
+      return window._casoraColumn(keys, { entity: entity.entity_id, watch: watch, field: sec, style: function () { return [{ 'justify-self': 'stretch' }]; } });
     };
     return {
       type: 'custom:button-card', entity: entity.entity_id, triggers_update: watch,
@@ -3988,23 +3930,29 @@
         sub: pending ? 'Update auf ' + a.latest_version : (a.auto_update ? 'Aktuell · automatisch' : 'Aktuell'),
         valueTone: pending ? 'warn' : null });
     });
-    // Backup: letzter Erfolg, nächster Termin, Warnung bei Fehlschlag oder > 26 Std.
-    var ok = function (id) { var s = states[id]; return s && s.state && s.state !== 'unknown' && s.state !== 'unavailable' ? s.state : null; };
-    var last = ok(C.backupLast), tried = ok(window.casoraDevice && window.casoraDevice.keyAny(h, 'last_attempted_automatic_backup', 'sensor')), next = ok(C.backupNext);
-    var bs = ok(C.backupState);
-    if (last || next) {
-      var tl = Date.parse(last), tt = Date.parse(tried);
-      var failed = !isNaN(tt) && (isNaN(tl) || tt - tl > 120000);
-      var old = !isNaN(tl) && Date.now() - tl > 26 * 3600000;
-      var val = bs && bs !== 'idle' ? 'Läuft' : !isNaN(tl) ? agoMs(tl) : '—';
-      // Termin in der Vergangenheit: nicht als „Nächstes …“ zeigen, sondern als überfällig.
-      var tn = Date.parse(next), due = !isNaN(tn) && tn < Date.now() - 10 * 60000;
-      var nx = due ? null : fmtNext(next);
-      rows.push({ entity: C.backupLast, icon: 'mdi:backup-restore', iconTone: 'rgba(0,0,0,0)', label: 'Backup',
-        value: val, valueTone: failed ? 'bad' : old ? 'warn' : null,
-        sub: failed ? 'Letzter Versuch fehlgeschlagen' : due ? 'Nächstes Backup überfällig' : nx ? 'Nächstes ' + nx : (old ? 'Älter als ein Tag' : 'Automatisch') });
-    }
+    var b = X.backupRow(states, h);
+    if (b) rows.push(b);
     return h.headOut('System') + UI.group(rows, null, null, { labelInside: true });
+  };
+  // Backup: letzter Erfolg, nächster Termin, Warnung bei Fehlschlag oder > 26 Std. Also the System popup's backup row
+  // (57-system.js); row.tone: 'bad' failed, 'warn' older than a day or overdue, 'good' otherwise. null without backups.
+  X.backupRow = function (states, h) {
+    var C = (h && h.C) || {};
+    var ok = function (id) { var s = states[id]; return s && s.state && s.state !== 'unknown' && s.state !== 'unavailable' ? s.state : null; };
+    var last = ok(C.backupLast), tried = ok(window.casoraDevice && window.casoraDevice.keyAny(h && h.hass ? h.hass : h, 'last_attempted_automatic_backup', 'sensor')), next = ok(C.backupNext);
+    var bs = ok(C.backupState);
+    if (!last && !next) return null;
+    var tl = Date.parse(last), tt = Date.parse(tried);
+    var failed = !isNaN(tt) && (isNaN(tl) || tt - tl > 120000);
+    var old = !isNaN(tl) && Date.now() - tl > 26 * 3600000;
+    var val = bs && bs !== 'idle' ? 'Läuft' : !isNaN(tl) ? agoMs(tl) : '—';
+    // Termin in der Vergangenheit: nicht als „Nächstes …“ zeigen, sondern als überfällig.
+    var tn = Date.parse(next), due = !isNaN(tn) && tn < Date.now() - 10 * 60000;
+    var nx = due ? null : fmtNext(next);
+    return { entity: C.backupLast, icon: 'mdi:backup-restore', iconTone: 'rgba(0,0,0,0)', label: 'Backup',
+      value: val, valueTone: failed ? 'bad' : old ? 'warn' : null,
+      sub: failed ? 'Letzter Versuch fehlgeschlagen' : due ? 'Nächstes Backup überfällig' : nx ? 'Nächstes ' + nx : (old ? 'Älter als ein Tag' : 'Automatisch'),
+      tone: failed ? 'bad' : old || due ? 'warn' : 'good' };
   };
 
   // ── Zuletzt aktualisiert ──
@@ -4168,6 +4116,36 @@
     var soft = UI.soft && UI.soft();
     return '<div style="padding-top:' + (soft ? 'var(--casora-popup-sec-gap, 22px)' : '18px') + '">'
       + (soft ? UI.group(rr, 'Wartet auf Neustart') : h.headOut('Wartet auf Neustart') + UI.group(rr, null)) + '</div>';
+  };
+
+  // ── Repairs (#379) ──
+  // HA's open repair issues (window.casoraRepairs, casora-core.js) as their own group at the end of the popup's list,
+  // under every group of updates, the urgent ones (critical, error) first and in red. They are listed, not counted:
+  // the status, the tile and the badge speak of updates only (maintainer 15.12.2026). A row leads to HA's repairs
+  // page, where the issue is fixed or ignored (ignored ones drop out here too). Empty for non-admins, like HA's own.
+  var REP_WORD = { critical: 'Kritisch', error: 'Fehler' };
+  X.repairRows = function (hass) {
+    var R = window.casoraRepairs;
+    if (!R) return [];
+    return R.list(hass).map(function (i) {
+      var d = String(i.issue_domain || i.domain || '');
+      return {
+        iconTone: 'rgba(0,0,0,0)', image: 'https://brands.home-assistant.io/_/' + encodeURIComponent(d) + '/icon.png', logo: true,
+        label: i.title, labelLit: true, labelWrap: true,
+        // The severity in front, in red for the urgent ones; no value column, it would squeeze the long titles.
+        sub: [REP_WORD[i.severity] || null, i.source, i.when ? agoMs(i.when) : null].filter(Boolean).join(' · '),
+        subTone: i.urgent ? 'bad' : null, urgent: i.urgent,
+        url: '/config/repairs', tappable: true, out: true,
+      };
+    });
+  };
+  // The group's HTML ('' without repairs); gap: a spacer above it when something precedes.
+  X.repairs = function (UI, hass, gap) {
+    var rows = X.repairRows(hass);
+    if (!rows.length) return '';
+    var html = UI.group(rows, 'Reparaturen · ' + rows.length);
+    if (window._casoraBrandSweep) [100, 800].forEach(function (t) { setTimeout(window._casoraBrandSweep, t); });
+    return (gap ? '<div style="height:var(--casora-popup-sec-gap, 22px)"></div>' : '') + html;
   };
 
   // ── Übersprungen (auf-/zuklappbar, Standard zu) ──
@@ -4673,14 +4651,23 @@
     if (f.lamp) return { eyebrow: f.label || 'Zuhause', title: own || short(nameOf(f.lights[0], states), f.label) };
     return { eyebrow: f.label || f.name || '', title: T };
   };
+  /* The lamps' count is the shared one (casoraLightTally, scripts/local/01-basis.js: badge, tile, Studio); the loop is the
+     fallback while it is not there, and gives the brightness average. dead: lamps HA cannot reach, in tot, never on. */
   var stat = function (ids, states) {
+    var t = window.casoraLightTally ? window.casoraLightTally(null, states, null, { lights: ids }) : null;
     var on = 0, sum = 0, nb = 0, tot = 0;
     ids.forEach(function (id) {
       var st = states[id]; if (!st) return;
       tot++;
       if (st.state === 'on') { on++; var p = pct(st); if (p != null) { sum += p; nb++; } }
     });
-    return { on: on, tot: tot, pct: nb ? Math.round(sum / nb) : null };
+    return { on: t ? t.on : on, tot: t ? t.tot : tot, dead: t ? t.dead || 0 : 0, pct: nb ? Math.round(sum / nb) : null };
+  };
+  var allDead = function (s) { return s.dead > 0 && s.dead >= s.tot; };
+  // „ · 1 offline“ after a count; all lamps offline: the count gives way to „Alle offline“ (heading) or „Offline“ (row).
+  var offNote = function (s) { return s.dead ? ' · ' + tr(s.dead + ' offline') : ''; };
+  var headingCount = function (s, tail) {
+    return allDead(s) ? tr('Alle offline') : tr(s.on + ' von ' + s.tot + tail) + offNote(s);
   };
   /* The brightness the dial shows for these lamps (0–100): the average of the dimmable ones that are on (all of them when
      none is dimmable), 100 when only on/off lamps are on, 0 when all are off. One value for the dial and the hold menu
@@ -4696,11 +4683,12 @@
   window.casoraLightLevel = S.level;
   // noPct: the v3 head – the dial shows the brightness (§3, detail round #4: „3 von 16 an · 73 %“ beside 73 %).
   var subline = function (s, oneLamp, noPct) {
+    if (allDead(s)) return tr('Offline');
     var p = s.pct != null && !noPct ? ' · ' + s.pct + ' %' : '';
     if (s.tot <= 1 || oneLamp) return s.on ? tr('An') + p : tr('Aus');
     // One word list in the popup (review 2, DD-16): „Aus“ like the rooms beside it, „2 von 3 an“ like „2 von 10 an“.
-    if (!s.on) return tr('Aus');
-    return tr(s.on + ' von ' + s.tot + ' an') + p;
+    if (!s.on) return tr('Aus') + offNote(s);
+    return tr(s.on + ' von ' + s.tot + ' an') + p + offNote(s);
   };
 
   var CSS = '<style>'
@@ -4807,20 +4795,21 @@
     var on = st && st.state === 'on';
     var na = !st || st.state === 'unavailable' || st.state === 'unknown';
     var sub;
-    if (na) sub = tr('Nicht verfügbar');
+    if (na) sub = tr('Offline');
     else if (on) {
       var p = pct(st), k = st.attributes.color_temp_kelvin;
       sub = tr('An') + (p != null ? ' · ' + p + ' %' : '')
-        + ((!st.attributes.color_mode || st.attributes.color_mode === 'color_temp') && k ? ' · ' + Math.round(k / 50) * 50 + ' K' : '');
+        + ((!st.attributes.color_mode || st.attributes.color_mode === 'color_temp') && k ? ' · ' + tr(whiteWord(id, states, k)) : '');
     } else sub = tr('Aus');   // short as every row (owner, 03.11.2026: no „zuletzt …“ beside „Aus“)
-    var tg = attr({ a: 'toggle', id: id });
+    // A dead lamp is not switched: its tap is 'na', which act() ignores (the id keeps the row order, S.rowOrder).
+    var tg = attr({ a: na ? 'na' : 'toggle', id: id });
     var label = shown != null ? shown : short(nameOf(id, states), roomName);
     // The open lamp stays in its room's list, marked as the one in the dial (owner, 01.11.2026): ring + aria-current.
     return '<div class="lps-row' + (on ? ' on' : '') + (na ? ' na' : '') + (self ? ' sel' : '') + '"'
       + (self ? ' aria-current="true"' : ' data-lps-tap="' + attr({ a: 'mi', id: id }) + '"') + '>'
-      + '<div class="lps-ic" data-lps-tap="' + tg + '">' + glyph('light') + '</div>'
+      + '<div class="lps-ic" data-lps-tap="' + tg + '"' + (na ? ' aria-disabled="true"' : '') + '>' + glyph('light') + '</div>'
       + '<div class="lps-tx"><b>' + esc(label) + '</b><small>' + esc(sub) + '</small></div>'
-      + '<div class="lps-sw" role="switch" tabindex="0" aria-label="' + esc(label) + '" aria-checked="' + (on ? 'true' : 'false') + '" data-lps-tap="' + tg + '"></div>'
+      + '<div class="lps-sw" role="switch" tabindex="0" aria-label="' + esc(label) + '" aria-checked="' + (on ? 'true' : 'false') + '" data-lps-tap="' + tg + '"' + (na ? ' aria-disabled="true"' : '') + '></div>'
       + '</div>';
   };
 
@@ -4908,6 +4897,11 @@
   };
   S.ctPresets = ctPresets;
   S.ctNearest = ctNearest;
+  // The word of the preset a lamp's white tone stands at (no Kelvin number: it means nothing to most users).
+  var whiteWord = function (id, states, k) {
+    var pr = ctPresets([id], states);
+    return pr[ctNearest(pr, k)].l;
+  };
 
   /* Popup v3 „Bühne“ (popup-richtlinien-v3.md §17, Licht): the frame carries data-casora-pv="v3" (template variant,
      localStorage casora_popup_variant) – then stage S1 + scenes as quick choice on the left, the lamps on the right.
@@ -4968,6 +4962,11 @@
   // moons: the room's scenes as moons around the dial (a function: its UI.quick call is collected).
   var v3Stage = function (ids, states, onlyOn, moons) {
     var UI = window._casoraUI;
+    // Dead lamps are never targeted; none left: the dial is inert (state 'na', as the device tiles).
+    var live = ids.filter(function (id) { var s = states[id]; return s && s.state !== 'unavailable' && s.state !== 'unknown'; });
+    // Only dead lamps: the unavailable dial as the thermostat's (value stage, "–"), not the slider's "Aus".
+    if (!live.length && ids.length) return UI.stage('value', { caption: tr('Helligkeit'), value: '–', unit: '', foot: tr('Offline'), state: 'na' });
+    ids = live;
     var dim = ids.filter(function (id) { return dimmable(states[id]); });
     var lit = dim.filter(function (id) { return states[id].state === 'on'; });
     // Only on/off lamps lit beside dimmable ones (a device's status LED, owner 02.11.2026): the head said „1 von n an“
@@ -4991,8 +4990,7 @@
     // Colour-only lamps take the tone too (HA emulates color_temp_kelvin as a colour on them, docs/ha-annahmen.md).
     if (ct.length && ctT.length) {
       if (same && same.indexOf('ct') === 0) {
-        var k0 = tones[0].k;
-        curLbl = tr(pr[Number(same.slice(2))].l) + ' ' + Math.round(k0 / 50) * 50 + ' K';
+        curLbl = tr(pr[Number(same.slice(2))].l);
       }
       seg = pr.map(function (p, i) {
         return { label: tr(p.l), active: same === 'ct' + i,
@@ -5279,7 +5277,7 @@
       return lampRow(id, states, room, !cfg.rooms && sc.lights.length === 1 && id === sc.lights[0], lampNames0[i]);
     }).join('');
     // Counting heading (richtlinien §6), the only count of the page (owner, 03.11.2026): „Lampen im Raum · 2 von 4 an“.
-    var head = tr(sc.house ? 'Lampen' : 'Lampen im Raum') + (ls.tot > 1 ? ' · ' + tr(ls.on + ' von ' + ls.tot + ' an') : '');
+    var head = tr(sc.house ? 'Lampen' : 'Lampen im Raum') + (ls.tot > 1 ? ' · ' + headingCount(ls, ' an') : '');
     var rightHtml = '<div class="lps-lbl">' + esc(head) + '</div><div class="lps-rows">' + lampsHtml + '</div>';
     var lampIds = (sc.room ? sc.room : ids).filter(function (id) { return states[id] && !Array.isArray((states[id].attributes || {}).entity_id); });
     if (!lampIds.length) lampIds = ids.slice(0, 1);
@@ -5311,7 +5309,7 @@
     if (!inV3 && v3On()) return houseV3(cfg, states);
     // v3: the house's count stands here, the only one of the page (owner, 03.11.2026) – lamps, as everywhere.
     var hs = inV3 ? stat([].concat.apply([], cfg.rooms.map(function (r) { return r.lights || []; })).filter(function (x, i, a) { return a.indexOf(x) === i; }), states) : null;
-    var hHead = tr('Räume') + (hs && hs.tot > 1 ? ' · ' + tr(hs.on + ' von ' + hs.tot + ' Lampen an') : '');
+    var hHead = tr('Räume') + (hs && hs.tot > 1 ? ' · ' + headingCount(hs, ' Lampen an') : '');
     return '<div class="lps-lbl">' + esc(hHead) + '</div><div class="' + (inV3 ? 'lps-rows' : 'lps-grid') + '">'
       + cfg.rooms.map(function (r, i) {
         var s = stat(r.lights, states);
@@ -5409,6 +5407,10 @@
           if (offIds.length) hh.callService('light', 'turn_off', {}, { entity_id: offIds });
         } else if (sc.room) {
           hh.callService('light', 'turn_on', {}, { entity_id: lights(sc.lights) });
+        } else if (sc.rid && ids.indexOf(sc.rid) >= 0) {
+          // The tile entity is one of the room's lamps: switch the lamps as one list.
+          var lc = window._casoraLampsCall(ids, hh.states);
+          if (lc) hh.callService('light', 'turn_on', {}, lc.data);
         } else if (ids.length > 1 && sc.rid && hh.states[sc.rid] && hh.services && hh.services.casora && hh.services.casora.light_smart_toggle) {
           hh.callService('casora', 'light_smart_toggle', { light_entity: sc.rid });
         } else hh.callService('light', 'turn_on', {}, { entity_id: ids.length > 1 && sc.rid && hh.states[sc.rid] ? sc.rid : ids });
@@ -5478,7 +5480,7 @@
   };
   var act = function (el) {
     var d; try { d = JSON.parse(el.getAttribute('data-lps-tap')); } catch (e) { return; }
-    var h = hassNow(); if (!h || !d) return;
+    var h = hassNow(); if (!h || !d || d.a === 'na') return;
     if (window.casoraHaptic) window.casoraHaptic('light');
     window._casoraSuppressDismiss = Date.now() + 600;
     if (d.a === 'toggle') {

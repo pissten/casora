@@ -113,14 +113,28 @@
     "presence.group.title": "Pessoas",
     "presence.n_away": "{n} fora",
     "presence.person": "Pessoa"
+  },
+  "sk": {
+    "filter.all": "Domov",
+    "filter.climate": "Klíma",
+    "filter.energy": "Energia",
+    "filter.lights": "Svetlá",
+    "filter.media": "Médiá",
+    "filter.presence": "Osoby",
+    "filter.security": "Zabezpečenie",
+    "presence.all_away": "Všetci preč",
+    "presence.all_home": "Všetci doma",
+    "presence.group.title": "Osoby",
+    "presence.n_away": "Preč: {n}",
+    "presence.person": "Osoba"
   }
 };
   // Phrases: the source language (de) ships inline; every other language is fetched on first use from
   // i18n/<lang>.json (same ?v= as this file), so a page loads only the language it shows (Ladezeit stage 1:
   // all 8 languages were 1 MB / 291 KB gzip on every dashboard). window.__casoraI18nPhrases preloads
   // languages ({lang: object or JSON text}), e.g. in the unit tests.
-  var PHRASES = {"de":{"exact":{"1 neu":"1 neu","Adaptives Licht":"Adaptives Licht","Adaptives Licht fortsetzen":"Adaptives Licht fortsetzen","Adaptives Licht pausieren":"Adaptives Licht pausieren","Anforderung":"Anforderung","Ein":"An","Favorites":"Favoriten","Fußboden":"Fußboden","Fußbodentemperatur":"Fußbodentemperatur","Home":"Zuhause","Neu hinzugefügt":"Neu hinzugefügt","Scenes":"Szenen","Tage":"Tage","neue Folgen":"neue Folgen"},"patterns":[]}};
-  var AVAIL = ["en", "es", "fr", "it", "nb", "nl", "pl", "pt"];
+  var PHRASES = {"de":{"exact":{"1 neu":"1 neu","Adaptives Licht":"Adaptives Licht","Adaptives Licht fortsetzen":"Adaptives Licht fortsetzen","Adaptives Licht pausieren":"Adaptives Licht pausieren","Anforderung":"Anforderung","Ein":"An","Einstellen im Studio → Tanken":"Einstellen im Studio → Tanken","Favorites":"Favoriten","Fußboden":"Fußboden","Fußbodentemperatur":"Fußbodentemperatur","Home":"Zuhause","Kein Kraftstoff gewählt":"Kein Kraftstoff gewählt","Keine Preisquelle":"Keine Preisquelle","Neu hinzugefügt":"Neu hinzugefügt","Scenes":"Szenen","Tage":"Tage","Tankpreise":"Tankpreise","neue Folgen":"neue Folgen"},"patterns":[]}};
+  var AVAIL = ["en", "es", "fr", "it", "nb", "nl", "pl", "pt", "sk"];
   var BASE = '/casora_scripts/i18n/';
   var REMEMBER = 'casora.i18n.lang';
   (function () {

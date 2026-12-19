@@ -128,6 +128,7 @@
     "gestern": "hier",
     "morgen": "demain",
     "jetzt": "maintenant",
+    "beginnt jetzt": "commence maintenant",
     "gerade eben": "à l'instant",
     "Gerade eben": "À l'instant",
     "ganztägig": "toute la journée",
@@ -148,6 +149,9 @@
     "Aktivität": "Activité",
     "Akku": "Batterie",
     "Akku schwach": "Batterie faible",
+    "Tablet-Akku schwach": "Batterie de la tablette faible",
+    "Tablet-Akku fast leer": "Batterie de la tablette presque vide",
+    "Dieses Wandtablet laden": "Recharge cette tablette murale",
     "Akku verbraucht": "Batterie épuisée",
     "Akku & Strom": "Batterie et courant",
     "Akku Lecksensor": "Batterie du capteur de fuite",
@@ -211,6 +215,7 @@
     "CO₂ hoch – Fenster öffnen": "CO₂ haut – ouvre une fenêtre",
     "Claude schaut sich das Bild an …": "Claude regarde l'image…",
     "Cookidoo-App öffnen": "Ouvrir l'app Cookidoo",
+    "Rezept in Cookidoo öffnen": "Ouvrir la recette dans Cookidoo",
     "Apple Music öffnen": "Ouvrir Apple Music",
     "Dock-Fehler": "Erreur de station",
     "Dosiermenge je Stoß": "Dose par impulsion",
@@ -666,6 +671,8 @@
     "Die Auswertung startet mit der Heizsaison: Sobald geheizt wird, prüft Claude jeden Montag Heizdauer, Raumtemperaturen, Heizen bei offenem Fenster und den Heizkörper im Bad.": "L'analyse commence avec la saison de chauffe : dès que le chauffage tourne, Claude vérifie chaque lundi la durée de chauffe, les températures, le chauffage fenêtre ouverte et le radiateur de la salle de bain.",
     "Gesichert": "Sécurisé",
     "Sicher": "Sûr",
+    "Unsicher": "Non sûr",
+    "Manipuliert": "Manipulé",
     "Braucht Aufmerksamkeit": "À vérifier",
     "Nicht gesichert": "Non sécurisé",
     "Fortschritt": "Progression",
@@ -993,6 +1000,7 @@
     "Alarm deaktiviert": "Alarme désarmée",
     "Alles aktuell": "Tout est à jour",
     "Alles eingekauft": "Tout acheté",
+    "Einkaufsliste ist leer": "La liste de courses est vide",
     "Alles gelesen": "Tout lu",
     "Als beendet markieren": "Marquer comme terminé",
     "Amtliche Warnung": "Alerte officielle",
@@ -1515,6 +1523,7 @@
     "Niederlage": "Défaite",
     "1 Raum": "1 pièce",
     "1 Licht an": "1 lumière allumée",
+    "Weitere Räume": "Autres pièces",
     "Keine Räume": "Aucune pièce",
     "Lampen-Modi": "Modes de la lampe",
     "Lampen-Profil": "Profil de la lampe",
@@ -1568,6 +1577,7 @@
     "Umkreis": "Rayon",
     "bis": "à",
     "Ø pro Tag": "Ø par jour",
+    "Stand": "à",
     "Heute bis": "Aujourd'hui jusqu'à",
     "letzte 2 Stunden": "2 dernières heures",
     "letzte 4 Stunden": "4 dernières heures",
@@ -2695,6 +2705,9 @@
     "Keine Werte": "Aucune valeur",
     "Solaranteil am Verbrauch": "Part solaire de la consommation",
     "Preise werden gesammelt": "Collecte des prix",
+    "Keine Empfehlung möglich": "Pas de recommandation possible",
+    "Die Preise hier ändern sich zu selten für eine Empfehlung zur Tageszeit.": "Les prix changent ici trop rarement pour une recommandation selon l'heure de la journée.",
+    "Preise zu selten": "Prix trop rarement actualisés",
     "Warten lohnt sich nicht.": "Attendre ne vaut pas la peine.",
     "Claude sucht ein Rezept …": "Claude cherche une recette …",
     "kaum Unterschied": "presque aucune différence",
@@ -2922,10 +2935,17 @@
     "Bald laden": "Charger bientôt",
     "Laden nicht nötig": "Pas besoin de charger",
     "Keine Ladesäule": "Aucune borne",
+    "Nächste Ladesäule": "Borne la plus proche",
+    "Nächster Schnelllader": "Borne rapide la plus proche",
     "Keine kostenlose Ladesäule": "Aucune borne gratuite",
     "Ladeleistung": "Puissance de charge",
     "Ladesäulen gerade nicht abrufbar": "Bornes indisponibles pour le moment",
     "Ladesäulen in der Nähe": "Bornes à proximité",
+    "Nicht eingerichtet": "Non configuré",
+    "Kein Standort": "Pas d'emplacement",
+    "Keine in der Nähe": "Aucune à proximité",
+    "In Home Assistant ist kein Standort für Zuhause eingestellt": "Aucun emplacement de la maison n'est défini dans Home Assistant",
+    "Einstellen im Studio → Ladesäulen in der Nähe": "Régler dans Studio → Bornes de recharge proches",
     "im Umkreis": "dans le rayon",
     "leer": "vide",
     "voll": "pleine",
@@ -2961,7 +2981,7 @@
     "Lamellenstellung": "Lames",
     "Breaking": "Changement majeur",
     "● KI-Fehler": "● Erreur IA",
-    "Tippen für das Livebild": "Touche pour l’image en direct",
+    "Dashboard": "Tableau de bord",
     "Bildschirmschoner starten": "Lancer l’économiseur d’écran",
     "Zusammen abspielen": "Lire ensemble",
     "Person erkannt": "Personne détectée",
@@ -3040,6 +3060,127 @@
     "Homeoffice": "Télétravail",
     "Noch keine Geräte": "Pas encore d'appareils",
     "Für alle ausblenden": "Masquer pour tout le monde",
+    "Kein Kraftstoff gewählt": "Aucun carburant choisi",
+    "Keine Preisquelle": "Aucune source de prix",
+    "Einstellen im Studio → Tanken": "Régler dans Studio → Carburant",
+    "Tankpreise": "Prix du carburant",
+    "Akkus": "Batteries",
+    "Solaranlagen": "Installations solaires",
+    "Fernbedienung": "Télécommande",
+    "Fernbedienung fehlt": "Télécommande absente",
+    "Firemote": "Firemote",
+    "Firemote braucht ADB": "Firemote a besoin d'ADB",
+    "Für die volle Fernbedienung die Integration Android Debug Bridge für dieses Gerät einrichten.": "Pour la télécommande complète, configurez l'intégration Android Debug Bridge pour cet appareil.",
+    "Volle Fernbedienung mit Firemote": "Télécommande complète avec Firemote",
+    "Die Karte Firemote aus HACS installieren, dann steht sie hier.": "Installe la carte Firemote depuis HACS et elle s'affichera ici.",
+    "Nach oben": "Haut",
+    "Nach unten": "Bas",
+    "Nach links": "Gauche",
+    "Nach rechts": "Droite",
+    "Startseite": "Accueil",
+    "Wiedergabe/Pause": "Lecture/Pause",
+    "Stummschalten": "Couper le son",
+    "Apps": "Applications",
+    "Zurück zu den Kameras": "Retour aux caméras",
+    "Kamera antippen für das Livebild, woanders für das Dashboard": "Touche une caméra pour le direct, ailleurs pour le tableau de bord",
+    "Küchen-Timer": "Minuteur de cuisine",
+    "Kein Timer": "Aucun minuteur",
+    "Nochmal": "Relancer",
+    "OK": "OK",
+    "Dauer": "Durée",
+    "Timer": "Minuteur",
+    "Zypresse": "Cyprès",
+    "Sturm": "Tempête",
+    "Eiche": "Chêne",
+    "Götterbaum": "Ailante",
+    "Weide": "Saule",
+    "Pilzsporen": "Spores de moisissures",
+    "Ulme": "Orme",
+    "Edelkastanie": "Châtaignier",
+    "Olive": "Olivier",
+    "Beifuß": "Armoise",
+    "Erle": "Aulne",
+    "Glatteis": "Verglas",
+    "keine": "nul",
+    "stark": "fort",
+    "Linde": "Tilleul",
+    "mittel": "moyen",
+    "Ampfer": "Oseille",
+    "Hasel": "Noisetier",
+    "Buche": "Hêtre",
+    "Ambrosia": "Ambroisie",
+    "Platane": "Platane",
+    "Esche": "Frêne",
+    "Brennnessel": "Ortie",
+    "Roggen": "Seigle",
+    "Pollenflug": "Pollens",
+    "Kälte": "Froid",
+    "Hitze": "Chaleur",
+    "Birke": "Bouleau",
+    "gering": "faible",
+    "Gräser": "Graminées",
+    "Wegerich": "Plantain",
+    "Reparaturen": "Réparations",
+    "1 Reparatur": "1 réparation",
+    "1 Reparatur offen": "1 réparation en attente",
+    "Reparatur": "Réparation",
+    "Textgröße": "Taille du texte",
+    "Größer": "Plus grand",
+    "Am größten": "Le plus grand",
+    "Wetterstation": "Station météo",
+    "Windstille": "Calme",
+    "Leiser Zug": "Très légère brise",
+    "Leichte Brise": "Légère brise",
+    "Schwache Brise": "Petite brise",
+    "Mäßige Brise": "Jolie brise",
+    "Frische Brise": "Bonne brise",
+    "Starker Wind": "Vent frais",
+    "Steifer Wind": "Grand frais",
+    "Stürmischer Wind": "Coup de vent",
+    "Beaufort Sturm": "Fort coup de vent",
+    "Schwerer Sturm": "Tempête",
+    "Orkanartiger Sturm": "Violente tempête",
+    "Orkan": "Ouragan",
+    "Nord": "Nord",
+    "Nordost": "Nord-est",
+    "Ost": "Est",
+    "Südost": "Sud-est",
+    "Süd": "Sud",
+    "Südwest": "Sud-ouest",
+    "West": "Ouest",
+    "Nordwest": "Nord-ouest",
+    "Kompass N": "N",
+    "Kompass NO": "NE",
+    "Kompass O": "E",
+    "Kompass SO": "SE",
+    "Kompass S": "S",
+    "Kompass SW": "SO",
+    "Kompass W": "O",
+    "Kompass NW": "NO",
+    "Windstill": "Sans vent",
+    "Böen": "Rafales",
+    "Böen bis": "Rafales à",
+    "Luftdruck fällt": "Pression en baisse",
+    "Luftdruck steigt": "Pression en hausse",
+    "Luftdruck gleichbleibend": "Pression stable",
+    "Fällt seit 3 Std.": "En baisse depuis 3 h",
+    "Steigt seit 3 Std.": "En hausse depuis 3 h",
+    "Gleichbleibend": "Stable",
+    "Höchstwert heute": "Maximum du jour",
+    "Es regnet": "Il pleut",
+    "Diese Stunde": "Cette heure",
+    "Verlauf · 24 Std.": "Historique · 24 h",
+    "Verlauf Druck": "Pression",
+    "Automatisch leeren": "Vider automatiquement",
+    "Überschuss geht ins Netz": "Le surplus va au réseau",
+    "1 Tankstelle": "1 station",
+    "Probleme": "Problèmes",
+    "1 Update": "1 mise à jour",
+    "1 Hinweis": "1 alerte",
+    "1 Gerät offline": "1 appareil hors ligne",
+    "Speicherplatz": "Espace disque",
+    "Prozessor": "Processeur",
+    "Update": "Mise à jour",
     "Tage": "jours",
     "neue Folgen": "nouveaux épisodes",
     "1 neu": "1 nouveau",
@@ -3052,6 +3193,30 @@
     "Adaptives Licht fortsetzen": "Reprendre l'éclairage adaptatif"
   },
   "patterns": [
+    [
+      "^(\\d+) Reparaturen offen$",
+      "{1} réparations en attente"
+    ],
+    [
+      "^(\\d+) Reparaturen$",
+      "{1} réparations"
+    ],
+    [
+      "^(\\d+) Räume saugen$",
+      "Aspirer {1} pièces"
+    ],
+    [
+      "^(.+) saugen$",
+      "Aspirer {=1}"
+    ],
+    [
+      "^(.+) und (.+) gesaugt$",
+      "Aspiration terminée : {=1} et {=2}"
+    ],
+    [
+      "^(.+) gesaugt$",
+      "Aspiration terminée : {=1}"
+    ],
     [
       "^(\\d+) Rauchmelder offline$",
       "{1} détecteurs de fumée hors ligne"
@@ -3941,6 +4106,22 @@
       "encore {1} s"
     ],
     [
+      "^noch (\\d+)[  ]Std\\.$",
+      "encore {1} h"
+    ],
+    [
+      "^noch (\\d+)[  ]Std\\. (\\d+)[  ]Min\\.$",
+      "encore {1} h {2} min"
+    ],
+    [
+      "^endet in (\\d+)[  ]Min\\.$",
+      "se termine dans {1} min"
+    ],
+    [
+      "^um (\\d{1,2}:\\d{2}.*)$",
+      "à {1}"
+    ],
+    [
       "^noch (\\d+)[  ]Min\\.$",
       "encore {1} min"
     ],
@@ -4797,6 +4978,10 @@
       "{1} · collecte des prix"
     ],
     [
+      "^(Super E5|Super E10|Diesel) · Preise zu selten$",
+      "{1} · prix trop rarement actualisés"
+    ],
+    [
       "^Die Empfehlung kommt, sobald genug Preise gesammelt sind, in etwa (\\d+) Tagen\\.$",
       "La recommandation viendra dès qu'il y aura assez de prix, dans environ {1} jours."
     ],
@@ -4859,6 +5044,22 @@
     [
       "^1 Tankstelle in (\\d+) km$",
       "1 station à {1} km"
+    ],
+    [
+      "^Angefordert (\\d{1,2}:\\d{2}(?: [AP]M)?)(?: …)?$",
+      "Demandé {1} …"
+    ],
+    [
+      "^Abgerufen (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
+      "Récupéré {1}"
+    ],
+    [
+      "^([\\d.,]+) Std\\. geheizt \\(7 T\\.\\)$",
+      "{1} h de chauffage (7 j)"
+    ],
+    [
+      "^(\\d+) Tankstellen$",
+      "{1} stations"
     ],
     [
       "^(\\d[\\d.,]*) km · offen$",
@@ -5381,6 +5582,10 @@
       "à partir de {1} km"
     ],
     [
+      "^(\\d+) in der Nähe$",
+      "{1} à proximité"
+    ],
+    [
       "^(\\d+) Ladesäulen$",
       "{1} bornes"
     ],
@@ -5507,6 +5712,38 @@
     [
       "^Wetterwarnung: (.+)$",
       "Alerte météo : {1}"
+    ],
+    [
+      "^(\\d+) Timer$",
+      "{1} minuteurs"
+    ],
+    [
+      "^(.+) ist fertig$",
+      "{=1} est terminé"
+    ],
+    [
+      "^\\+(\\d+) Min\\.$",
+      "+{1} min"
+    ],
+    [
+      "^(.+), (\\d{1,2}:\\d{2}(?: [AP]M)?) bis (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
+      "{1}, de {=2} à {=3}"
+    ],
+    [
+      "^(\\d+) Updates$",
+      "{1} mises à jour"
+    ],
+    [
+      "^(\\d+) Hinweise$",
+      "{1} alertes"
+    ],
+    [
+      "^(\\d+) Geräte offline$",
+      "{1} appareils hors ligne"
+    ],
+    [
+      "^Batterien unter (.+)$",
+      "Piles sous {1}"
     ],
     [
       "^(\\d+) neu$",

@@ -25,9 +25,26 @@
     favorites: true,
   };
   async function rules(hass) {
+    // Pulse and football are decided by the shared rules of the finder: load it first, also when the settings call fails.
+    // Without it those rows stay out.
+    if (!window.casoraPulseInstalled) {
+      try { await (window.casoraImportScript || ((p) => import("/casora_scripts/" + p)))("local/00-finder.js"); } catch (e) { /* no rules: no Pulse or football tile */ }
+    }
     try {
-      const b = ((await hass.callWS({ type: "casora/settings/get" })).settings || {}).basis || {};
-      return Object.assign({}, DEFAULTS, b, { order: Array.isArray(b.order) && b.order.length ? b.order : DEFAULTS.order });
+      const all = (await hass.callWS({ type: "casora/settings/get" })).settings || {};
+      const b = all.basis || {};
+      if (!window.casoraCalendars) {
+        try { await (window.casoraImportScript || ((p) => import("/casora_scripts/" + p)))("local/00-finder.js"); } catch (e) { /* no rule: no calendars */ }
+      }
+      // The shared rule reads window.CASORA_SETTINGS (set by a Studio save): lend it the settings just read, then restore.
+      const before = window.CASORA_SETTINGS;
+      let calendars = [];
+      try {
+        window.CASORA_SETTINGS = all;
+        calendars = window.casoraCalendars(hass, {}).filter((c) => hass.states && hass.states[c.entity]);
+      } catch (e) { calendars = []; } finally { window.CASORA_SETTINGS = before; }
+      // waste: the settings' waste section, for hasWaste (same call, no second one).
+      return Object.assign({}, DEFAULTS, b, { order: Array.isArray(b.order) && b.order.length ? b.order : DEFAULTS.order, waste: all.waste || {}, calendars });
     } catch (e) { return Object.assign({}, DEFAULTS); }
   }
 
@@ -154,17 +171,11 @@
     return [...new Set(ids)].filter((id) => !inner.has(id));
   }
 
-  // Waste data the waste tile reads (as casoraDevice.waste in scripts/local/00-finder.js): WCS bins or calendar,
-  // a sensor with daysTo, or a calendar named like waste.
-  function hasWaste(hass) {
-    const S = hass.states || {}, R = hass.entities || {};
-    return Object.keys(S).some((id) => {
-      const e = R[id];
-      if (e && (e.hidden || e.disabled_by)) return false;
-      if (e && e.platform === "waste_collection_schedule" && /^(sensor|calendar)\./.test(id)) return true;
-      if (id.startsWith("sensor.") && (S[id].attributes || {}).daysTo !== undefined) return true;
-      return id.startsWith("calendar.") && /abfall|m(ü|ue)ll|waste|trash|garbage/i.test(id + " " + ((S[id].attributes || {}).friendly_name || ""));
-    });
+  // Auto-setup's waste check: any waste source Studio may offer (casoraWasteSource in scripts/local/00-finder.js, loaded
+  // before plan runs; cfg: Casora's waste settings). No finder (its load failed): no waste tile, but plan still runs.
+  function hasWaste(hass, cfg) {
+    const rule = window.casoraWasteSource;
+    return !!rule && Object.keys(hass.states || {}).some((id) => rule(hass, id, cfg));
   }
   function typeById(id) { return (I().TILE_TYPES || []).find((t) => t.id === id) || null; }
   // casoraNoEval (casora-core.js) when loaded, else the same guard: a text starting with "[[[" gets a zero-width space.
@@ -295,9 +306,14 @@
     }
     // E04 (test 2): a waste schedule (Waste Collection Schedule or a waste calendar) gets its waste tile on Home –
     // it finds bins and calendar itself, so the tile needs no entity.
-    if (types.some((t) => t.id === "casora_trash") && hasWaste(hass)) {
+    if (types.some((t) => t.id === "casora_trash") && hasWaste(hass, r.waste)) {
       const w = tile("casora_trash", "", tr2("Waste collection"));
       out[0].items.push({ key: "home:waste", type: "casora_trash", name: w.name, tile: w, label: w.name, on: true });
+    }
+    // An appointment calendar (decided by rules(), from the shared calendar rule) gets the Agenda tile; it needs no entity.
+    if (types.some((t) => t.id === "casora_calendar") && Array.isArray(r.calendars) && r.calendars.length) {
+      const c = tile("casora_calendar", "", tr2("Calendar"));
+      out[0].items.push({ key: "home:calendar", type: "casora_calendar", name: c.name, tile: c, label: c.name, on: true });
     }
     // Tür- und Fensterkontakte je Raum (für das Sicherheits-Badge), Klima ohne Raum für Home.
     // Fenster und Tore immer; Türkontakte nur, wenn sie nach Tür klingen (manche Sensoren
@@ -336,12 +352,28 @@
     const plantDev = new Set(Object.keys(S).filter((id) => ((S[id].attributes || {}).device_class === "moisture")).map((id) => (R[id] || {}).device_id).filter(Boolean));
     const NOT_ROOM = /boden|soil|wasser|water|aquarium|pool|nozzle|d(ü|ue)se|bett|bed|cpu|chip|akku|batter|k(ü|ue)hl|fridge|gefrier|freezer|ofen|oven|au(ß|ss)en|outdoor|drucker|printer|ger(ä|ae)t|festplatte|disk|hdd|ssd|nvme|volume|\bnas\b|synology|raid|system|router|server/i;
     const numeric = (id) => Number.isFinite(parseFloat((S[id] || {}).state));
+    // A room thermometer by HA's own fields: no odd translation_key, and no device (helper), a device with a
+    // humidity sensor, or the only temperature sensor of a thermostat or of a device that just measures (plain
+    // thermometer, motion or door sensor with one). Something to switch or a power reading: an appliance or a plug.
+    const listed = (e) => !(e.hidden || e.entity_category || e.disabled_by);
+    const roomThermometer = (e) => {
+      if (e.translation_key && e.translation_key !== "temperature") return false;
+      if (!e.device_id) return true;
+      const on = Object.keys(S).filter((i) => (R[i] || {}).device_id === e.device_id);
+      const dcOf = (i) => (S[i].attributes || {}).device_class;
+      const hasHumidity = on.some((i) => dcOf(i) === "humidity");
+      const shown = on.filter((i) => listed(R[i]));
+      const only = shown.filter((i) => i.startsWith("sensor.") && dcOf(i) === "temperature").length === 1;
+      const measures = shown.every((i) => /^(sensor|binary_sensor|event)\./.test(i) && !/^(power|energy|current)$/.test(dcOf(i) || ""));
+      return hasHumidity || (only && (measures || on.some((i) => i.startsWith("climate."))));
+    };
     const pickSensor = (dc, room) => Object.keys(S).find((id) => {
       if (!id.startsWith("sensor.") || ((S[id].attributes || {}).device_class) !== dc || !numeric(id)) return false;
       const e = R[id];
-      if (!e || e.hidden || e.entity_category || e.disabled_by || plantDev.has(e.device_id)) return false;
+      if (!e || !listed(e) || plantDev.has(e.device_id)) return false;
       const dev = (D[e.device_id] || {});
       if (NOT_ROOM.test([id, (S[id].attributes || {}).friendly_name, dev.name_by_user, dev.name].join(" "))) return false;
+      if (dc === "temperature" && !roomThermometer(e)) return false;
       return room ? norm(areaName(id)) === norm(room.name) : true;
     }) || null;
     // A power sensor for the whole room: without a device (helper), at a device named like the
@@ -350,6 +382,9 @@
     const NOT_ROOM_POWER = /solar|pv\d?\b|akku|batter|einspeis|netz|grid|smart.?meter|phase/i;
     // Watts, but no electricity from the room: rider power on an e-bike, fitness equipment.
     const NOT_ELECTRIC = /rider|fahrer|trett?leistung|cadence|trittfrequenz|drive.?unit|watt.?bike|ergometer/i;
+    // Without 00-finder.js: no sources, no statistic words.
+    const isSource = window.casoraEnergySourceTest ? window.casoraEnergySourceTest(hass) : () => false;
+    const isStat = (id) => window.casoraPowerStat && window.casoraPowerStat(hass, id);
     const pickPowerWhole = (room) => Object.keys(S).find((id) => {
       if (!id.startsWith("sensor.") || ((S[id].attributes || {}).device_class) !== "power" || !numeric(id)) return false;
       const e = R[id];
@@ -357,7 +392,7 @@
       const dev = D[e.device_id] || {};
       const label = [id, (S[id].attributes || {}).friendly_name].join(" ");
       // A house meter in the room (houseMeter: grid, house, a meter's total) measures the house, not the room.
-      if (NOT_ROOM.test(label) || NOT_ROOM_POWER.test(label) || houseMeter(hass, id)) return false;
+      if (NOT_ROOM.test(label) || NOT_ROOM_POWER.test(label) || houseMeter(hass, id) || isSource(id)) return false;
       return !e.device_id || norm(dev.name_by_user || dev.name) === norm(room.name) || ROOM_POWER.test(label);
     }) || null;
     // 03.10.2026: energy badge in every room where power is measured, also through a plug or a
@@ -385,17 +420,15 @@
       if (!e || e.hidden || e.entity_category || e.disabled_by || norm(powerArea(id)) !== norm(room.name)) return false;
       const dev = D[e.device_id] || {};
       const label = [id, (S[id].attributes || {}).friendly_name, dev.name_by_user, dev.name].join(" ");
-      return !NOT_ROOM_POWER.test(label) && !NOT_ELECTRIC.test(label) && !houseMeter(hass, id);
+      return !NOT_ROOM_POWER.test(label) && !NOT_ELECTRIC.test(label) && !houseMeter(hass, id) && !isSource(id);
     });
-    const POWER_STAT = /mittel|durchschnitt|average|\bavg|_avg|mean|maxim|minim|(^|[_\s.])(max|min)([_\s]|$)|peak|spitze/i;
     const DEVICE_TOTAL = /device.?power|total.?power|power.?total|ger(ä|ae)t.?(leistung|gesamt)|gesamt.?leistung/i;
     const CHANNEL = /(?:^|[_\s.])(?:switch|channel|kanal|relay|relais|outlet|socket|output|ausgang|ch|plug|steckdose|l)[ _-]?(\d+)(?=_|$)/gi;
     const chanOf = (id) => { const m = [...id.replace(/^sensor\./, "").matchAll(CHANNEL)]; return m.length ? m[m.length - 1][1] : null; };
     const labelOf = (id) => id + " " + ((S[id] || {}).attributes || {}).friendly_name;
     const perDevice = (ids) => {
-      if (ids.length < 2) return ids;
-      const base = ids.filter((id) => !POWER_STAT.test(labelOf(id)));
-      const c = base.length ? base : ids;
+      const c = ids.filter((id) => !isStat(id));
+      if (c.length < 2) return c;
       const total = c.find((id) => DEVICE_TOTAL.test(labelOf(id)));
       if (total) return [total];
       const chans = c.filter((id) => chanOf(id) != null);

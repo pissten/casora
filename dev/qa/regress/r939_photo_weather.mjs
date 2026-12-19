@@ -7,12 +7,12 @@
 //     and its content (first child of ha-card, z-index -9, no pointer events, aria-hidden) whose canvas draws streaks;
 //     the room title stays on top (elementFromPoint finds it, not the layer); at most FPS + a little frames a second
 //   - away to another view and back (HA hangs the parked view back in): the layer draws again, also new weather
-//   - fog: a still veil, no frames; clear weather: no layer at all
+//   - fog and clear weather: no layer at all (a fog veil read as a dirty screen, removed 06.12.2026)
 //   - while the screensaver shows, the layer is hidden and draws nothing
 //   - prefers-reduced-motion: no layer
 //   - phone 393 (WebKit): snow gives the phone's photo shell (casora_mobile_bg) the layer, masked to the photo
-//   - Studio: Settings › Look & feel has the block "Weather effects on the dashboard" with one switch, on by default, in English
-//     and German
+//   - Studio: Settings › Look & feel has the block "Weather effects on the dashboard" with the choice off / Home only /
+//     everywhere (#374, r9735), everywhere by default, in English and German
 // Nothing is stored in HA: the weather is put under the page with fakeStates.
 import { open, usePage, casoraDashboard, dashboard, studio, fakeStates, check, need, finish } from './lib.mjs';
 
@@ -113,7 +113,7 @@ for (const v of [{ name: 'desktop', width: 1440, height: 900, dark: false }, { n
   await pg.waitForTimeout(600);
   L = await layer(pg, 'casora_room');
   const nFog = await fps(pg);
-  await check(v.name + ': fog → still veil, no frames', L.layer && L.fog && nFog === 0, { L, nFog });
+  await check(v.name + ': fog → no veil, no layer, no frames', !L.layer && nFog === 0, { L, nFog });
 
   await fakeStates(pg, { [wx]: { state: 'partlycloudy', attributes: {} } }, { sticky: true });
   L = await layer(pg, 'casora_room');
@@ -153,11 +153,11 @@ for (const lang of ['en', 'de']) {
   const B = await o.page.evaluate(() => {
     const blk = window.__panel().shadowRoot.querySelector('#pane .cn-block[data-pkey="nb-photowx"]');
     if (!blk) return null;
-    const sw = [...blk.querySelectorAll('[role="switch"]')];
-    return { title: (blk.querySelector('.cn-bhead b') || {}).textContent || '', n: sw.length, on: sw[0] && sw[0].getAttribute('aria-checked') };
+    const opts = [...blk.querySelectorAll('.seg .segopt')];
+    return { title: (blk.querySelector('.cn-bhead b') || {}).textContent || '', n: opts.length, on: ((opts.find((b) => b.classList.contains('on')) || {}).textContent || '').trim() };
   });
   const want = lang === 'de' ? /Wettereffekte auf dem Dashboard/ : /Weather effects on the dashboard/;
-  await check('Studio ' + lang + ': block "Weather effects on the dashboard" with one switch, on', B && want.test(B.title) && B.n === 1 && B.on === 'true', B);
+  await check('Studio ' + lang + ': block "Weather effects on the dashboard" with three choices, everywhere', B && want.test(B.title) && B.n === 3 && B.on === (lang === 'de' ? 'Überall' : 'Everywhere'), B);
   await o.browser.close().catch(() => {});
 }
 

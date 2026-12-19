@@ -64,45 +64,19 @@ function clock12(hass) {
   } catch (e) { return false; }
 }
 
-// The preview clock, drawn exactly like the dashboard clock (#179): a small local copy of the dashboard rule
-// in casora-core.js (casoraClockText, casoraClockDate, the casora-clock element's line), so the preview needs
-// no script for the time. The parity test dev/unit/studio_clock_parity.mjs fails when the two rules drift apart.
-// Three names, one line each:
-//   studioClockText: the time text only (24-hour or 12-hour), in the profile's zone.
-//   studioClockLine: studioClockText plus the suffix, uppercased, as the casora-clock element draws it.
+// The preview clock reads exactly like the dashboard clock (#179) because it is the same code: window.casoraClockText
+// and window.casoraClockDate from scripts/casora-time.js, which _load waits for (casoraTimeReady) before the first
+// draw. Three names are the Studio's own, one line each:
+//   studioClockLine: the shared time text plus the suffix, uppercased, as the casora-clock element draws it.
 //   studioTimeText: the tile's time line; it also reads a time sensor, like the template (dev/unit/studio_clock_sensor.mjs).
-function studioClockText(hass, use12, now) {
-  const d = now || new Date();
-  const tz = hass && hass.locale && hass.locale.time_zone === "server" && hass.config && hass.config.time_zone;
-  let h = d.getHours(), m = d.getMinutes();
-  if (tz) {
-    try {
-      const p = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d);
-      h = Number((p.find((x) => x.type === "hour") || {}).value); m = Number((p.find((x) => x.type === "minute") || {}).value);
-    } catch (e) { /* the device's zone */ }
-  }
-  const mm = String(m).padStart(2, "0");
-  if (!use12) return String(h).padStart(2, "0") + ":" + mm;
-  return studioTwelveHour(h, mm);
-}
-// The 12-hour form, shared by studioClockText and studioTimeText: "12:05 AM", "6:05 PM".
+//   studioTwelveHour: the 12-hour form of a time sensor's text (studioTimeText): "12:05 AM", "6:05 PM".
+// If the file could not be loaded, the time stays empty until the next load tries again.
 function studioTwelveHour(h, mm) {
   return ((h % 12) || 12) + ":" + mm + " " + (h >= 12 ? "PM" : "AM");
 }
-// The date needs the dashboard's language (casoraLocale from casora-i18n.js); until that file is there the
-// preview shows no date rather than a wrong-language one.
-function studioClockDate(hass, now) {
-  const d = now || new Date();
-  const tz = hass && hass.locale && hass.locale.time_zone === "server" && hass.config && hass.config.time_zone;
-  const loc = window.casoraLocale ? window.casoraLocale() : "de-DE";
-  const o = { weekday: "long", day: "numeric", month: "long" };
-  try { return new Intl.DateTimeFormat(loc, tz ? Object.assign({ timeZone: tz }, o) : o).format(d); } catch (e) {
-    return new Intl.DateTimeFormat(loc, o).format(d);
-  }
-}
 function studioClockLine(hass, use12, suffix, now) {
-  const t = studioClockText(hass, use12, now);
-  return (suffix ? t + " " + suffix : t).toUpperCase();
+  const t = window.casoraClockText ? window.casoraClockText(hass, use12, now) : "";
+  return t ? (suffix ? t + " " + suffix : t).toUpperCase() : "";
 }
 // The time text as the dashboard's casora_time tile draws it (the time-sensor rule of the template, same
 // order). A time sensor with a usable value shows its own time, the profile does not matter. Automatic
@@ -233,7 +207,21 @@ const designsOnOffer = () => {
 const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 
 const TILE_OWN_KEYS = new Set(["enabled", "surfaces", "size", "casora_derived",
-  "casora_from_room", "casora_ui_managed", "casora_tile", "mobile_filter_category", "casora_name"]);
+  "casora_from_room", "casora_ui_managed", "casora_tile", "casora_tile_ref", "mobile_filter_category", "casora_name"]);
+
+// #376: the mark an own badge finds its tile by (tap "Popup of a tile"). It sits on the tile itself, so moving, renaming
+// or another device keep it. A copy of the tile is another tile and goes without.
+const tileRef = (t) => String((t && t.variables && t.variables.casora_tile_ref) || "");
+const dropTileRefs = (t) => {
+  if (!t || typeof t !== "object") return t;
+  if (tileRef(t)) {
+    delete t.variables.casora_tile_ref;
+    if (!Object.keys(t.variables).length) delete t.variables;
+  }
+  if (t.type === "conditional") dropTileRefs(t.card);
+  if (Array.isArray(t.cards)) t.cards.forEach(dropTileRefs);
+  return t;
+};
 
 const CUSTOM_TEMPLATE = "casora_custom";
 const CUSTOM_DEFAULT_NAME = "Custom card";
@@ -738,8 +726,9 @@ const PHONE_FILTERS = ["climate", "lights", "people", "media", "security", "ener
 // vorn, Szenen (nur Home, als Badge) hinten. Gespeicherte Listen gehen vor, was darin fehlt,
 // folgt in dieser Reihenfolge – ältere Listen ohne „scenes“ behalten Szenen also am Ende.
 // Wie im Hemma-Original: Medien zuletzt (erscheint nur bei Wiedergabe und verschiebt so nichts).
-// The Updates badge (#167) shows only while updates wait: last, after media, so it never shifts the others.
-const BADGE_ORDER_IDS = ["security", "climate", "lights", "people", "energy", "scenes", "media", "updates"];
+// The Updates badge (#167) shows only while updates wait: last, after media, so it never shifts the others. The System
+// badge (problems and updates, 57-system.js) likewise, after it.
+const BADGE_ORDER_IDS = ["security", "climate", "lights", "people", "energy", "scenes", "media", "updates", "system"];
 
 const BADGE_SWITCH_KEYS = ["climate", "lights", "people", "media", "security", "energy"].map((id) => "show_" + id);
 
@@ -810,6 +799,7 @@ const FILTER_CATEGORIES = {
   casora_humidifier: "climate",
   casora_light: "lights",
   casora_media: "media",
+  casora_tv_remote: "media",
   casora_game: "media",
   casora_energy: "energy",
   casora_lock: "security",
@@ -823,7 +813,10 @@ const FILTER_CATEGORIES = {
   casora_pet: "unfiltered",
   casora_shopping: "unfiltered",
   casora_tasks: "unfiltered",
+  casora_kitchen_timer: "unfiltered",
+  casora_system: "unfiltered",
   casora_kettle: "unfiltered",
+  casora_weather_station: "unfiltered",
   casora_co: "security",
   casora_smart_meter: "energy",
   casora_map: "unfiltered",
@@ -843,8 +836,10 @@ const tileCategory = (tile) => {
   return null;
 };
 
+// Same rule as window.casoraRoomKey (casora-core.js): other scripts as character codes (#396).
 const roomKeyOf = (name) =>
-  "room_" + String(name || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+  "room_" + String(name || "").trim().toLowerCase()
+    .replace(/[\u0370-\u1dff\u3040-\ud7ff]/g, (c) => c.charCodeAt(0).toString(16)).replace(/[^a-z0-9]+/g, "");
 
 const dropPlaceholders = (val) => {
   if (typeof val === "string") return val.indexOf("YOUR_") === -1 ? val : undefined;
@@ -1039,6 +1034,9 @@ function markPhoneManaged(cfg, showBell, showAssist, rooms) {
         // Issue 114: swipe between rooms (scripts/local/40-swipe-rooms.js reads it from this card).
         if (home && home.variables && home.variables.swipe_rooms === true) c.swipe_rooms = true;
         else delete c.swipe_rooms;
+        // #410: the rooms instead of the favourites on the phone's Home (04-navigation.js _slimHome reads it here).
+        if (home && home.variables && home.variables.phone_home_rooms === true) c.home_rooms = true;
+        else delete c.home_rooms;
       }
       if (c.template === "casora_mobile_weather") {
         c.variables = { ...(c.variables || {}), casora_ui_managed: true };
@@ -1161,6 +1159,11 @@ const homeRoomWord = (hass) => ({ de: "Zuhause", es: "Casa" })[haLang(hass).slic
 // Vorschaubilder im Assistenten gibt es englisch und deutsch (…-de.webp) – passend zur HA-Sprache.
 const shotLang = (url, hass) => (url && haLang(hass).indexOf("de") === 0 ? url.replace(/\.webp$/, "-de.webp") : url);
 // rooms: die Raumliste – ohne Pfad „home“ ist der erste Raum die Übersicht.
+// Weather effects over the room photos (#374), as 52-photo-weather.js reads them (_casoraPhotoWx.mode / .shows):
+// photo_weather "off" | "home" | nothing = everywhere (a boolean from the old switch: false = off), and a room's own
+// photo_weather_room "on" | "off".
+const photoWxMode = (v) => (v === false || v === "false" || v === 0 || v === "0" || v === "off" ? "off" : v === "home" ? "home" : "all");
+const photoWxShows = (mode, own, home) => (mode === "off" ? false : own === "on" ? true : own === "off" ? false : mode === "all" || !!home);
 const isHomeRoom = (room, rooms) => !!room && (room.path === "home"
   || (Array.isArray(rooms) && rooms[0] === room && !rooms.some((r) => r && r.path === "home")));
 const AUTO_HOME = "home";
@@ -1434,9 +1437,15 @@ function syncCamerasMobile(pair, hass) {
   sections.forEach((sec) => {
     (sec.tiles || []).forEach((t) => {
       if (t && t.variables && t.variables.casora_derived === "cameras") {
-        owned = t; ownedSec = sec;
+        if (!owned) { owned = t; ownedSec = sec; }
       }
     });
+  });
+  // One derived tile at most: a stray second one (older layouts) would stay behind when the first moves.
+  if (owned) sections.forEach((sec) => {
+    if ((sec.tiles || []).some((t) => t !== owned && t && t.variables && t.variables.casora_derived === "cameras")) {
+      sec.tiles = sec.tiles.filter((t) => t === owned || !(t && t.variables && t.variables.casora_derived === "cameras"));
+    }
   });
   const byHand = sections.some((sec) => (sec.tiles || []).some((t) =>
     t && t.template === "casora_cameras"
@@ -1452,15 +1461,23 @@ function syncCamerasMobile(pair, hass) {
   // Der Name steht als Text im Dashboard: in der Sprache von HA, nicht immer Englisch.
   const lang = String(((hass || {}).locale || {}).language || (hass || {}).language || "en");
   const camsName = /^de/i.test(lang) ? "Kameras" : "Cameras";
+  // #339: the tile belongs to one room only when every camera is in that room; otherwise it goes to Home.
+  const homeLink = (((pair.link || {}).links) || []).find((l) => l.overview && l.section !== null);
+  const homeSec = (homeLink && sections[homeLink.section]) || sections.find(isFav) || sections[0];
+  const areas = cams.map((id) => casoraAreaOf(hass, id));
+  const oneArea = areas.every((a) => a && sameRoomName(a, areas[0])) ? areas[0] : null;
+  const target = (oneArea && sections.find((sec) => sameRoomName(sec.name, oneArea))) || homeSec;
   if (owned) {
     owned.entity = cams[0];
     owned.variables.cameras = cams.slice();
     owned.name = camsName;
+    if (ownedSec !== target) {
+      ownedSec.tiles = (ownedSec.tiles || []).filter((t) => t !== owned);
+      target.tiles = (target.tiles || []).concat([owned]);
+    }
     return cams.length;
   }
 
-  const area = casoraAreaOf(hass, cams[0]);
-  const target = sections.find((sec) => sameRoomName(sec.name, area)) || sections[0];
   target.tiles = target.tiles || [];
   target.tiles.push({
     type: "custom:button-card",
@@ -1942,9 +1959,9 @@ function syncPairTiles(pair) {
         return;
       }
       // One of several with this key: Casora's copy is the room tile again, whole (a single tile is kept in step
-      // as it always was).
+      // as it always was). A tile whose popup a badge opens (#376) too: its tap, where the popup may sit, comes along.
       const plain = innerTile(twin);
-      if (several.has(mt) && isRoomCopy(mt) && plain && !isContainerCard(plain) && !carouselId(carouselOf(twin))) {
+      if ((several.has(mt) || tileRef(plain)) && isRoomCopy(mt) && plain && !isContainerCard(plain) && !carouselId(carouselOf(twin))) {
         const next = rebuildTwinCopy(twin, mt);
         sec.tiles[si] = next;
         at.set(next, ti);
@@ -2200,8 +2217,9 @@ function syncPhoneHomePhoto(pair) {
     .filter((c) => c && c.template === MOBILE_SHELL);
   cards.forEach((c) => {
     const vars = { ...(c.variables || {}) };
-    // photo_weather: the switch "Weather effects on the dashboard" (52-photo-weather.js reads it from this card on the phone).
-    ["image", "image_night", "photo_weather"].forEach((k) => {
+    // photo_weather, photo_weather_room: the choice "Weather effects on the dashboard" and Home's own switch
+    // (52-photo-weather.js reads them from this card on the phone, whose photo is Home's).
+    ["image", "image_night", "photo_weather", "photo_weather_room"].forEach((k) => {
       if (isSet(V[k])) vars[k] = V[k]; else delete vars[k];
     });
     if (Object.keys(vars).length) c.variables = vars; else delete c.variables;
@@ -2421,6 +2439,12 @@ const tabletRoomFirst = (hass, list) => {
   if (!areas.size) return list;
   return list.filter((id) => areas.has(areaOf(id))).concat(list.filter((id) => !areas.has(areaOf(id))));
 };
+// Battery sensors of Fully Kiosk tablets first (the wall tablet battery picker).
+const fullyFirst = (hass, list) => {
+  const R = (hass && hass.entities) || {};
+  const fully = (id) => !!(R[id] && R[id].platform === "fully_kiosk");
+  return list.filter(fully).concat(list.filter((id) => !fully(id)));
+};
 // Weather popup lists (#56), the same keys and order as casoraDevice.weatherChart/weatherRows (00-finder.js).
 const WEATHER_CURVES = ["temperature", "feels", "dew_point", "humidity", "wind", "gust", "cloud", "precipitation", "rain_chance", "solar", "uv"];
 const WEATHER_ROWS = ["feels", "dew_point", "gust", "cloud", "rain_chance", "rain_chance_today", "precipitation", "solar", "uv"];
@@ -2616,6 +2640,9 @@ const SECTIONS = [
         phoneName: true, placeholder: MOBILE_FAVORITES,
         hint: "Heading of the favorites on the phone's Home page." },
       { key: "image", label: "Background image", type: "image", always: true },
+      // #374: this room against the dashboard's choice (photo_weather): "on" | "off", nothing = as the dashboard says.
+      { key: "photo_weather_room", label: "Weather effect in this room", type: "photowx", always: true,
+        hint: "Rain, snow and wind from the weather move lightly over this room's photo." },
     ],
     // #150: several sensors count as one, on while any is on; the first keeps its old key.
     repeats: [
@@ -2663,6 +2690,15 @@ const SECTIONS = [
       { key: "casora_idle_close", sub: "chrome", label: "Close popups when idle",
         type: "select", auto: true, scope: "dashboard", ...IDLE_CHOICES,
         hint: "Only on tablets. Closes an open popup after a while without use. With “Return to Home when idle” on too, it then goes back to Home." },
+      // Wall tablet battery (scripts/local/53-tablet-battery.js): a small battery under the top right capsule, on wall
+      // tablets only; at or below the bell's battery threshold an entry in this tablet's bell. Off by default. The sensor
+      // empty = automatic: Fully Kiosk Browser's own level, else the Fully Kiosk integration's when there is one tablet.
+      { key: "casora_tablet_battery", sub: "chrome", label: "Show the tablet's battery", type: "bool", boolDefault: false, auto: true, scope: "dashboard",
+        hint: "Only on tablets. A small battery at the top right; when it runs low, the bell on this tablet says so." },
+      { ...E("casora_tablet_battery_entity", "Battery sensor", ["sensor"]), sub: "chrome", auto: true, scope: "dashboard",
+        classes: ["battery"], rank: fullyFirst, placeholder: "Automatic",
+        when: (v) => v.casora_tablet_battery === true || v.casora_tablet_battery === "true",
+        hint: "Empty: Fully Kiosk Browser finds the battery itself. With several tablets in Fully Kiosk, pick this tablet's battery." },
       // Issue 114: swipe left/right on Home or an open room for the next/previous page (scripts/local/40-swipe-rooms.js),
       // on every touch device (owner, 03.11.2026: one setting). Under Screen, not Phone (issue 186: read as phone only).
       // The tablet reads swipe_rooms from the room views (casora-core.js, window._casoraSwipeRooms), the phone's bottom
@@ -2675,11 +2711,16 @@ const SECTIONS = [
       // every name. "All" stays first as before; a stored "rooms" (beta b4) is not an option and so shows the default.
       // Read from the room views like swipe_rooms. The phone's bottom bar is not affected. Drawn as its own block
       // "Room bar" under Settings › Look & feel.
-      // Living photo (scripts/local/52-photo-weather.js): rain, snow, fog and wind of the weather entity, lightly over
-      // the room photo. On by default, off is stored as false; the phone's shell gets it from Home (syncPhoneHomePhoto).
-      // Drawn as its own block "Weather effects on the dashboard" under Settings › Look & feel.
-      { key: "photo_weather", sub: "chrome", label: "Weather effects on the dashboard", type: "bool", boolDefault: true, auto: true, scope: "dashboard",
-        hint: "Rain, snow, fog and wind from the weather show lightly over the room photo. Clear weather shows nothing." },
+      // Living photo (scripts/local/52-photo-weather.js): rain, snow and wind of the weather entity, lightly over
+      // the room photo. A choice since #374: "off", "home" (Home only) or nothing (everywhere, the default); the switch
+      // before it stored false for off, which still reads as off (photoWxMode) and is only rewritten when the choice is
+      // moved. A room goes against it with photo_weather_room (Appearance). The phone's shell gets both from Home
+      // (syncPhoneHomePhoto). Drawn as its own block "Weather effects on the dashboard" under Settings › Look & feel.
+      { key: "photo_weather", sub: "chrome", label: "Weather effects on the dashboard", type: "select", seg: true, auto: true, scope: "dashboard",
+        options: ["off", "home", ""],
+        optionLabels: { off: "Off", home: "Home only", "": "Everywhere" },
+        read: (v) => { const m = photoWxMode(v); return m === "all" ? "" : m; },
+        hint: "Rain, snow and wind from the weather show lightly over the room photo. Clear weather shows nothing. Each room can go its own way under Appearance." },
       { key: "nav_names", sub: "chrome", label: "Show names", type: "select", seg: true, auto: true, scope: "dashboard",
         options: ["all", ""],
         optionLabels: { all: "All", "": "Home page as icon" },
@@ -2692,11 +2733,11 @@ const SECTIONS = [
           "10": "After 10 minutes", "15": "After 15 minutes", "30": "After 30 minutes" },
         hint: "Tablets only. After this time without a touch the screensaver covers the dashboard. A touch brings it back." },
       { key: "casora_screensaver_kind", sub: "chrome", label: "Screensaver", type: "select", auto: true, scope: "dashboard",
-        options: ["", "himmel", "land", "fotos", "wort", "wetter", "linie", "woche", "musik", "energie", "ruhe", "kameras", "kalender", "live"],
-        optionLabels: { "": "One after the other", himmel: "Sky", land: "Landscapes", fotos: "Photos", wort: "Word clock", wetter: "Weather",
+        options: ["", "himmel", "land", "fotos", "wort", "uhr", "wetter", "linie", "woche", "musik", "energie", "ruhe", "kameras", "kalender", "live"],
+        optionLabels: { "": "One after the other", himmel: "Sky", land: "Landscapes", fotos: "Photos", wort: "Word clock", uhr: "Clock", wetter: "Weather",
           linie: "Day line", woche: "Week", musik: "Music", energie: "Energy flow", ruhe: "House at rest", kameras: "Cameras", kalender: "Calendar", live: "Live" },
-        when: (v) => v.casora_screensaver != null && v.casora_screensaver !== "",
-        hint: "Sky follows the sun and the weather. Landscapes are drawn, nothing is loaded. Photos shows this dashboard's room photos. Live loads a new photo every 15 minutes, only when you choose it." },
+        // Picked with the chips under the preview (casora-panel-settings.js _csSaverPreview), never drawn as a select.
+        when: () => false },
       // What the Calendar screensaver shows (#231): "" = the month (as before), "2w" = this week and the next from the
       // locale's first weekday (46-screensaver.js S.calGrid). Offered where the calendar can come up.
       { key: "casora_screensaver_calendar_range", sub: "chrome", label: "Calendar shows", type: "select", seg: true, auto: true, scope: "dashboard",
@@ -2704,6 +2745,13 @@ const SECTIONS = [
         optionLabels: { "": "Month", "2w": "Two weeks" },
         when: (v) => v.casora_screensaver != null && v.casora_screensaver !== "" && (!v.casora_screensaver_kind || v.casora_screensaver_kind === "kalender"),
         hint: "Two weeks shows this week and the next, with the time of every appointment." },
+      // What the Clock screensaver shows: "" = a clock face with a sweeping second hand, "digital" = large digits
+      // (46-screensaver.js S.clockFace). Offered where the clock can come up.
+      { key: "casora_screensaver_clock", sub: "chrome", label: "Clock shows", type: "select", seg: true, auto: true, scope: "dashboard",
+        options: ["", "digital"],
+        optionLabels: { "": "Clock face", digital: "Digits" },
+        when: (v) => v.casora_screensaver != null && v.casora_screensaver !== "" && (!v.casora_screensaver_kind || v.casora_screensaver_kind === "uhr"),
+        hint: "The Clock screensaver shows a clock face with a sweeping second hand, or the time in large digits." },
       // The room photos „Photos“ shows (day photo names); none = all. Picked on the Screensaver page under its preview,
       // never drawn as a field here; listed so a new room takes it over like the other dashboard settings.
       { key: "casora_screensaver_photos", sub: "chrome", label: "Screensaver photos", type: "text", auto: true, scope: "dashboard", when: () => false },
@@ -2735,6 +2783,11 @@ const SECTIONS = [
         options: ["", "popup", "ha"],
         optionLabels: { "": "Quick menu", popup: "Open popup", ha: "Home Assistant dialog" },
         hint: "What holding a tile does. A single tile can do something else – set it on the tile under Visibility, ask first & hold." },
+      // Issue 411: the timer lengths in the quick menu (casora-core.js window._casoraHoldTimers); the phone gets them
+      // through casora_mobile_bg. Empty = 15, 30, 60 and 120 minutes.
+      { key: "hold_timers", sub: "hold", label: "Timer lengths", type: "text", auto: true, scope: "dashboard",
+        placeholder: "15, 30, 1h, 2h",
+        hint: "Up to four lengths for the timer in the quick menu, separated by commas. Minutes as a number, hours with h, for example 30, 1h, 4h, 8h." },
       // Issue 119: what a tap on the light badge and its lamps does (casora-core.js window._casoraBadgeTap, the phone
       // gets it through casora_mobile_bg). Empty = open the popup, holding switches (as before); toggle = the other way.
       { key: "badge_tap", sub: "hold", label: "Tap on badges", type: "select", auto: true, scope: "dashboard",
@@ -2782,12 +2835,20 @@ const SECTIONS = [
         hint: "Tiles get large on the phone while something is going on and small again afterwards. You can still set single tiles to Small or Large." },
       // Search field on the phone's Home (38-search.js, casora_mobile_weather): markPhoneManaged writes it to the
       // phone's header, casoraPhoneRoom.home() carries it before the next save. Empty = on.
+      // #410: Home on the phone lists every room with its tiles, in the order of the room menu, instead of the
+      // favourites (like Apple Home). Stored on Home, the bottom bar card gets it on save (markPhoneManaged).
+      { key: "phone_home_rooms", sub: "phone", label: "Rooms instead of favorites", type: "bool",
+        boolDefault: false, auto: true, scope: "dashboard",
+        hint: "Home on the phone shows every room with its tiles, in the order of the room menu. Tap a room's name to open it." },
       { key: "show_search", sub: "phone", label: "Show search", type: "bool",
         boolDefault: true, auto: true, scope: "dashboard",
         hint: "Pull down at the top of the phone's Home to show a search field: rooms, devices and scenes. On a computer, Cmd+K or Ctrl+K opens the same search." },
       { key: "room_groups", sub: "phone", label: "Group rooms by category on the phone", type: "bool",
         boolDefault: false, auto: true, scope: "dashboard",
         hint: "Like Apple's Home app: Light, Climate, Security … each with a small heading, in rooms with at least four tiles of two or more kinds. Off shows all devices under one heading." },
+      // A hint sits under the last row of its group: this switch stays above Performance mode.
+      { key: "text_size_control", sub: "perf", label: "Text size control on the dashboard", type: "bool",
+        boolDefault: false, auto: true, scope: "dashboard" },
       { key: "performance", sub: "perf", label: "Performance mode", type: "select",
         auto: true, scope: "dashboard",
         options: ["", "auto", "on"],
@@ -2878,6 +2939,10 @@ const SECTIONS = [
         always: true, ord: 7 },
       { key: "notify_appliances", sub: "house", glyph: "stove-fill", tone: "var(--casora-popup-ui-good, #30D158)", label: "Appliances", type: "bool", boolDefault: true,
         always: true, ord: 8 },
+      // Kitchen timer (54-kuechen-timer.js): only with a timer helper in the house.
+      { key: "notify_timer_sound", sub: "house", glyph: "kitchen-timer", tone: "var(--casora-tone-heat, var(--casora-color-orange, #FF9F0A))", label: "Kitchen timer: signal tone", type: "bool", boolDefault: true,
+        always: true, ord: 8.5, when: () => !!(doorHass && Object.keys(doorHass.states || {}).some((id) => id.startsWith("timer."))),
+        hint: "When a timer runs out, this dashboard plays a short tone, wakes from the screensaver and shows the timer. Browsers only play sound once someone has touched the page; a wall tablet in kiosk mode usually plays it right away." },
       { key: "notify_plants", sub: "house", glyph: "plant", tone: "var(--casora-popup-ui-warn, #FF9F0A)", label: "Plants", type: "bool", boolDefault: true,
         always: true, ord: 9 },
       { key: "notify_battery", sub: "system", glyph: "battery", tone: "var(--casora-popup-ui-bad, #FF453A)", label: "Low battery", type: "bool", boolDefault: true,
@@ -2892,6 +2957,9 @@ const SECTIONS = [
       // #70: notifications from scripts and automations (persistent_notification.create), live from HA.
       { key: "notify_ha", sub: "system", glyph: "bell", tone: "var(--casora-color-teal, #00C3D0)", label: "Home Assistant notifications", type: "bool", boolDefault: true,
         always: true, ord: 12.1, hint: "Messages your automations and scripts create in Home Assistant, and Home Assistant's own notices. Swiping one away in the bell dismisses it in Home Assistant too." },
+      // #379: Home Assistant's open repairs, one entry each (casora-core.js casoraRepairs); admins only, like in HA.
+      { key: "notify_repairs", sub: "system", glyph: "exclamation", tone: "var(--casora-popup-ui-bad, #FF453A)", label: "Home Assistant repairs", type: "bool", boolDefault: true,
+        always: true, ord: 12.15, hint: "Repairs Home Assistant lists under Settings, such as a security alert or a device that needs attention. Critical ones and errors are highlighted; tapping one opens the repairs in Home Assistant. A repair you fix or ignore there leaves the bell. Only administrators see them." },
 
       // Hemma round #11d: one list of removed messages for everyone (notify_hidden.py). Off = per user as before.
       { key: "notification_hidden_shared", sub: "system", glyph: "bell", tone: "var(--casora-color-sand, #9A8672)", label: "Removed for all users", type: "bool", boolDefault: false,
@@ -3148,6 +3216,16 @@ const SECTIONS = [
     blurb: "Shows only while updates are waiting, with their number by kind. A tap opens the list of updates.",
     fields: [
       { ...T("updates_title", "Name on the badge"), always: true, ord: -1, placeholder: "Updates" },
+    ],
+  },
+  {
+    // System badge: HA's repairs and the updates in one (57-system.js), only on Home, off by default, shown only while
+    // one of them waits; a tap opens the System popup (casora_badge_system).
+    label: "System badge", title: "System", bid: "system", icon: "attention2", iconColor: "var(--casora-color-orange, #FF9F0A)",
+    group: "badges", homeOnly: true, toggleFn: "systemBadge",
+    blurb: "Shows only while a problem or an update is waiting, the most important first. A tap opens the System popup.",
+    fields: [
+      { ...T("system_title", "Name on the badge"), always: true, ord: -1, placeholder: "System" },
     ],
   },
 ];
@@ -4268,8 +4346,8 @@ const autoRoomGlyph = (name) => {
 // Tile types about the whole home: a room's own device (a dishwasher's plug in the
 // kitchen) is no reason to offer them as "Fits <room>".
 const HOUSE_WIDE_TILES = new Set(["energy_tile", "network", "battery", "updates", "casora_alarm",
-  "casora_weather_warning", "casora_solar_tip", "casora_trash", "casora_recipe", "casora_pulse", "casora_calendar", "casora_tasks",
-  "casora_entity_list", "casora_more", "casora_map"]);
+  "casora_weather_warning", "casora_solar_tip", "casora_trash", "casora_recipe", "casora_pulse", "casora_calendar", "casora_tasks", "casora_kitchen_timer",
+  "casora_entity_list", "casora_more", "casora_map", "casora_fuel_prices", "casora_charging", "casora_system"]);
 
 // The automatic icon follows the name. A new name it doesn't know ("Küche" →
 // "Kochecke") would fall back to the house - keep the icon the room had instead.
@@ -4639,7 +4717,20 @@ const casoraIconsReady = () => {
   return casoraIconsLoad;
 };
 
+// The Display zone helper with the shared clock text and date (scripts/casora-time.js), loaded like the icon table:
+// _load waits for it before the first draw, the screensaver preview reuses it; a failed import is tried again on the
+// next load.
+let casoraTimeLoad = null;
+const casoraTimeReady = () => {
+  if (window.casoraClockText) return Promise.resolve();
+  if (!casoraTimeLoad) {
+    casoraTimeLoad = (window.casoraImportScript || ((p) => import("/casora_scripts/" + p)))("casora-time.js").catch(() => { casoraTimeLoad = null; });
+  }
+  return casoraTimeLoad;
+};
+
 const ICON_FIELD = { key: "icon", label: "Icon", type: "icon" };
+const VACUUM_ROOMS_HINT = "To clean single rooms, assign the robot's rooms to your areas in Home Assistant (the vacuum's settings). Then you can pick them in the vacuum's popup.";
 
 // Lesbare Namen fürs Symbol-Feld („Glühbirne“ statt „light“). Unbekannte: Titelschreibung.
 const ICON_NAMES_DE = {"alarm-fill": "Alarm", "stove-fill": "Herd (gefüllt)", "stove": "Herd", "allergens": "Pollen", "allergens-fill": "Pollen (gefüllt)", "apple-watch": "Uhr", "assist": "Assistent", "assist-fill": "Assistent (gefüllt)", "bell": "Glocke", "bell-badge": "Glocke mit Punkt", "chair": "Stuhl", "co2": "CO₂", "desktop": "Schreibtisch", "ipad": "Tablet", "ipad-landscape": "Tablet quer", "iphone": "Handy", "laptop": "Laptop", "mesh": "Mesh-WLAN", "network": "Netzwerk", "pc": "Computer", "sync": "Synchronisieren", "co2-fill": "CO₂ (gefüllt)", "apple": "Apfel", "aqi-high": "Luftqualität schlecht", "aqi-low": "Luftqualität gut", "aqi-medium": "Luftqualität mittel", "arrow-down": "Pfeil nach unten", "arrow-up": "Pfeil nach oben", "backward": "Zurück", "battery": "Batterie", "bedroom": "Schlafzimmer", "kids-room": "Kinderzimmer", "bathroom": "Badezimmer", "laundry-room": "Waschküche", "blinds-horizontal-closed": "Jalousie zu", "blinds-horizontal-open": "Jalousie offen", "blinds-vertical-closed": "Lamellen zu", "blinds-vertical-open": "Lamellen offen", "clock": "Uhr", "close": "Schließen", "console": "Spielkonsole", "cooling": "Kühlen", "curtain-closed": "Vorhang zu", "curtain-open": "Vorhang offen", "decrease": "Weniger", "default": "Automatisch", "door-closed": "Tür zu", "door-open": "Tür offen", "doorbell": "Türklingel", "electric": "Strom", "energy": "Energie", "exclamation": "Ausrufezeichen", "fan": "Ventilator", "favorites": "Favoriten", "forward": "Vor", "fridge": "Kühlschrank", "gas": "Gas", "heating": "Heizung", "home": "Haus", "homepod": "Lautsprecher (rund)", "humidifier": "Luftbefeuchter", "humidity": "Luftfeuchtigkeit", "increase": "Mehr", "kitchen": "Küche", "lamp": "Stehlampe", "light": "Glühbirne", "living-room": "Wohnzimmer", "lock-fill": "Schloss (gefüllt)", "lock-open-fill": "Schloss offen (gefüllt)", "lock-open": "Schloss offen", "lock-unlocking-fill": "Schloss öffnet (gefüllt)", "lock-unlocking": "Schloss öffnet", "lock": "Schloss", "mdi-fan": "Lüfter", "media": "Medien", "menu": "Menü", "motion": "Bewegung", "music": "Musik", "mute": "Stumm", "pause": "Pause", "pendant-light": "Hängelampe", "pendent": "Pendelleuchte", "person": "Person", "plant": "Pflanze", "play-next": "Nächster Titel", "play": "Wiedergabe", "plug": "Steckdose", "ps5": "PlayStation", "purifier": "Luftreiniger", "roller-shade-closed": "Rollo zu", "roller-shade-open": "Rollo offen", "roman-shade-closed": "Raffrollo zu", "roman-shade-open": "Raffrollo offen", "scenes": "Szenen", "sony": "Fernseher (Sony)", "speaker": "Lautsprecher", "temp-high": "Thermometer hoch", "temp-low": "Thermometer niedrig", "temp-medium": "Thermometer", "thermostat": "Thermostat", "tv-play": "Fernseher mit Wiedergabe", "tv": "Fernseher", "unmute": "Ton an", "updates": "Updates", "vacuum-charge": "Saugroboter lädt", "vacuum-clean": "Saugroboter saugt", "vacuum": "Saugroboter", "weather": "Wetter", "wifi": "WLAN", "window-shade-closed": "Fensterrollo zu", "window-shade-open": "Fensterrollo offen", "settings": "Einstellungen"};
@@ -5127,7 +5218,9 @@ const TILE_TYPES = [
     domains: ["lock"], fields: [TOGGLE_FIELD_ON, ICON_LOCKED_FIELD, ICON_UNLOCKED_FIELD, POPUP_TITLE_NAME] },
   { id: "vacuum", label: "Vacuum", template: "casora_vacuum",
     domains: ["vacuum"], fields: [
-      { ...ICON_FIELD },
+      // A robot that can clean single rooms (HA 2026.3+) but has none assigned: no room button until it has.
+      { ...ICON_FIELD, hintFn: (hass, tile) => (window.casoraVacRooms && hass
+        && window.casoraVacRooms.needsMapping(hass.states, tile && tile.entity) ? VACUUM_ROOMS_HINT : null) },
       BATTERY_FIELD,
       ...PROGRESS_FIELDS,
       // casora_vacuum → window._casoraVac.resolve(): fixed variables before the device finder;
@@ -5208,17 +5301,22 @@ const TILE_TYPES = [
         needs: "power_entities",
         emptyHint: "Add power sensors above first." },
       // Solaranlage/Akku/Netz im Popup; mit Solarleistung kommen Energiefluss und Autarkie dazu.
+      // #308: these fields are single sensors that replace what HA's energy settings give (several sources summed);
+      // the hints say so, and which way the battery's sign reads (05-weich-mehr.js, flowSources/flowValues).
       { key: "entity_solar_power", label: "Solar power", domains: ["sensor"], classes: ["power"],
         section: "Solar and battery",
-        hint: "With solar power set, the popup adds energy flow and self-sufficiency." },
+        hint: "Usually empty: the home's popup adds up all solar systems from Home Assistant's energy settings. A sensor here replaces them all with this one. Without energy settings, it adds energy flow and self-sufficiency to the popup." },
       { key: "entity_solar_today", label: "Solar today", domains: ["sensor"], classes: ["energy"],
         section: "Solar and battery" },
       { key: "entity_battery_power", label: "Battery power", domains: ["sensor"], classes: ["power"],
-        section: "Solar and battery" },
+        section: "Solar and battery",
+        hint: "Usually empty: the batteries from Home Assistant's energy settings are added up. A sensor here replaces them all with this one. It measures charging and discharging in one value: positive while charging, negative while discharging (a sensor that is also in the energy settings keeps its sign from there). A storage with only separate charge and discharge sensors: leave this empty and pick two sensors (discharge and charge) for the battery in Home Assistant's energy settings." },
       { key: "entity_battery_soc", label: "Battery level", domains: ["sensor"], classes: ["battery"],
-        section: "Solar and battery" },
-      { key: "entity_battery_today", label: "Battery today", domains: ["sensor"], classes: ["energy"],
-        section: "Solar and battery" },
+        section: "Solar and battery",
+        hint: "Usually empty: the charge level comes from Home Assistant's energy settings, one shared level for several batteries. A sensor here replaces it." },
+      { key: "entity_battery_today", label: "Battery discharged today", domains: ["sensor"], classes: ["energy"],
+        section: "Solar and battery",
+        hint: "Energy taken from the battery today (kWh), not the energy charged." },
       { key: "entity_netz_power", label: "Grid power", domains: ["sensor"], classes: ["power"],
         section: "Solar and battery", hint: "Negative while feeding in." },
       { key: "entity_netz_today", label: "Grid today", domains: ["sensor"], classes: ["energy"],
@@ -5799,16 +5897,19 @@ const isWarningLevelSensor = (h, id) => /^sensor\./.test(id)
 // Groups in any form: old group.* and the group helpers (light/switch/cover/… groups) – both list their
 // members in attributes.entity_id. accept "group" keeps ONLY those (see _entityList).
 const isGroupEntity = (hass, e) => Array.isArray((((hass && hass.states[e]) || {}).attributes || {}).entity_id);
-// Waste (E05, test 2): the bin sensors and calendars the waste tile reads (Waste Collection Schedule or a sensor
-// with daysTo, as casoraDevice.waste in scripts/local/00-finder.js), plus anything named like waste.
-const WASTE_WORD = /abfall|m(ü|ue|u)ll|tonne|abfuhr|wertstoff|altpapier|bioabfall|restabfall|gelbe?r? sack|waste|trash|garbage|recycl|refuse|\bbins?\b/i;
-const isWasteEntity = (h, id, dom) => {
-  if (id.split(".")[0] !== dom) return false;
-  const st = (h.states || {})[id], e = (h.entities || {})[id];
-  if (!st) return false;
-  if (e && e.platform === "waste_collection_schedule") return true;
-  if (dom === "sensor" && (st.attributes || {}).daysTo !== undefined) return true;
-  return WASTE_WORD.test(id + " " + ((st.attributes || {}).friendly_name || ""));
+// Waste (E05, test 2): the picker ranks by the one waste rule (casoraWasteSource in scripts/local/00-finder.js, loaded on
+// first use). 2 = waste source. 1 = a sensor the tile can read (a day count or a date) that Upstream's finders would also
+// see: visible (the four registry fields) and no timestamp. Else 0.
+let wasteLoad = null;
+const DAY_UNIT = /^(d|days?|tg\.?|tage?n?|j|jours?|dag(en)?|d[ií]as?|giorn[io]|dni)$/i;
+const wasteRank = (h, id, dom) => {
+  if (id.split(".")[0] !== dom || !window.casoraWasteSource) return 0;
+  if (window.casoraWasteSource(h, id)) return 2;
+  const e = (h.entities || {})[id], st = (h.states || {})[id] || {}, at = st.attributes || {};
+  if (e && (e.hidden || e.hidden_by || e.disabled_by || e.entity_category) || at.device_class === "timestamp") return 0;
+  // A measurement (power, temperature) is no countdown: a day count has no unit, or days. Template sensors often name
+  // the unit in the user's language ("Tage", "jours", "dagen"), the tile reads those just the same.
+  return dom === "sensor" && (!at.unit_of_measurement || DAY_UNIT.test(String(at.unit_of_measurement).trim())) && /^(\d+|\d{4}-\d{2}-\d{2}.*)$/.test(String(st.state).trim()) ? 1 : 0;
 };
 // A sensor the top bar's clock can show (Prüfrunde u03-06: the time sensor offered every sensor, a temperature too):
 // the Time & Date sensors, or a state that holds a time „HH:MM“ (alone or beside a date, as the clock reads it).
@@ -5820,13 +5921,13 @@ function isClockSensor(h, id) {
 const ACCEPT_RULES = {
   weather_warning: isWarningLevelSensor,
   group: isGroupEntity,
-  waste: (h, id) => isWasteEntity(h, id, "sensor"),
-  waste_calendar: (h, id) => isWasteEntity(h, id, "calendar"),
+  waste: (h, id) => wasteRank(h, id, "sensor"),
+  waste_calendar: (h, id) => wasteRank(h, id, "calendar") === 2,
   clock: isClockSensor,
 };
 // accept rules that keep ONLY their hits (the rest add to the domain list), and rules that only sort their hits first.
 const ACCEPT_ONLY = new Set(["group", "waste", "clock"]);
-const ACCEPT_FIRST = new Set(["waste_calendar"]);
+const ACCEPT_FIRST = new Set(["waste", "waste_calendar"]);
 
 // The main entity a new tile suggests: by the integration's translation_key (language-independent, however
 // renamed) – WashData, Home Connect, Bambu Lab, NINA/DWD. like/not separate devices with the same key (dryer).
@@ -5880,11 +5981,17 @@ const TILE_MAIN_FIND = {
   // zone sensors) – a climate Velair does not plan has no schedule to show.
   // anchors: the finder's whole list, asked once per search (not per entity – per entity the fridge finder walked every
   // device for each of thousands of entities and the Studio hung).
+  // Weather station (card request 383): the wind (else rain) sensor of every station – a device that measures wind or rain
+  // together with the outdoor air (casoraWeatherStationFind.all); an ordinary thermometer is none.
+  casora_weather_station: { domain: "sensor", anchors: (h) => (window.casoraWeatherStationFind ? window.casoraWeatherStationFind.all(h).map((s) => s.anchor) : []) },
   casora_heat_pump: { domain: "climate", anchors: (h) => (window.casoraHeatPumpFind ? Object.keys(h.states || {}).filter((id) => id.startsWith("climate.") && window.casoraHeatPumpFind.isPump(h, id)) : []) },
   casora_velair: { domain: "climate", anchors: (h) => (window.casoraVelairFind ? window.casoraVelairFind.climates(h) : []) },
   // Smart Heating Control (community card #240): the Decision sensor of every room (casoraShcFind – platform
   // advanced_climate, translation_key decision); its other sensors are no room of their own.
   casora_smart_heating: { domain: "sensor", anchors: (h) => (window.casoraShcFind ? window.casoraShcFind.rooms(h) : []) },
+  // TV remote (community card #269): every remote of the Android TV Remote integration (casoraTvRemoteFind, platform
+  // androidtv_remote).
+  casora_tv_remote: { domain: "remote", anchors: (h) => (window.casoraTvRemoteFind ? window.casoraTvRemoteFind.remotes(h) : []) },
   casora_fridge: { anchors: (h) => (window.casoraFridgeFind ? window.casoraFridgeFind.all(h).map((f) => f.anchor) : []) },
   // Oven: the anchor of every oven the shared finder knows (casoraOvenFind.all in 00-finder.js – Home Connect in HA core and
   // Home Connect Local, by the cavity temperature or an oven programme); operation_state alone is also a dishwasher's.
@@ -5920,9 +6027,8 @@ const TILE_MAIN_FIND = {
 // falls die Registry die Integration nicht nennt.
 const platformHit = (spec, reg, st) => {
   if (!spec || !spec.platform) return false;
-  if (reg && reg.platform === spec.platform) return true;
-  const a = (st && st.attributes) || {};
-  return spec.platform === "teamtracker" && a.sport_path != null && "team_abbr" in a && "opponent_abbr" in a;
+  if (spec.platform === "teamtracker" && window.casoraTeamTracker) return window.casoraTeamTracker(reg, st);
+  return !!reg && reg.platform === spec.platform;
 };
 // Tractive device_tracker: by platform, or by the manufacturer of its device or the one behind it (test house).
 // HA puts the tracker on the tracker hardware ("Tracker <id>", in Spanish "Rastreador <id>"); the pet's name is only
@@ -6876,6 +6982,31 @@ const tileStateWord = (kind, tile, ent, states, hass, settings) => {
     const T = typeof window !== "undefined" && window._casoraTasks;
     return T && T.tile ? T.tile(states || {}, V) : "Tasks";
   }
+  // Kitchen timer: the same word as the tile ("4:12 +1", "Done", "Ready"); 54-kuechen-timer.js, loaded with the modules.
+  if (kind === "casora_kitchen_timer") {
+    const K = typeof window !== "undefined" && window._casoraKitchenTimer;
+    return K && K.tileState ? K.tileState(K.scan({ states: states || {}, entities: {} }, V)) : "Kitchen timer";
+  }
+  // Fuel prices has no entity of its own: with a Home fuel type sensor the line is the tile's text (compact form for
+  // several types, 12-tanken-zuhause.js), else the fallback below says "Not set".
+  if (kind === "casora_fuel_prices") {
+    const F = typeof window !== "undefined" && window._casoraFuelPrices;
+    if (F && F.sensors(states).length) return F.tileShort(states) || F.tile(states);
+  }
+  // Chargers nearby: the tile's text (45-charging.js, loaded with the modules).
+  if (kind === "casora_charging") {
+    const C = typeof window !== "undefined" && window._casoraCharge;
+    return C && C.tile ? C.tile() : "Chargers nearby";
+  }
+  // System: „1 Problem · 4 Updates“ or „Alles in Ordnung“ with the draft's sections (57-system.js, loaded with the modules).
+  if (kind === "casora_system") {
+    const S = typeof window !== "undefined" && window._casoraSystem;
+    return S && S.tileState ? S.tileState(S.scan(hass, states || {}, V)) : "All good";
+  }
+  // Weather station: the tile's text (56-weather-station.js, loaded with the modules).
+  if (kind === "casora_weather_station" && ent && typeof window !== "undefined" && window._casoraWeatherStation) {
+    return window._casoraWeatherStation.tileState(ent, hass, states, V);
+  }
   if (!ent) return tile && tile.entity ? "—" : "Not set";
   const cap = (x) => (x ? x.charAt(0).toUpperCase() + x.slice(1).replace(/_/g, " ") : "");
   switch (kind) {
@@ -6956,9 +7087,14 @@ const selKeyOf = (mk) => {
     const base = id.split(":")[0];
     // Das Szenen-Badge gehört zu „Szenen“ (Dashboard-weit): öffnet dessen Editor wie die anderen Badges.
     if (base === "scenes") return { group: "rooms", key: "Scenes", label: "Scenes", sceneBadge: true };
-    const sec = SECTIONS.find((x) => x.group === "badges"
-      && String(x.label).toLowerCase() === base);
-    return sec ? { group: "badges", key: sec.label, label: sec.label } : null;
+    // By the section's badge id (bid), not its label: "Own badges" (custom:N) and "Updates badge" (updates) are
+    // not their id, so a click on them opened nothing (#369).
+    const sec = SECTIONS.find((x) => x.group === "badges" && (x.bid === base || String(x.label).toLowerCase() === base));
+    if (!sec) return null;
+    // An own badge (custom:N) opens the editor at its entry N (_jumpToEntry).
+    const n = base === "custom" ? Number(id.split(":")[1]) : NaN;
+    return Number.isInteger(n) && n >= 0 ? { group: "badges", key: sec.label, label: sec.label, entry: n }
+      : { group: "badges", key: sec.label, label: sec.label };
   }
   if (s.indexOf("t:") === 0) return { group: "tiles", key: s.slice(2) };
   if (s.indexOf("sec:") === 0) {
@@ -7425,6 +7561,19 @@ class CasoraPanel extends HTMLElement {
       window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
       this._tileRouteUsed = "";
     } catch (e) { /* Adresse bleibt */ }
+  }
+  // The gear of a popup that belongs to a badge (?badge=<bid>, #399): opens that badge's editor in the room, once.
+  _badgeFromRoute() {
+    let want = "";
+    try {
+      const u = new URL(window.location.href);
+      want = u.searchParams.get("badge") || "";
+      if (!want) return;
+      u.searchParams.delete("badge");
+      window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+    } catch (e) { if (!want) return; }
+    const sec = SECTIONS.find((x) => x.group === "badges" && x.bid === want);
+    if (sec) this._select({ group: "badges", key: sec.label, label: sec.label });
   }
   // Nach „Kachel bearbeiten“: Vorschau zur Kachel blättern und sie kurz aufleuchten lassen – wie beim
   // Auswählen aus der Suche (_bFlash, auch waagerecht scrollende Reihen). Die Vorschau entsteht erst nach
@@ -9388,6 +9537,7 @@ class CasoraPanel extends HTMLElement {
         }
         .rail .tab.on .roomglyph { background-color:#fff; }
         .combo-opt .menuglyph.plain { background-color:currentColor; }
+        .combo-opt .combo-desc { display:block; font-size:12px; font-weight:500; opacity:.62; margin-top:1px; }
         .combo-opt img.avatar {
           flex:0 0 24px; width:24px; height:24px; border-radius:50%; object-fit:cover;
         }
@@ -12156,6 +12306,15 @@ class CasoraPanel extends HTMLElement {
         .ownbadge textarea.ownbadge-tpl { flex:1 1 auto; min-width:0; width:100%; box-sizing:border-box; resize:vertical;
           min-height:48px; font:var(--t-foot)/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre-wrap; }
         .ownbadge .scpick { max-width:240px; }
+        /* A field like the choices around it (a menu with search, so a button). */
+        .ownbadge .badgetile { flex:1 1 auto; min-width:0; max-width:none; width:100%; min-height:var(--k-h, 40px); margin:0; padding:0 12px;
+          justify-content:space-between; border-radius:var(--r-m); background:var(--field); font-size:var(--t-callout); }
+        .ownbadge .badgetile svg { width:16px; height:16px; flex:none; opacity:.6; }
+        .ownbadge .badgetile .scval { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .ownbadge .badgetile .scval.gone { color:var(--casora-color-orange, #FF9F0A); }
+        /* #369: the entry a click on its badge in the preview opened. */
+        .ownbadge.jumped { animation:ownbadge-jump 1.6s ease-out; border-radius:var(--r-s, 10px); }
+        @keyframes ownbadge-jump { 0%, 35% { background:color-mix(in srgb, var(--accent, #B67A50) 18%, transparent); } 100% { background:transparent; } }
         .scenecolor {
           width:calc(100% + 8px); box-sizing:border-box; margin:0 -4px;
           display:flex; align-items:center; gap:var(--scgap, 11px);
@@ -13791,10 +13950,11 @@ class CasoraPanel extends HTMLElement {
         if (key) sessionStorage.setItem("casora_open_room", key);
         else sessionStorage.removeItem("casora_open_room");
       } catch (e) { /* opens on Home */ }
-      window.location.assign("/" + p);
+      window.location.assign("/" + encodeURIComponent(p));
       return;
     }
-    window.location.assign("/" + p + (room && room.path ? "/" + room.path : ""));
+    // HA only asks a stored url_path for a hyphen: encoded, "/evil.host-x" stays one path segment here.
+    window.location.assign("/" + encodeURIComponent(p) + (room && room.path ? "/" + room.path : ""));
   }
 
   _setDash(url_path) {
@@ -13855,7 +14015,11 @@ class CasoraPanel extends HTMLElement {
     this._iconSheet(d, names);
   }
 
-  _iconSheet(d, names) {
+  // o: { title, current, onPick(name) } for a picker that is not the dashboard icon's (Studio, Bin types).
+  _iconSheet(d, names, o) {
+    o = o || {};
+    const cur = o.current !== undefined ? o.current : (d && d.icon) || "";
+    const onPick = o.onPick || ((name) => this._setDashIcon(d, name));
     const pane = document.createElement("div");
     pane.className = "askpane iconpane";
     const scrim = document.createElement("div");
@@ -13872,7 +14036,7 @@ class CasoraPanel extends HTMLElement {
     pane.appendChild(scrim); pane.appendChild(stack);
 
     const h = document.createElement("h3");
-    h.textContent = "Dashboard icon";
+    h.textContent = o.title || "Dashboard icon";
     box.appendChild(h);
 
     const list = document.createElement("div");
@@ -13901,7 +14065,7 @@ class CasoraPanel extends HTMLElement {
     const cell = (name, label) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "iconcell" + ((d.icon || "") === name ? " on" : "");
+      b.className = "iconcell" + (cur === name ? " on" : "");
       b.title = label || name;
       if (name) {
         const ic = document.createElement("ha-icon");
@@ -13913,7 +14077,7 @@ class CasoraPanel extends HTMLElement {
         x.textContent = "None";
         b.appendChild(x);
       }
-      b.onclick = () => { close(); this._setDashIcon(d, name); };
+      b.onclick = () => { close(); onPick(name); };
       return b;
     };
 
@@ -16798,7 +16962,7 @@ class CasoraPanel extends HTMLElement {
     this._draftOff = true;
     this._draftHad = false;
     this._wireLeaveGuard();
-    await casoraIconsReady();
+    await Promise.all([casoraIconsReady(), casoraTimeReady()]);
     if (await this._gateOnReqs()) return;
     await this._syncMods();
     this._clearLog();
@@ -16997,6 +17161,7 @@ class CasoraPanel extends HTMLElement {
       this._renderForm();
       requestAnimationFrame(() => this._playEntrance());
       this._tileFromRoute();
+      this._badgeFromRoute();
       if (this._settingsFromRoute) this._settingsFromRoute();
       if (!this._saveBlocked) setTimeout(() => this._offerDraft(), 400);
       if (this._sizeNote) {
@@ -18915,6 +19080,21 @@ class CasoraPanel extends HTMLElement {
     });
   }
 
+  // After _select with an entry (an own badge clicked in the preview, selKeyOf): scroll the editor to that badge's
+  // block and mark it, once per selection – later redraws (typing in it) keep the scroll where it is (#369).
+  _jumpToEntry(sc, pane) {
+    const sel = this._sel;
+    if (!sel || !Number.isInteger(sel.entry) || sel.entryShown || !pane) return;
+    const box = pane.querySelector('.ownbadge[data-index="' + sel.entry + '"]');
+    if (!box) return;
+    sel.entryShown = true;
+    // Never scrollIntoView: it also scrolls HA's wrapper.
+    const top = box.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+    sc.scrollTop = Math.max(0, top - 56);
+    box.classList.add("jumped");
+    setTimeout(() => box.classList.remove("jumped"), 1700);
+  }
+
   _scroller() {
     if (this.classList.contains("phone")) {
       const shell = this.shadowRoot.querySelector(".shell");
@@ -19416,6 +19596,12 @@ class CasoraPanel extends HTMLElement {
           if (room.variables.show_updates === true) delete room.variables.show_updates;
           else room.variables.show_updates = true;
         },
+      } : (sec.toggleFn === "systemBadge" ? {
+        get: () => room.variables.show_system === true,
+        set: () => {
+          if (room.variables.show_system === true) delete room.variables.show_system;
+          else room.variables.show_system = true;
+        },
       } : (sec.toggleFn === "roomScenes" ? {
         get: () => room.variables.show_scenes === true,
         set: () => {
@@ -19434,7 +19620,7 @@ class CasoraPanel extends HTMLElement {
             if (room.variables.show_media === false) delete room.variables.show_media;
           }
         },
-      } : null))));
+      } : null)))));
 
       if (toggle) {
         const on = toggle.get();
@@ -19661,10 +19847,11 @@ class CasoraPanel extends HTMLElement {
         // Every branch has to call this.
         let hintEl = null;
         let faultEl = null;
-        const addHint = () => {
-          if (!f.hint) return;
+        const addHint = (text) => {
+          const say = text || f.hint;
+          if (!say) return;
           const h = document.createElement("div");
-          h.className = "hint"; h.textContent = f.hint;
+          h.className = "hint"; h.textContent = say;
           hintEl = h;
           fs.appendChild(h);
         };
@@ -19861,6 +20048,26 @@ class CasoraPanel extends HTMLElement {
           return;
         }
 
+        // Weather effect of one room (#374): the switch shows what the room does now, its own choice or else the
+        // dashboard's (Home only: Home on, rooms off; everywhere: on). A tap stores "on" / "off" only where the room
+        // differs from the dashboard. With the dashboard's choice "off" nothing shows anywhere: locked, with the way.
+        if (f.type === "photowx") {
+          const mode = photoWxMode(room.variables.photo_weather ?? anyRoom({ key: "photo_weather", scope: "dashboard" }));
+          const off = mode === "off";
+          const def = photoWxShows(mode, undefined, isHomeRoom(room, this._state.compact.rooms));
+          const own = cur === "on" ? true : cur === "off" ? false : undefined;
+          const sw = this._boolSwitch(off ? false : own, def, (v) => {
+            setVar(f.key, v === undefined ? undefined : v ? "on" : "off", f);
+            filled(f);
+          }, f.label);
+          sw.disabled = off;
+          row.appendChild(sw);
+          addDrop(row, f);
+          fs.appendChild(row);
+          addHint(off ? "Weather effects are off for this dashboard. Turn them on under Settings › Look & feel." : "");
+          return;
+        }
+
         if (f.type === "bool") {
           // invert: the switch shows the opposite of the stored value.
           const flip = (v) => (f.invert && v !== undefined && v !== "" && v !== null ? !v : v);
@@ -19890,7 +20097,8 @@ class CasoraPanel extends HTMLElement {
             b.textContent = (f.optionLabels && f.optionLabels[o]) || o;
             seg.appendChild(b);
           });
-          const now = String(cur);
+          // read: a stored value from an older form of the setting, as one of the choices.
+          const now = f.read ? f.read(cur) : String(cur);
           this._wireSeg(seg, "v", (f.options || []).includes(now) ? now : "", (v) => {
             setVar(f.key, v || undefined, f);
             filled(f);
@@ -20306,6 +20514,7 @@ class CasoraPanel extends HTMLElement {
       // Again after layout: the rebuilt column may be a different height.
       if (floor) pane.style.minHeight = "";
       sc.scrollTop = keepScroll;
+      this._jumpToEntry(sc, pane);
       if (navDir) this._playNav(navDir, navSwapped);
       else if (!instant && !roomSwap) this._playCards(beforeRects);
     });
@@ -20395,9 +20604,8 @@ class CasoraPanel extends HTMLElement {
     });
   }
 
-  // Raumansicht → „Popups“: jedes Popup, das eine Kachel oder Badge dieses Raums öffnet.
-  // Antippen führt zu den Einstellungen der Kachel/Badge (Popup-Bereich gleich offen).
-  _stackPopups(pane, room) {
+  // The popup a tap on this tile opens: its casora_popup_* template, "tap" (the popup sits in the tap itself) or null.
+  _tilePopup(tile) {
     const templates = (this._state && this._state.templates) || {};
     const popupOf = (tpl) => {
       const seen = new Set();
@@ -20438,13 +20646,78 @@ class CasoraPanel extends HTMLElement {
       const act = String(a.action || "");
       return act === "fire-dom-event" && !!(a.browser_mod || a.casora_popup);
     };
-    const tilePopup = (tile) => {
-      const named = popupOf(tile.template);
-      if (named) return named;
-      const tap = tile.tap_action && typeof tile.tap_action === "object"
-        ? { ...(tapOf(tile.template) || {}), ...tile.tap_action } : tapOf(tile.template);
-      return opensPopup(tap) ? "tap" : null;
+    const named = popupOf(tile.template);
+    if (named) return named;
+    const tap = tile.tap_action && typeof tile.tap_action === "object"
+      ? { ...(tapOf(tile.template) || {}), ...tile.tap_action } : tapOf(tile.template);
+    return opensPopup(tap) ? "tap" : null;
+  }
+
+  // Every tile of the dashboard with a popup, in the rooms' order – also inside a condition, on a carousel's pages and
+  // the card a Casora tile hosts. [{room, tile}], tile = the one that carries the mark.
+  _popupTiles() {
+    const out = [];
+    const walk = (room, t) => {
+      const c = innerTile(t);
+      if (!c || typeof c !== "object") return;
+      if (Array.isArray(c.cards)) { c.cards.forEach((x) => walk(room, x)); return; }
+      if (c.type !== "custom:button-card") return;
+      const card = c.template === CUSTOM_TEMPLATE ? (c.custom_fields || {}).card : c;
+      if (card && card.type === "custom:button-card" && this._tilePopup(card)) out.push({ room, tile: c });
     };
+    ((this._state && this._state.compact.rooms) || []).forEach((r) => (r.tiles || []).forEach((t) => walk(r, t)));
+    return out;
+  }
+
+  // Own badge, tap "Popup of a tile" (#376): the row with the chosen tile; the menu lists the tiles by room.
+  _badgeTileRow(b, commit, rowOf) {
+    const nameOf = (t) => {
+      const type = tileTypeAny(t);
+      const kind = type ? trLabel(type.label) : "";
+      const own = t.template === CUSTOM_TEMPLATE ? (customTileName(t, (this._hass || {}).states) || {}).name
+        : String(t.name || "").trim();
+      const name = (/\[\[\[/.test(own || "") ? "" : own) || (t.entity ? this._prettyEntity(t.entity) : "") || kind || trLabel("Tile");
+      return { name, kind: kind === name ? "" : kind };
+    };
+    const ref = String(b.tile || "");
+    const now = ref ? this._popupTiles().find((x) => tileRef(x.tile) === ref) : null;
+    const pick = document.createElement("button");
+    pick.type = "button";
+    pick.className = "scpick badgetile";
+    const val = document.createElement("span");
+    val.className = "scval" + (now ? "" : " dim") + (ref && !now ? " gone" : "");
+    if (now) {
+      val.setAttribute("data-no-i18n", "");
+      val.textContent = nameOf(now.tile).name + " \u00b7 " + this._roomLabel(now.room);
+    } else val.textContent = ref ? "Tile missing" : "Choose a tile";
+    pick.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"'
+      + ' stroke-linejoin="round" aria-hidden="true"><path d="m8 10 4-4 4 4M8 14l4 4 4-4"/></svg>';
+    pick.prepend(val);
+    pick.onclick = () => {
+      const all = this._popupTiles();
+      this._menuAt(pick, all.map((x, n) => {
+        const l = nameOf(x.tile);
+        return { id: String(n), label: l.name, desc: l.kind, group: this._roomLabel(x.room), checked: !!ref && tileRef(x.tile) === ref };
+      }), (id) => {
+        const t = (all[Number(id)] || {}).tile;
+        if (!t) return;
+        if (!t.variables) t.variables = {};
+        if (!tileRef(t)) t.variables.casora_tile_ref = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        commit(tileRef(t));
+      }, { search: trLabel("Search tiles") });
+    };
+    const out = [rowOf("Tile", pick)];
+    const h = document.createElement("div");
+    h.className = "hint";
+    h.textContent = ref && !now ? "This tile is no longer on the dashboard. Until you choose another one, tapping the badge does nothing."
+      : "The badge opens this tile's popup, always as it is set on the tile.";
+    out.push(h);
+    return out;
+  }
+
+  // Raumansicht → „Popups“: jedes Popup, das eine Kachel oder Badge dieses Raums öffnet.
+  // Antippen führt zu den Einstellungen der Kachel/Badge (Popup-Bereich gleich offen).
+  _stackPopups(pane, room) {
     const items = [];
     let model = [];
     try { model = this._miniModel(room) || []; } catch (e) { model = []; }
@@ -20459,7 +20732,7 @@ class CasoraPanel extends HTMLElement {
         } });
     });
     (room.tiles || []).forEach((tile) => {
-      const pop = tilePopup(tile);
+      const pop = this._tilePopup(tile);
       if (!pop) return;
       const type = tileTypeOf(tile);
       const key = this._tileKey(tile);
@@ -20956,7 +21229,7 @@ class CasoraPanel extends HTMLElement {
       const to = rooms.find((r) => r.path === path);
       if (!to) return;
       to.tiles = to.tiles || [];
-      to.tiles.push(clone(tile));
+      to.tiles.push(dropTileRefs(clone(tile)));
       this._markDirty();
       this._renderForm();
       this._status("Copied to " + this._roomLabel(to), "ok");
@@ -21114,6 +21387,12 @@ class CasoraPanel extends HTMLElement {
       const t = document.createElement("span");
       t.className = "lbl";
       t.textContent = item.label;
+      if (item.desc) {
+        const ds = document.createElement("span");
+        ds.className = "combo-desc";
+        ds.textContent = item.desc;
+        t.appendChild(ds);
+      }
       d.appendChild(tick);
       if (item.swatch) {
         const sw = document.createElement("span");
@@ -23463,6 +23742,152 @@ class CasoraPanel extends HTMLElement {
     return { wrap, input };
   }
 
+  // The Studio's modal search sheet: add tile, the Studio search and the bell's ignore list share it. The sheet owns the
+  // markup, ↑/↓ with wrap, Enter, Esc with refocus, backdrop close, the offset right of HA's docked sidebar, focus and
+  // the repaint; a caller passes its texts and rows(q).
+  //   cls, ids   the caller's class on the sheet ("uxadd") and id prefix ("ux": #uxres, #uxopt0, .uxmorerow, .uxlink)
+  //   label      accessible name of the input
+  //   title, sub optional head lines (class <cls>h, so "uxaddh"); placeholder
+  //   rows(q)    [ { head } | { empty } | { name, sub, kind, title, item, data } | { more, item } ], q trimmed;
+  //              { more } is a link after the list, not an arrow-key row
+  //   onPick(item)  the sheet is closed first; returning "keep" opens it again and repaints (rows(q) is asked again)
+  //   onClose()  closed without a pick
+  //   footer     [ { label, run } ] small buttons under the list: the sheet closes, then run()
+  //   focusOnPhone  focus the input on a phone too (keyboard up); otherwise only on desktop
+  _searchSheet(o) {
+    const root = this.shadowRoot;
+    const cls = o.cls || "", ids = o.ids || "";
+    const phone = this.classList.contains("phone");
+    const from = root.activeElement;
+    const mk = (tag, c, text) => { const e = document.createElement(tag); if (c) e.className = c; if (text != null) e.textContent = text; return e; };
+    const box = mk("div", "msearch" + (cls ? " " + cls : ""));
+    box.setAttribute("data-no-i18n", "");
+    const mbox = mk("div", "mbox");
+    mbox.setAttribute("role", "dialog");
+    mbox.setAttribute("aria-modal", "true");
+    box.appendChild(mbox);
+    if (o.title) {
+      mbox.setAttribute("aria-label", o.title);
+      const h = mk("div", cls + "h");
+      h.appendChild(mk("b", "", o.title));
+      if (o.sub) h.appendChild(mk("span", "", o.sub));
+      mbox.appendChild(h);
+    }
+    const field = mk("div", "mfield");
+    field.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+    const input = mk("input");
+    [["type", "text"], ["enterkeyhint", "go"], ["autocomplete", "off"], ["spellcheck", "false"], ["role", "combobox"],
+      ["aria-expanded", "true"], ["aria-controls", ids + "res"], ["aria-autocomplete", "list"], ["aria-label", o.label || ""]]
+      .forEach(([k, v]) => input.setAttribute(k, v));
+    input.placeholder = o.placeholder || "";
+    field.appendChild(input);
+    if (!phone) field.appendChild(mk("span", "mesc", "esc"));
+    mbox.appendChild(field);
+    const res = mk("div", "mres");
+    res.id = ids + "res";
+    res.setAttribute("role", "listbox");
+    mbox.appendChild(res);
+    if (o.footer) {
+      const more = mk("div", ids + "more");
+      o.footer.forEach((f) => {
+        const b = mk("button", ids + "link", f.label);
+        b.type = "button";
+        b.onclick = () => { close(false); f.run(); };
+        more.appendChild(b);
+      });
+      mbox.appendChild(more);
+    }
+
+    let list = [], els = [], at = 0, picked = false;
+    const onEsc = (ev) => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); close(true); } };
+    const attach = () => {
+      document.addEventListener("keydown", onEsc, true);
+      root.appendChild(box);
+      // per-03 (10.10.2026): start right of the docked HA sidebar – the sheet fills the window, so its centred box sat
+      // half under the sidebar on a 1024 tablet.
+      box.style.left = Math.max(0, Math.round(this.getBoundingClientRect().left)) + "px";
+    };
+    const detach = () => { document.removeEventListener("keydown", onEsc, true); box.remove(); };
+    const close = (refocus) => {
+      detach();
+      if (refocus && from && from.focus) from.focus();
+      if (o.onClose && !picked) o.onClose();
+    };
+    const mark = () => {
+      if (!els.length) { input.removeAttribute("aria-activedescendant"); return; }
+      els.forEach((b, k) => { b.classList.toggle("on", k === at); b.setAttribute("aria-selected", k === at ? "true" : "false"); });
+      input.setAttribute("aria-activedescendant", ids + "opt" + at);
+      if (els[at].scrollIntoView) els[at].scrollIntoView({ block: "nearest" });
+    };
+    const pick = (item) => {
+      picked = true;
+      detach();
+      const prev = list.length;
+      if (o.onPick(item) === "keep") {
+        picked = false;
+        attach();
+        paint();
+        (els[prev] || input).focus();
+      }
+    };
+    const paint = () => {
+      res.innerHTML = "";
+      list = []; els = [];
+      o.rows(input.value.trim()).forEach((r) => {
+        if (r.head != null) { res.appendChild(mk("div", "mhead", r.head)); return; }
+        if (r.empty != null) { res.appendChild(mk("div", "mempty", r.empty)); return; }
+        if (r.more != null) {
+          const b = mk("button", ids + "morerow", r.more);
+          b.type = "button";
+          b.setAttribute("aria-expanded", "false");
+          b.onclick = () => pick(r.item);
+          res.appendChild(b);
+          return;
+        }
+        const k = list.length;
+        const b = mk("button", "mrow");
+        b.type = "button";
+        b.id = ids + "opt" + k;
+        b.setAttribute("role", "option");
+        const tx = mk("span", "mtx");
+        tx.appendChild(mk("b", "", r.name));
+        tx.appendChild(mk("span", "msub", r.sub || ""));
+        b.appendChild(tx);
+        b.appendChild(mk("span", "mkind", r.kind || ""));
+        if (r.title) b.title = r.title;
+        Object.keys(r.data || {}).forEach((d) => { b.dataset[d] = r.data[d]; });
+        b.addEventListener("pointermove", () => { if (at !== k) { at = k; mark(); } });
+        b.onclick = () => pick(r.item);
+        list.push(r.item);
+        els.push(b);
+        res.appendChild(b);
+      });
+      at = Math.min(at, Math.max(0, list.length - 1));
+      mark();
+    };
+    input.addEventListener("input", () => { at = 0; paint(); });
+    input.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (!list.length) return;
+        at = (at + (ev.key === "ArrowDown" ? 1 : -1) + list.length) % list.length;
+        mark();
+      } else if (ev.key === "Enter") {
+        ev.preventDefault();
+        if (els.length) pick(list[at]);
+      }
+    });
+    box.addEventListener("pointerdown", (ev) => { if (ev.target === box) close(true); });
+    attach();
+    paint();
+    // Focus at once: otherwise letters typed right after the click land on the button (and in HA shortcuts); the second
+    // attempt catches focus thieves (toast, popover). A phone gets no keyboard unless the caller wants it.
+    if (!phone || o.focusOnPhone) {
+      input.focus();
+      setTimeout(() => { if (box.isConnected && root.activeElement !== input) input.focus(); }, 20);
+    }
+  }
+
   // classes: a list for all domains or {domain: [...]} per domain. Without device_class a sensor counts when its
   // unit fits the wanted kind (CLASS_UNITS); without unit too, when its id or name does (CLASS_NAMES).
   // accept: name of an ACCEPT_RULES entry – an entity it accepts is offered regardless of class (DWD level sensor).
@@ -23471,8 +23896,15 @@ class CasoraPanel extends HTMLElement {
     // hass.states nur einmal durch alle Entitäten gehen (war über die Hälfte der Zeichenzeit).
     const states = this._hass.states;
     if (!this._entMemo || this._entMemo.states !== states) this._entMemo = { states, map: new Map() };
-    const memoKey = JSON.stringify([domains, classes || null, accept || null]);
+    // The waste rules read Casora's waste settings, so they belong to the key.
+    const memoKey = JSON.stringify([domains, classes || null, accept || null, ACCEPT_FIRST.has(accept) ? (window.CASORA_SETTINGS || {}).waste || null : null]);
     const acc = (accept && ACCEPT_RULES[accept]) || null;
+    // The waste rules need the finder: load it once, then draw again (a list made without it is not kept).
+    const wasteWait = ACCEPT_FIRST.has(accept) && !window.casoraWasteSource;
+    if (wasteWait && !wasteLoad) {
+      wasteLoad = window.casoraImportScript("local/00-finder.js").then(() => { this._entMemo = null; if (this.isConnected) this._renderForm(); }, () => {});
+      wasteLoad.then(() => { wasteLoad = null; });
+    }
     const hit = this._entMemo.map.get(memoKey);
     if (hit) return hit.slice();
     // Entitäten je Domain einmal je Stand einsortieren; jede Abfrage geht dann nur durch ihre Domains.
@@ -23507,8 +23939,8 @@ class CasoraPanel extends HTMLElement {
         return !isNaN(parseFloat(this._hass.states[e].state)) && want.some((c) => CLASS_NAMES[c] && CLASS_NAMES[c].test(text));
       })
       .sort();
-    if (ACCEPT_FIRST.has(accept)) out.sort((a, b) => (acc(this._hass, b) ? 1 : 0) - (acc(this._hass, a) ? 1 : 0) || (a < b ? -1 : a > b ? 1 : 0));
-    this._entMemo.map.set(memoKey, out);
+    if (ACCEPT_FIRST.has(accept)) out.sort((a, b) => acc(this._hass, b) - acc(this._hass, a) || (a < b ? -1 : a > b ? 1 : 0));
+    if (!wasteWait) this._entMemo.map.set(memoKey, out);
     return out.slice();
   }
 
@@ -25181,15 +25613,15 @@ class CasoraPanel extends HTMLElement {
       : (Array.isArray(members) && members.length ? members.filter(Boolean) : (grp ? [grp] : []));
     if (on("show_lights") && (grp || listed.length || (hl && hl.ids.length))) {
       // The lamps the dashboard's badge counts (casora_badge_light_group: a group's lamps, not its sub-groups).
-      const tally = hl ? null : lightTally(null, this._hass.states, this._hass,
-        window._casoraHomeLightVarsOf ? window._casoraHomeLightVarsOf(V) : null);
+      const tally = lightTally(null, this._hass.states, this._hass,
+        hl ? { lights: hl.ids } : window._casoraHomeLightVarsOf ? window._casoraHomeLightVarsOf(V) : null);
       const lit = tally ? tally.on : lights.filter((e) => (st(e) || {}).state === "on").length;
       // The dashboard badge's words (casoraLightTallyText): one lamp On/Off, several All off/All on/"2 on".
       const tot = tally ? tally.tot : lights.length;
       out.push({
         id: "lights", label: "Lights", icon: "light", color: LIGHT, dim: !lit,
         text: tot <= 1 ? (lit ? "On" : "Off") : !lit ? "All off" : lit === tot ? "All on" : lit + " on",
-        dash: window.casoraLightTallyText ? window.casoraLightTallyText({ on: lit, tot }) : null,
+        dash: tally && window.casoraLightTallyText ? window.casoraLightTallyText(tally) : null,
         subs: (hl ? hl.subs : lights).map((e) => {
           const l = st(e) || {};
           const br = l.attributes && l.attributes.brightness;
@@ -25371,14 +25803,23 @@ class CasoraPanel extends HTMLElement {
               text = dom === "cover" ? (s === "closed" ? "Closed" : "Opened")
                 : dc === "motion" ? (s === "on" ? "Motion" : "No motion")
                 : tilt ? "Tilted" : (s === "on" ? "Opened" : "Closed");
-              icon = isWindow ? (isOpen ? "window-open" : "window-closed") : (isOpen ? "door-open" : "door-closed");
+              // #377: motion and presence with their own glyph, as the dashboard's badge.
+              icon = dom === "binary_sensor" && dc === "motion" ? "motion"
+                : dom === "binary_sensor" && (dc === "occupancy" || dc === "presence") ? "person"
+                : isWindow ? (isOpen ? "window-open" : "window-closed") : (isOpen ? "door-open" : "door-closed");
             }
             const alert = isOpen || s === "disarmed" || s === "triggered";
+            // #369: the word comes from the dashboard's rule (casoraSecSlotWord, casora-core.js) – the list above knew
+            // only doors and motion, so occupancy read "Opened" and a tamper sensor "Closed". German, through casoraTr.
+            const dashWord = typeof window.casoraSecSlotWord === "function"
+              ? window.casoraSecSlotWord({ ...x, entity_id: e }, { soft, hass: this._hass, tilted: tilt
+                || (typeof window.casoraContactTilted === "function" && !!window.casoraContactTilted(this._hass, e, x)) })
+              : null;
             return {
               secKey: window.casoraSecSub ? window.casoraSecSub.keyOf(e, (this._hass || {}).states) : null,
               icon, color: TEAL, dim: !alert,
               label: V["security_label_" + (i + 1)] || nameOf(e),
-              text,
+              text: dashWord || text, dash: dashWord,
             };
           }),
       ];
@@ -25553,6 +25994,14 @@ class CasoraPanel extends HTMLElement {
         && !(st[id].attributes || {}).in_progress).length;
       out.push({ id: "updates", label: "Updates", icon: "updates", color: "var(--casora-color-teal, #00C3D0)",
         dim: !n, text: n ? n + " available" : "None waiting", subs: [] });
+    }
+    // System badge on Home: problems and updates (57-system.js when loaded); dimmed while nothing waits, like Updates.
+    if (V.show_system === true) {
+      const S = typeof window !== "undefined" && window._casoraSystem;
+      const sc = S ? S.scan(this._hass, (this._hass && this._hass.states) || {}, {}) : null;
+      const word = sc ? S.badgeText(sc) : "";
+      out.push({ id: "system", label: "System", icon: "attention2", color: "var(--casora-color-orange, #FF9F0A)",
+        dim: !word, text: word || "None waiting", raw: !!word, subs: [] });
     }
     // „Name auf dem Badge“: eigener Name statt des Standardnamens, unübersetzt (wie im Dashboard).
     out.forEach((b) => {
@@ -27558,7 +28007,10 @@ class CasoraPanel extends HTMLElement {
       el.querySelector(".mstate").textContent = (window.casoraWithStudioRooms || ((r, f) => f()))(tempRooms, () =>
         // Casora: Zustandstext wie im Dashboard (state_display der Vorlage).
         (window.casoraTileState && window.casoraTileState(tile, ent, this._hass, this._state && this._state.templates, editRooms))
-        || tileStateWord(kind, tile, ent, this._hass.states, this._hass, this._calendarSettings(kind)));
+        // The calendar module's tile text is German like every dashboard text (button-card translates it there): the
+        // preview translates it here, else an English Studio read "Morgen 11:00 · …" (gate 06.12.2026, r68).
+        || ((w) => (w && typeof window.casoraTr === "function" ? window.casoraTr(String(w)) : w))(
+          tileStateWord(kind, tile, ent, this._hass.states, this._hass, this._calendarSettings(kind))));
       // Wie in der Kachelliste: ohne Gerät zeigt das Dashboard nur den Namen.
       // Gerät fehlt in HA: wie die Dashboard-Kachel (casora_entity, Zustand casora_missing).
       const gone = tileEntityGone(tile, this._hass.states);
@@ -27813,18 +28265,18 @@ class CasoraPanel extends HTMLElement {
     if (found) { warmPhoto(found.day); warmPhoto(found.night); }
 
     // Navigation, so the room's place in the tab order reads too.
-    // #179: time and date as the dashboard clock draws them (studioClockText/…Date above): the profile's time
-    // zone, the 12/24-hour setting, the dashboard's language and the suffix. The time stands here without
-    // waiting for a script; the date waits for the dashboard's language file when it is not loaded yet.
+    // #179: time and date as the dashboard clock draws them (window.casoraClockText/…Date, see studioClockLine): the profile's time
+    // zone, the 12/24-hour setting, the dashboard's language and the suffix. The time is there once _load has
+    // waited for casora-time.js; the date waits for the dashboard's language file when it is not loaded yet.
     const d = new Date();
     const use12 = V.use_12h === undefined ? clock12(this._hass) : V.use_12h !== false;
     q(".mini-time").textContent = studioTimeText(this._hass, V, use12, d);
     // #179: the date under the time, as on the dashboard.
     if (V.show_date === true) {
-      if (typeof window.casoraLocale === "function") {
+      if (typeof window.casoraLocale === "function" && window.casoraClockDate) {
         const dl = document.createElement("span");
         dl.className = "mini-date";
-        dl.textContent = studioClockDate(this._hass, d);
+        dl.textContent = window.casoraClockDate(this._hass, d);
         q(".mini-time").appendChild(dl);
       } else if (!this._previewLocaleLoad) {
         // Missing language file: import it once, then redraw with the date. A failed import stays silent –
@@ -28963,13 +29415,13 @@ class CasoraPanel extends HTMLElement {
         box.appendChild(h);
       }
 
-      // Tap: nothing, the device's popup, an own popup (#60) or a room's page.
+      // Tap: nothing, the device's popup, an own popup (#60), a tile's popup (#376) or a room's page.
       // #90: "Run it" for a script, scene or button – optionally after a question (variables.confirm_toggle, casora-core.js).
       const runs = src === "entity" && RUN_DOMAINS.includes(String(b.entity || "").split(".")[0]);
-      const tap = b.tap === "navigate" || b.tap === "own_popup" || (b.tap === "popup" && src === "entity") || (b.tap === "run" && runs) ? b.tap : "none";
-      const tapOpts = src === "entity" ? ["none", "popup", "own_popup", "navigate"].concat(runs ? ["run"] : []) : ["none", "own_popup", "navigate"];
+      const tap = b.tap === "navigate" || b.tap === "own_popup" || b.tap === "tile_popup" || (b.tap === "popup" && src === "entity") || (b.tap === "run" && runs) ? b.tap : "none";
+      const tapOpts = src === "entity" ? ["none", "popup", "own_popup", "tile_popup", "navigate"].concat(runs ? ["run"] : []) : ["none", "own_popup", "tile_popup", "navigate"];
       const tapPick = this._combo(tap, tapOpts, "", (v) => patch(i, { tap: v === "none" ? "" : v }, true),
-        { fixed: true, labels: { none: "Do nothing", popup: "Popup", own_popup: "Own popup", navigate: "Go to room", run: "Run it" } });
+        { fixed: true, labels: { none: "Do nothing", popup: "Popup", own_popup: "Own popup", tile_popup: "Popup of a tile", navigate: "Go to room", run: "Run it" } });
       box.appendChild(rowOf("On tap", tapPick.wrap));
       if (tap === "run") {
         box.appendChild(rowOf("Ask before switching", this._boolSwitch(b.ask === true, false, (v) => patch(i, { ask: v ? true : "" }, false), "Ask before switching")));
@@ -28979,6 +29431,7 @@ class CasoraPanel extends HTMLElement {
         box.appendChild(h);
       }
       if (tap === "own_popup") this._badgePopupFields(room, box, b, src === "entity", (popup, redraw) => patch(i, { popup }, redraw), rowOf);
+      if (tap === "tile_popup") box.append(...this._badgeTileRow(b, (tile) => patch(i, { tile }, true), rowOf));
       if (tap === "navigate") {
         const paths = rooms.map((r) => r.path);
         const labels = {};
@@ -29209,6 +29662,7 @@ class CasoraPanel extends HTMLElement {
       const entry = (t, group, quiet, find) => ({
         id: t.id,
         label: t.user && !t.own ? t.label + "  (yours)" : t.label,
+        desc: t.addDesc,
         glyph: iconData(TILE_ICON[t.id]) && TILE_ICON[t.id] !== "default" ? TILE_ICON[t.id] : undefined,
         group, quiet, find,
       });
@@ -29742,7 +30196,7 @@ class CasoraPanel extends HTMLElement {
       if (id === "move") return this._moveTileMenu(dots, room, shell);
       if (id === "copy") return this._copyTileMenu(dots, room, shell);
       if (id === "duplicate") {
-        room.tiles.splice(i + 1, 0, clone(shell));
+        room.tiles.splice(i + 1, 0, dropTileRefs(clone(shell)));
         this._markDirty();
         this._renderForm();
         return this._status("Tile duplicated", "ok");
@@ -30501,10 +30955,12 @@ class CasoraPanel extends HTMLElement {
       });
       if (f.advanced && f.group && f.group !== firstGroup) advGroupHead(f.group);
       const hintUnder = () => {
-        if (!f.hint) return;
+        // hintFn: a hint that depends on the house (vacuum without rooms), else none.
+        const text = typeof f.hintFn === "function" ? f.hintFn(this._hass, tile) : f.hint;
+        if (!text) return;
         const h = document.createElement("div");
         h.className = "hint";
-        h.textContent = f.hint;
+        h.textContent = text;
         if (!f.advanced && !f.section) h.dataset.opt = "1";
         const drop = f.section && drops.get(f.section);
         (drop ? drop.body : f.advanced && advBody ? advBody : body).appendChild(h);
@@ -31048,7 +31504,7 @@ window.__casoraPanelInternals = {
   setupStep, hiddenFromAs,
   blankRoom, roomPhoto, slug, translit, expandConfig, expandAny, extractAny, retargetRoutes, mobileFromRooms,
   applyScenePick, confirmEntities, confirmNames, entityUsers, wrapCustomCard, hostCard, FINGERPRINT_KEY, fingerprintOf, refreshTemplates, templatePrint, TILE_TYPES, USER_TILE_TYPES,
-  fieldDefault, findType, tileTypeAny, newTile, previewHasError, casoraIconList, casoraIconsReady, isIconPath, roomIconLabel, autoRoomGlyph, isPetTracker, petName, isStatSensor, isPlantEntity, listCategory, TILE_MAIN_FIND, tileMissingEntity, tileEntityGone, iconUrl, studioIcon, roomGlyph, roomIconSrc, titleCase, clone, FLOW_TINT, isMobileConfig, applyKiosk, studioClockText, studioTimeText, studioClockDate, studioClockLine,
+  fieldDefault, findType, tileTypeAny, newTile, previewHasError, casoraIconList, casoraIconsReady, casoraTimeReady, isIconPath, roomIconLabel, autoRoomGlyph, isPetTracker, petName, isStatSensor, isPlantEntity, listCategory, TILE_MAIN_FIND, tileMissingEntity, tileEntityGone, iconUrl, studioIcon, roomGlyph, roomIconSrc, titleCase, clone, FLOW_TINT, isMobileConfig, applyKiosk, studioTimeText, studioClockLine,
   applyMotion, markPhoneManaged, applyFirstRun, CASORA_THEMES, ensureCustomFontCss, sceneBadgeOn, dropNavScenes,
   parseCardText, cardToText,
   isDefaultHomeName, homeRoomWord, shotLang, isHomeRoom, roomLabel, storedRoomName, HOME_ROOM_NAME, markAutoHome, isDefaultHome, setHomeName, badgeOrderOf, BADGE_ORDER_IDS,

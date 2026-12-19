@@ -568,7 +568,7 @@
     casora_fan: 'climate', casora_humidifier: 'climate', casora_vent: 'climate', casora_cover: 'covers',
     casora_lock: 'security', casora_alarm: 'security', casora_camera: 'security', casora_cameras: 'security',
     casora_doorbell: 'security', casora_frigate: 'security', casora_reolink_doorbell: 'security', casora_motion: 'security',
-    casora_media: 'media', casora_game: 'media',
+    casora_media: 'media', casora_game: 'media', casora_tv_remote: 'media',
   };
   const ROOM_GROUP_BY_DOMAIN = {
     light: 'lights',
@@ -1022,7 +1022,9 @@
         const cur = window._casoraChromeHost && window._casoraChromeHost();
         if (!pillHost.isConnected || (cur && cur !== pillHost) || document.querySelector('.hmn-dock button-card')) return;
         pillHost.style.removeProperty('visibility');
-        document.documentElement.style.setProperty('--casora-mhead-reserve', '52px');
+        // #309: the design sets 8px in casora-theme.js's :root rule with !important; a plain inline value lost
+        // to it, the head stayed at 8px and the capsule at the top covered the title and the weather.
+        document.documentElement.style.setProperty('--casora-mhead-reserve', '52px', 'important');
       }, 3000);
     }
 
@@ -1263,7 +1265,9 @@
 
     setConfig(config) {
       if (!config.filter_category && config.room) {
-        const slug = String(config.room).trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+        // #396: same key as window.casoraRoomKey (casora-core.js), which may not be there yet when the card is set up.
+        const slug = String(config.room).trim().toLowerCase()
+          .replace(/[\u0370-\u1dff\u3040-\ud7ff]/g, (c) => c.charCodeAt(0).toString(16)).replace(/[^a-z0-9]+/g, '');
         if (slug) config = { ...config, filter_category: 'room_' + slug };
       }
       if (!config.filter_category) throw new Error('casora-filter-overlay: filter_category or room required');

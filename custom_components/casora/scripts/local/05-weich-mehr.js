@@ -520,6 +520,11 @@
   // ── Energie ───────────────────────────────────────────────────────────────
   var COACH = 'sensor.casora_energie_coach';
   var E = window._casoraSoftEnergy = {};
+  // #331: the popup's own solar and battery sensors: they and their devices' other sensors are no consumers
+  // (_casoraAutoConsumers, sources).
+  E.autoSources = function (C) {
+    return [C.solar, C.battery, C.batt, C.charge, C.discharge].concat(C.pv || []).filter(function (id) { return typeof id === 'string' && id; });
+  };
   E.build = function (ctx) {
     var UI = window._casoraUI, states = ctx.states, v = ctx.variables || {};
     if (!UI || !UI.more) return null;
@@ -580,7 +585,7 @@
       var cand0 = { ids: [] };
       if (haCons) C.auto = { ha: true };
       else if (window._casoraAutoConsumers) {
-        C.auto = { exclude: sumIds.concat(C.solar, C.grid).filter(Boolean), area: null, max: 5 };
+        C.auto = { exclude: sumIds.concat(C.solar, C.grid).filter(Boolean), sources: E.autoSources(C), area: null, max: 5 };
         cand0 = window._casoraAutoConsumers(ctx.hass, states, C.auto);
       }
       // The battery rows show the charge level: its sensor is watched too.
@@ -591,6 +596,9 @@
       f.top = { card: secCard(sumIds.concat(extra0.ids.slice(0, 60)), call('_casoraSoftEnergy', 'parts', C), states) };
     }
     else if (typeof fl.top === 'string' && fl.top) f.top = UI.label('Verbraucher') + fl.top;
+    // #331: sensors chosen in the Studio next to the tile's own power sensor are its consumer list (the template's
+    // rows, fl.top, the ones drawing power). While none of them draws, nothing else is listed in their place.
+    else if (ctx.powerId && Array.isArray(v.power_entities) && v.power_entities.some(Boolean)) { /* the chosen list stands */ }
     else if (haCons) {
       C.auto = { ha: true };
       f.top = { card: secCard([C.home].concat(haIds), call('_casoraSoftEnergy', 'auto', C), states) };
@@ -599,7 +607,7 @@
       // Popup of a room (sensor with an area, not a house sensor): only that area, and there every consumer,
       // also at 0 W (#79: the list must not depend on what the others draw); the house keeps its top 5.
       C.auto = { exclude: [C.home, C.solar, C.grid, C.charge, C.discharge, C.output, C.export, C.loadTarget]
-        .concat(C.pv).filter(Boolean), area: area, max: area ? 99 : 5 };
+        .concat(C.pv).filter(Boolean), sources: E.autoSources(C), area: area, max: area ? 99 : 5 };
       if (area) C.auto.zero = true;
       var cand = window._casoraAutoConsumers(ctx.hass, states, C.auto);
       if (cand.ids.length) autoTop = f.top = { card: secCard([C.home].concat(cand.ids.slice(0, 60)), call('_casoraSoftEnergy', 'auto', C), states) };
@@ -636,7 +644,8 @@
        right the consumption and the consumers. No „Mehr“ (controls, coach, details of the solar bank). */
     if (UI.v3 && UI.v3() && UI.stage && ctx.only !== 'top') {
       E._ctx3 = { variables: v, inner: inner, metricCard: ctx.metricCard || null };
-      var C3 = Object.assign({}, C, fs ? { fs: fs } : {});
+      // pages: the flow's circles may open the quick choice's pages (E.flowTaps).
+      var C3 = Object.assign({}, C, fs ? { fs: fs, pages: true } : {});
       var w3 = [C.home, C.grid, C.costToday, C.today].concat(sumIds, fs ? E.flowSources.ids(fs) : [], C.room ? E.houseIds(ctx.hass) : []);
       var f3 = { stage: { card: secCard(w3, 'return window._casoraSoftEnergy ? window._casoraSoftEnergy.stage3(' + JSON.stringify(C3) + ', states, hass, this) : "";', states) } };
       // Status line in words (lifted into the head), never the stage's watts (richtlinien §3).
@@ -834,7 +843,19 @@
   };
   E.stage3 = function (C, states, hass, self) {
     var UI = window._casoraUI;
-    var b = v3Bits(C, states), w = b.p == null ? null : (Math.abs(b.p) < 20 && b.p < 0 ? 0 : Math.abs(b.p));
+    var b = v3Bits(C, states);
+    // The house sensor without a value while the flow under the number still knows the house (#308: a sensor that is
+    // unavailable now and then): the number of the flow's house circle and of the quick tile, not a dash beside them.
+    // Only while that number is known: with a grid it needs the grid's value, without one (an island) a solar or
+    // battery sensor with a value. A sensor of HA's energy settings without a value counts as 0 W in the flow (a
+    // sleeping inverter, #44), so with every sensor gone the flow's house is „0 W“: the number stays a dash then.
+    var F0 = C.fs, flowLive0 = !!F0 && (F0.solar || []).concat(F0.batHa || [], F0.gridHa || [], [F0.chg, F0.dis, F0.batTile, F0.grid, F0.exp])
+      .some(function (id) { return id && watt(states, id) != null; });
+    if (b.p == null && flowLive0) {
+      var v0 = E.flowValues(F0, states);
+      if (!(F0.has && F0.has.grid) || v0.imp != null || v0.exp != null) b.p = E.flowE1Model(v0).nodes.home.w;
+    }
+    var w = b.p == null ? null : (Math.abs(b.p) < 20 && b.p < 0 ? 0 : Math.abs(b.p));
     var txt = w == null ? '—' : fW(w, hass), cut = txt.lastIndexOf(' ');
     var num0 = cut > 0 ? txt.slice(0, cut) : txt, unit0 = cut > 0 ? txt.slice(cut + 1) : '';
     // The ring: the room's share of the house (E.houseShare), else its power against its usual range (E.roomScale; while
@@ -852,9 +873,16 @@
     // The stage's HTML stays while the popup is open; only a switch between ring and plate (the house's value comes or
     // goes) or the sensor going offline draws it anew. The dial's SVG carries a new filter id on every build, so its
     // HTML is kept as built (else the chart under the wheel was mounted again on every state, r569).
-    var na = C.home && states[C.home] && states[C.home].state === 'unavailable' ? 'na' : null;
+    // With a flow that still has a value the stage is not inert (#308): its circles are sensors of their own and open
+    // their pages, an unavailable house sensor dimmed them all and took their taps (.hui-stage.na). Inert only when
+    // the flow's sensors are gone as well.
+    var na = !flowLive0 && C.home && states[C.home] && states[C.home].state === 'unavailable' ? 'na' : null;
     var mode = (sh ? 'ring' : 'plate') + '|' + na;
-    if (self && self._e3 && self._e3.m !== mode) self._e3 = null;
+    if (self && self._e3 && self._e3.m !== mode) {
+      self._e3 = null;
+      // The stage is drawn anew: the flow in it too, with the values of now (its kept HTML has those of its first build).
+      if (C.fs && window._casoraFlowMemo) window._casoraFlowMemo.delete(self);
+    }
     var memo = self ? (self._e3 || (self._e3 = { n: num0, u: unit0, l: line0, m: mode, sh: sh })) : { n: num0, u: unit0, l: line0, m: mode, sh: sh };
     if (self) setTimeout(function () {
       var r = self.shadowRoot, n = r && r.querySelector('.hui-st-n'), u = r && r.querySelector('.hui-st-u');
@@ -911,6 +939,7 @@
     // Two columns (stage, list): as wide as the energy popup, its sheet styles kept.
     var prev = window.casoraPopup.current;
     if (card) window.casoraPopup.sub({ title: TITLE[focus] || 'Energie', eyebrow: T('Energie'), content: card, popup_styles: prev && prev.popup_styles,
+      head_entity: card._casoraHead || undefined,
       style: card && card._casoraNarrow ? '--popup-min-width: min(552px, calc(100vw - 16px)); --popup-max-width: min(552px, calc(100vw - 16px));'
         : '--popup-min-width: min(900px, calc(100vw - 16px)); --popup-max-width: min(900px, calc(100vw - 16px));' });
   };
@@ -1128,6 +1157,12 @@
     else if (window.casoraEnergyBatterySoc) {
       [F.batHa && F.batHa[0], F.batTile, F.chg, F.dis].some(function (id) { return id && (F.soc = window.casoraEnergyBatterySoc(hass, id) || null); });
     }
+    // #308: several batteries in HA's energy settings: one level for all of them (casoraEnergySocMix), not the first's.
+    if (!has(C.soc) && F.batHa && F.batHa.length > 1 && window.casoraEnergyUnits) {
+      var socs = window.casoraEnergyUnits(hass, 'battery').filter(function (u) { return F.batHa.indexOf(u.power) > -1 && u.soc; })
+        .map(function (u) { return { id: u.soc, capacity: u.capacity }; });
+      if (socs.length) { F.socs = socs; delete F.soc; }
+    }
     var bat = !!(F.chg || F.dis || F.batTile || F.batHa || F.soc), grid = !!(F.grid || F.exp || F.gridHa);
     if (!F.solar && !bat) return null;
     if (has(C.home)) F.home = C.home; else if (C.sum) F.sum = C.sum;
@@ -1141,8 +1176,17 @@
     var out = [];
     ['solar', 'batHa', 'gridHa'].forEach(function (k) { (F[k] || []).forEach(function (id) { out.push(id); }); });
     ['chg', 'dis', 'batTile', 'grid', 'exp', 'soc', 'home', 'co2'].forEach(function (k) { if (F[k]) out.push(F[k]); });
+    (F.socs || []).forEach(function (x) { out.push(x.id); });
     if (F.sum && window._casoraPowerIds) out = out.concat(window._casoraPowerIds(F.sum));
     return out;
+  };
+  // The flow's charge level: its one sensor, or for several batteries their combined level (#308).
+  E.flowSoc = function (F, states) {
+    if (!F) return null;
+    if (F.socs && window.casoraEnergySocMix) {
+      return window.casoraEnergySocMix(F.socs.map(function (x) { return { soc: num(states, x.id), capacity: x.capacity }; }));
+    }
+    return num(states, F.soc);
   };
   // Values in watts from the sensors (E.flowSources); null where nothing is known.
   E.flowValues = function (F, states) {
@@ -1181,7 +1225,7 @@
     v.gridOff = gIds.length > 0 && v.imp == null && v.exp == null
       && gIds.every(function (id) { return ['unavailable', 'unknown', ''].indexOf(String(states[id].state || '').toLowerCase()) > -1; });
     v.lade = !!(F.chg || F.dis || F.batTile || F.batHa);
-    v.soc = num(states, F.soc);
+    v.soc = E.flowSoc(F, states);
     if (F.home) v.home = watt(states, F.home);
     else if (F.sum && window._casoraPowerSum) { var R = window._casoraPowerSum(F.sum, states); v.home = isFinite(R.sum) ? R.sum : null; }
     var fossil = num(states, F.co2);
@@ -1329,7 +1373,10 @@
   };
   var DOT = 6;
   var e1DotName = function (tag, k, i) { return 'casora-flow-dot-' + tag + '-' + k + '-' + i; };
-  // translate() in percent of the dot's own size, so the dots scale with the stage like the lines do.
+  // The dots scale with the stage like the lines do: translate() in cqw, the stage's width (it is a size container).
+  // Before it the same way in percent of the dot's own size, for a browser without container units. Percent alone
+  // put the dots beside the lines on narrow iPhones (#308): WebKit takes the percent of the dot's box snapped to
+  // device pixels, and a 5.74 px dot snapped to 6 or 5.5 px is 4 % off, 6 px in the middle of the stage.
   // Plain CSS without &, <, >, quotes: it passes esc() unchanged (a <style> is raw text).
   var e1Css = function (P, keys, tag) {
     var n = function (v) { return String(Math.round(v * 100) / 100); };
@@ -1341,19 +1388,31 @@
       E.flowE1Dots(P[k]).dots.forEach(function (fr, i) {
         var fade = fr.some(function (f) { return !f.o; });
         css += '@keyframes ' + e1DotName(tag, k, i) + '{' + fr.map(function (f) {
-          return n(f.p * 100) + '%{transform:translate(' + n(f.x / DOT * 100) + '%,' + n(f.y / DOT * 100) + '%);' + (fade ? 'opacity:' + f.o + ';' : '') + '}';
+          return n(f.p * 100) + '%{transform:translate(' + n(f.x / DOT * 100) + '%,' + n(f.y / DOT * 100) + '%);'
+            + 'transform:translate(' + n(f.x / E1.W * 100) + 'cqw,' + n(f.y / E1.W * 100) + 'cqw);' + (fade ? 'opacity:' + f.o + ';' : '') + '}';
         }).join('') + '}';
       });
     });
     return css;
   };
-  var e1Html = function (F, m, FK) {
+  // What a circle opens: its sensor's page ({ mi }), or – #308 follow-up – with several solar sources or batteries the
+  // page of the quick-choice tile under the flow ({ page }), not the first one's sensor. pages: the popup has those
+  // pages (popup v3, E.quick3); without them the first sensor as before.
+  E.flowTaps = function (F, pages) {
+    var first = function (ids) { return Array.isArray(ids) ? ids[0] : ids; };
+    var mi = { grid: first(F.gridHa) || F.grid || F.exp, solar: first(F.solar), battery: F.soc || F.batTile || first(F.batHa) || F.chg || F.dis,
+      home: F.home, co2: F.co2 };
+    var out = {};
+    Object.keys(mi).forEach(function (k) { if (mi[k]) out[k] = { mi: mi[k] }; });
+    if (pages && F.solar && F.solar.length > 1) out.solar = { page: 'energy-focus|solar' };
+    if (pages && F.batHa && F.batHa.length > 1) out.battery = { page: 'energy-focus|battery' };
+    return out;
+  };
+  var e1Html = function (F, m, FK, C) {
     var INK = 'var(--casora-popup-tiles-text-primary, #3A322B)', INK2 = 'var(--casora-popup-tiles-text-secondary, rgba(58,50,43,.62))';
     var FILL = 'var(--casora-popup-row-fill, #FEFCF7)';
     var g = E.flowE1Geo(m.top, m.bottom), P = E.flowE1Paths(g), c = E1;
-    var first = function (ids) { return Array.isArray(ids) ? ids[0] : ids; };
-    var miOf = { grid: first(F.gridHa) || F.grid || F.exp, solar: first(F.solar), battery: F.soc || F.batTile || first(F.batHa) || F.chg || F.dis,
-      home: F.home, co2: F.co2 };
+    var tap = E.flowTaps(F, C && C.pages);
     var svg = '<svg viewBox="0 0 ' + esc(c.W) + ' ' + esc(g.H) + '" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;" aria-hidden="true">';
     var dotKeys = [], dotsHtml = '', tag = (m.top ? 't' : 'n') + (m.bottom ? 'b' : 'n');
     Object.keys(m.edges).forEach(function (k) {
@@ -1380,10 +1439,10 @@
           + ['solar', 'battery', 'grid'].map(function (s) {
             return '<circle data-e1-ring="' + esc(s) + '" cx="38" cy="38" r="37" fill="none" stroke="' + esc(E1_COL[s]) + '" stroke-width="3" pathLength="100" stroke-dasharray="0 100" style="display:none;"></circle>';
           }).join('') + '</svg>';
-      return '<div data-e1-node="' + esc(k) + '"' + (miOf[k] ? ' data-casora-mi="' + esc(miOf[k]) + '"' : '') + ' style="position:absolute;left:' + esc(x.toFixed(3)) + '%;top:' + esc(y.toFixed(3)) + '%;'
+      return '<div data-e1-node="' + esc(k) + '"' + (tap[k] ? ' data-casora-' + (tap[k].page ? 'page' : 'mi') + '="' + esc(tap[k].page || tap[k].mi) + '"' : '') + ' style="position:absolute;left:' + esc(x.toFixed(3)) + '%;top:' + esc(y.toFixed(3)) + '%;'
         + 'width:' + esc(rr * 2) + 'px;height:' + esc(rr * 2) + 'px;margin:-' + esc(rr) + 'px 0 0 -' + esc(rr) + 'px;box-sizing:border-box;border-radius:50%;'
         + 'background:' + FILL + ';' + (k === 'home' ? '' : 'border:2px solid ' + esc(E1_COL[k]) + ';')
-        + 'cursor:' + (miOf[k] ? 'pointer' : 'default') + ';">'
+        + 'cursor:' + (tap[k] ? 'pointer' : 'default') + ';">'
         + ringSvg
         // Fixed places inside the circle (icon, value, battery's watts), so nothing moves when a value changes.
         + '<ha-icon icon="' + esc(E1_ICON[k]) + '" style="position:absolute;left:50%;top:' + esc(lay[0]) + 'px;margin-left:-' + esc(lay[3] / 2) + 'px;'
@@ -1403,7 +1462,7 @@
       + 'border-radius:var(--casora-popup-row-radius, 24px);padding:18px 20px 20px;box-shadow:var(--casora-popup-plate-shadow, none);'
       + 'font-family:var(--primary-font-family, Inter, system-ui);color:' + INK + ';text-align:left;">'
       + (e1Lbl ? '' : '<div style="font-size:var(--casora-h15-fs,17px);font-weight:var(--casora-h15-fw,700);letter-spacing:var(--casora-h15-ls,-0.01em);text-transform:var(--casora-h15-tt,none);color:var(--casora-h15-c, var(--casora-popup-tiles-text-primary, var(--primary-text-color)));">Energiefluss</div>')
-      + '<div data-e1-stage style="position:relative;width:100%;max-width:' + esc(c.W) + 'px;aspect-ratio:' + esc(c.W) + ' / ' + esc(g.H) + ';margin:' + (e1Lbl ? 0 : 14) + 'px auto 0;">'
+      + '<div data-e1-stage style="position:relative;container-type:inline-size;width:100%;max-width:' + esc(c.W) + 'px;aspect-ratio:' + esc(c.W) + ' / ' + esc(g.H) + ';margin:' + (e1Lbl ? 0 : 14) + 'px auto 0;">'
       + svg + nodesHtml + '</div><style>' + esc(e1Css(P, dotKeys, tag)) + '</style></div>';
   };
   // Writes the model into the existing nodes; text only when it really changes (the translation swaps it afterwards).
@@ -1457,7 +1516,7 @@
   };
   E.flowE1 = function (C, states, hass, self) {
     var F = C.fs, m = E.flowE1Model(E.flowValues(F, states));
-    return flowLive(C, self, function (FK) { return e1Html(F, m, FK); }, function (el) { e1Apply(el, m, hass); });
+    return flowLive(C, self, function (FK) { return e1Html(F, m, FK, C); }, function (el) { e1Apply(el, m, hass); });
   };
 
   // Area for the automatic consumers: the room of the popup (room_name = area name) or the area
@@ -1577,7 +1636,7 @@
         bits.push(Math.round(aut * 100) + ' % aus Solar und Akku');
       }
       // #91: the battery's charge level, like HA's energy dashboard (the flow's SoC sensor, also when found automatically).
-      var socH = fsrc && fsrc.soc ? num(states, fsrc.soc) : null;
+      var socH = fsrc && (fsrc.soc || fsrc.socs) ? E.flowSoc(fsrc, states) : null;
       if (socH != null) bits.push('Akku ' + Math.round(socH) + ' %');
       var cost = money(num(states, C.costToday), C.cur, hass);
       var kwh = usageToday(states, C.today, hass);

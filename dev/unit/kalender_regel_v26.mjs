@@ -1,4 +1,4 @@
-// @deckt: custom_components/casora/scripts/local/00-finder.js#casoraCalendars,isWasteCalendar,casoraHomeNext custom_components/casora/scripts/local/06-kalender.js#cals custom_components/casora/scripts/local/46-screensaver.js#calendars
+// @deckt: custom_components/casora/scripts/local/00-finder.js#casoraCalendars,isWasteCalendar,casoraWasteSource,casoraHomeNext custom_components/casora/scripts/local/06-kalender.js#cals custom_components/casora/scripts/local/46-screensaver.js#calendars
 // V26: one rule for which calendars count, the same on the calendar tile, the line under the greeting and the
 // screensaver (window.casoraCalendars, 00-finder.js). Before, each chose on its own: a visible Workday calendar was on
 // the tile but not under the greeting, the waste calendar was in the screensaver but not under the greeting.
@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { finderSrc } from './lib/calendars_block.mjs';
+import { timeSource } from './lib/core_clock.mjs';
 
 const read = (p) => fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const now = new Date(2026, 10, 9, 10, 0, 0);
@@ -38,6 +39,7 @@ const box = { window: win, document: doc, console, Intl, Date, Math, parseFloat,
   customElements: { define() {}, get: () => null, whenDefined: () => new Promise(() => {}) }, MutationObserver: class { observe() {} } };
 vm.createContext(box);
 win.document = doc;
+vm.runInContext(timeSource, box);
 vm.runInContext(finderSrc, box);
 // The dashboard loads the shared rule (06a) before the calendar module; K.next ranks through it.
 vm.runInContext(read('custom_components/casora/scripts/local/06a-kalender-filter.js'), box);

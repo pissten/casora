@@ -40,6 +40,9 @@
     + ".casora-pctl>.scpick{gap:0;margin-right:0;flex:0 0 auto}"
     + ".casora-pctl>.scpick .scval{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}"
     + ".casora-pctl>.scpick .swatch{width:16px;height:16px;flex-basis:16px}"
+    // Own bin types: the icon button has a field's ground, so the bin on it does not read as a second delete button.
+    + ".casora-pctl>.scpick.casora-binicon{width:44px;padding:0;justify-content:center;border-radius:var(--r-m);height:var(--k-h, 38px);background:var(--field)}"
+    + ".frow .casora-pwarn{flex:0 0 100%;font-size:var(--t-foot);color:var(--casora-popup-ui-warn, #FF9F0A)}"
     + ".casora-tog{display:flex;align-items:center;gap:6px;font-size:var(--t-foot);opacity:.85;white-space:nowrap}"
     // Switches instead of browser checkboxes – as everywhere else in the Studio.
     + ".casora-tog{gap:8px}"
@@ -70,6 +73,8 @@
   const clone = (x) => JSON.parse(JSON.stringify(x || {}));
   // New calendars: Casora blue as in the color menu (formerly fixed #0A84FF, which stays readable).
   const CAL_DEFAULT = "var(--casora-color-blue, #0088FF)";
+  const BIN_ICON = "mdi:trash-can-outline";
+  const BIN_DEFAULT = "var(--casora-color-orange, #FF9230)";
   const ICONS = ["", "tv", "apple_tv", "homepod", "playstation", "speaker"];
   // #202: room types of the room climate (keys of casoraComfortTable, 01-basis.js) and its fields.
   const TYPE_LABELS = { wohnen: "Living", schlafen: "Sleeping", bad: "Bath", kueche: "Kitchen", nebenraum: "Hallway and utility",
@@ -87,6 +92,7 @@
     w.duty_months = Array.isArray(w.duty_months) ? w.duty_months : [];
     s.calendars = Array.isArray(s.calendars) ? s.calendars : [];
     s.calendar_options = s.calendar_options && typeof s.calendar_options === "object" ? s.calendar_options : {};
+    s.bin_types = s.bin_types && typeof s.bin_types === "object" ? s.bin_types : {};
     const n = s.notify = s.notify || {};
     n.zone_phrases = n.zone_phrases || {};
     n.battery_exclude = Array.isArray(n.battery_exclude) ? n.battery_exclude : [];
@@ -112,6 +118,9 @@
     const c = s.climate = s.climate && typeof s.climate === "object" ? s.climate : {};
     c.rooms = c.rooms && typeof c.rooms === "object" ? c.rooms : {};
     c.types = c.types && typeof c.types === "object" ? c.types : {};
+    // Warnings and pollen banner (55-alerts.js): banner false = off, pollen = picked types.
+    const al = s.alerts = s.alerts && typeof s.alerts === "object" ? s.alerts : {};
+    al.pollen = Array.isArray(al.pollen) ? al.pollen : [];
     return s;
   }
 
@@ -123,6 +132,8 @@
       Object.keys(x).forEach((k) => {
         if (k === "") return;
         const v = prune(x[k]);
+        // Own bin types: an entry without a word is dropped from what is stored, not from the draft.
+        if (k === "bin_types" && v && Array.isArray(v.list)) v.list = v.list.filter((e) => e && e.words && e.words.length);
         if (v !== undefined) out[k] = v;
       });
       return Object.keys(out).length ? out : undefined;
@@ -350,6 +361,29 @@
         addRow(g, "Add bin", () => { S.waste.sensors[""] = ""; });
         row(g, "Waste calendar", [ent(S.waste.calendar, ["calendar"], (v) => { S.waste.calendar = v; })],
           "More dates in the popup");
+        // Own bin types: only the user's entries; the list starts empty. Entries without a word are dropped on save.
+        const bins = Array.isArray(S.bin_types.list) ? S.bin_types.list : [];
+        // The label sits on the first entry row; with no entries, a bare label row gives the Add button below one.
+        if (!bins.length) row(g, "Bin types", []);
+        bins.forEach((e, i) => {
+          const icon = document.createElement("button");
+          icon.type = "button";
+          icon.className = "scpick casora-binicon";
+          icon.setAttribute("data-no-i18n", "");
+          const ic = document.createElement("ha-icon");
+          ic.setAttribute("icon", e.icon || BIN_ICON);
+          icon.appendChild(ic);
+          icon.setAttribute("aria-label", tr("Icon") + ": " + (e.icon || BIN_ICON));
+          icon.onclick = async () => self._iconSheet(null, (await self._mdiList()) || [], { title: "Icon",
+            current: e.icon || "", onPick: (n) => { e.icon = n; render(); } });
+          row(g, i ? "" : "Bin types", [
+            txt((e.words || []).join(", "), "Words, comma-separated", (v) => {
+              e.words = v.split(",").map((w) => w.trim()).filter(Boolean); }, true),
+            colorPick(e.color || BIN_DEFAULT, (v) => { e.color = v; }), icon,
+            del(() => { bins.splice(i, 1); }),
+          ]).classList.add("casora-calrow");
+        });
+        addRow(g, "Add", () => { (S.bin_types.list = bins).push({ words: [], color: BIN_DEFAULT }); });
         // Month calendar in the waste popup (03.10.2026), on by default since 20.10.2026; only "off" is stored (false).
         const calSw = self._flowRow(g, { title: "Calendar in the waste popup", sub: "Month with the pickup days in the bin colors" });
         if (typeof self._boolSwitch === "function") {
@@ -386,6 +420,54 @@
             (v) => { S.waste.duty_entity = v; render(); })], "Instead of fixed months");
           // No "Reminder automation" row: the popup's "Push the evening before" switch is gone (popup v3 is clean).
         }, ["Advanced", "Advanced"]);
+      }
+
+      if (want("alerts")) {
+        // Warnings and pollen banner (owner, 08.12.2026; scripts/local/55-alerts.js): on unless switched off (only
+        // „off“ is stored), pollen only for the types picked here, none picked = no pollen.
+        const AL = window.casoraAlerts;
+        if (!AL) {
+          // The module lives with the dashboards: load it (and the dashboard words for the pollen names) once.
+          if (!self._casoraAlertsLoad) {
+            const imp = window.casoraImportScript || ((p) => import("/casora_scripts/" + p));
+            self._casoraAlertsLoad = Promise.all([window.casoraTr ? null : imp("casora-i18n.js").catch(() => {})])
+              .then(() => imp("local/55-alerts.js")).then(() => render(), () => { self._casoraAlertsLoad = null; });
+          }
+        }
+        const found = AL ? AL.pollenAll(hass) : [];
+        g = group("alerts", { header: "Warnings and pollen",
+          footer: found.length
+            ? "Official warnings come from DWD, NINA and GeoSphere Austria by themselves. Pollen shows from “moderate” up, only for the types picked here."
+            : "Official warnings come from DWD, NINA and GeoSphere Austria by themselves. For pollen, add DWD Pollenflug or Polleninformation from the Marketplace." });
+        const al = S.alerts;
+        const sw = self._flowRow(g, { title: "Banner on Home", sub: "One line under the greeting when a warning or pollen is due" });
+        if (typeof self._boolSwitch === "function") {
+          sw.row.appendChild(self._boolSwitch(al.banner !== false, true, (v) => {
+            if (v === false) al.banner = false; else delete al.banner;
+          }, tr("Banner on Home")));
+        }
+        const types = found.length ? found.map((p) => p.type) : (AL ? AL.POLLEN_DWD.slice() : []);
+        al.pollen.forEach((t) => { if (types.indexOf(t) < 0) types.push(t); });
+        const chips = document.createElement("div");
+        chips.className = "casora-chips";
+        const dt = window.casoraTr || ((x) => x);
+        types.forEach((t) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "casora-chip" + (al.pollen.includes(t) ? " on" : "");
+          b.textContent = dt((AL && AL.POLLEN[t]) || t);
+          b.setAttribute("data-no-i18n", "");
+          b.setAttribute("aria-pressed", al.pollen.includes(t) ? "true" : "false");
+          b.onclick = () => {
+            const i = al.pollen.indexOf(t);
+            if (i >= 0) al.pollen.splice(i, 1); else al.pollen.push(t);
+            b.classList.toggle("on", i < 0);
+            b.setAttribute("aria-pressed", i < 0 ? "true" : "false");
+            if (typeof self._csBar === "function") self._csBar();
+          };
+          chips.appendChild(b);
+        });
+        if (types.length) row(g, "Pollen", [chips], "Types that matter to you");
       }
 
       if (want("cameras")) {
@@ -459,8 +541,29 @@
       if (want("calendars")) {
         // Calendar
         const redrawCalendar = () => { if (self._rebuildPreview) self._rebuildPreview(); };
+        const calendarWarnings = [];
+        const refreshCalendarWarnings = () => calendarWarnings.forEach((refresh) => refresh());
+        const scanWasteCalendars = () => {
+          if (!window.casoraWasteScan || !S.calendars.length) return;
+          window.casoraWasteScan(hass, S.calendars.map((c) => c && c.entity)).then((did) => {
+            refreshCalendarWarnings();
+            if (did) redrawCalendar();
+          });
+        };
         g = group("calendars", { header: "Calendars",
           footer: "Without calendars here, the calendar tile, the greeting and the screensaver show all of them except holidays, working days and waste." });
+        const imp = window.casoraImportScript || ((p) => import("/casora_scripts/" + p));
+        if (!window.casoraWasteCalendar) {
+          if (!self._casoraWasteImport) {
+            self._casoraWasteImport = true;
+            imp("local/00-finder.js").then(() => {
+              self._casoraWasteImport = false;
+              refreshCalendarWarnings();
+              scanWasteCalendars();
+              redrawCalendar();
+            }, () => { self._casoraWasteImport = false; });
+          }
+        } else scanWasteCalendars();
         S.calendars.forEach((c, i) => {
           const col = colorPick(c.color || CAL_DEFAULT, (v) => { c.color = v; });
           const tog = document.createElement("label");
@@ -473,15 +576,28 @@
           tog.appendChild(cb);
           tog.appendChild(document.createTextNode("On tile"));
           // No row label: the group header (and on its own page the title) already says "Calendars".
-          row(g, "", [
-            ent(c.entity, ["calendar"], (v) => { c.entity = v; redrawCalendar(); }),
+          const calRow = row(g, "", [
+            ent(c.entity, ["calendar"], (v) => { c.entity = v; refreshWarning(); scanWasteCalendars(); redrawCalendar(); }),
             txt(c.name, "Name", (v) => { c.name = v; }, true), col, tog,
             del(() => { S.calendars.splice(i, 1); redrawCalendar(); }),
-          ], i ? undefined : "Calendar, name, color and whether it shows on the tile.").classList.add("casora-calrow");
+          ], i ? undefined : "Calendar, name, color and whether it shows on the tile.");
+          calRow.classList.add("casora-calrow");
+          const w = document.createElement("div");
+          w.className = "casora-pwarn";
+          w.textContent = "Abfallkalender: Die Begrüßungszeile lässt ihn aus.";
+          const refreshWarning = () => {
+            const show = c.entity && window.casoraWasteCalendar && window.casoraWasteCalendar(hass, c.entity, S.waste && S.waste.calendar);
+            if (show && w.parentElement !== calRow) calRow.appendChild(w);
+            else if (!show && w.parentElement === calRow) calRow.removeChild(w);
+          };
+          calendarWarnings.push(refreshWarning);
+          refreshWarning();
         });
         addRow(g, "Add calendar", () => { S.calendars.push({ entity: "", name: "", color: CAL_DEFAULT }); redrawCalendar(); });
         row(g, "Hide when the title contains", [txt(S.calendar_filter, "", (v) => { S.calendar_filter = v; redrawCalendar(); })],
           "Separate entries with commas. An entry is a word or a phrase and matches whole words only; capitals do not matter. The calendar popup still shows them.");
+        row(g, "Hide on screensavers when the title contains", [txt(S.calendar_filter_screensaver, "", (v) => { S.calendar_filter_screensaver = v; redrawCalendar(); })],
+          "Like above, but only on the screensavers. The Agenda tile, the greeting and the calendar popup still show them.");
         // Timed first: the Agenda tile ranks a timed event above a running all-day one. Off by default.
         swRow(g, "Agenda tile: timed events today first", !!S.calendar_options.timed_first, (on) => { S.calendar_options.timed_first = on; redrawCalendar(); },
           "Shows a timed event later today before an all-day event that is running.");

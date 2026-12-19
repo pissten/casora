@@ -35,6 +35,9 @@ assert.deepEqual(CB.popupVars({ entity: 'switch.qa_pumpe', tap: 'own_popup', pop
   { free_values: [], free_controls: false }, 'only the popup keys, empty strings dropped, false kept');
 assert.deepEqual(CB.popupVars(tplBadge), { free_values: ['sensor.qa_temp'], free_template: "{{ states('sun.sun') }}" }, 'template badge: its text for the status line');
 assert.deepEqual(CB.popupVars({ tap: 'own_popup', popup: ['x'] }), {}, 'a list is no popup');
+// Entities the Studio offers for the badge's popup reach casoraPopupExtras, with their own names (#402).
+assert.deepEqual(CB.popupVars({ entity: 'switch.qa_pumpe', tap: 'own_popup', popup: { popup_extra_entities: ['sensor.qa_temp'], popup_extra_names: { 'sensor.qa_temp': 'Innen' } } }),
+  { popup_extra_entities: ['sensor.qa_temp'], popup_extra_names: { 'sensor.qa_temp': 'Innen' } }, 'popup entities and their names pass');
 assert.equal(CB.tap(devBadge, 'room'), null, 'own popup: the template supplies the action');
 assert.equal(CB.tap(devBadge, 'phone'), null, 'same on the phone');
 assert.equal(CB.popupTitle(devBadge, states['switch.qa_pumpe']), 'Pumpe');
@@ -171,7 +174,7 @@ const render = () => {
 };
 let r = render();
 const tapCombo = p.combos.find((c) => c.opts && c.opts.labels && c.opts.labels.own_popup);
-assert.deepEqual(tapCombo.options, ['none', 'popup', 'own_popup', 'navigate']);
+assert.deepEqual(tapCombo.options, ['none', 'popup', 'own_popup', 'tile_popup', 'navigate']);
 assert.equal(tapCombo.opts.labels.own_popup, 'Own popup');
 assert.equal(tapCombo.value, 'own_popup');
 for (const l of ['Own popup', 'Values', 'History (24 h)', 'Controls', 'Own cards in popup']) assert.ok(r.labels.includes(l), 'row ' + l + ': ' + r.labels.join(','));
@@ -209,7 +212,7 @@ assert.equal(room.variables.custom_badges[0].popup.free_value_labels, undefined,
 // Template badge: own popup offered, no controls; another tap keeps the settings but shows no popup fields.
 room.variables.custom_badges = [{ name: 'Sonne', template: 'x', tap: 'own_popup' }];
 r = render();
-assert.deepEqual(p.combos.find((c) => c.opts && c.opts.labels && c.opts.labels.own_popup).options, ['none', 'own_popup', 'navigate']);
+assert.deepEqual(p.combos.find((c) => c.opts && c.opts.labels && c.opts.labels.own_popup).options, ['none', 'own_popup', 'tile_popup', 'navigate']);
 assert.ok(r.labels.includes('Values') && !r.labels.includes('Controls'), 'template badge: no controls');
 room.variables.custom_badges = [{ name: 'Pumpe', entity: 'switch.qa_pumpe', tap: 'popup', popup: { free_values: ['sensor.qa_temp'] } }];
 r = render();

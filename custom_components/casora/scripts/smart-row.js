@@ -371,7 +371,8 @@ function slimDeferIndices(cards, nav, tr) {
   if (!cards.some((c) => c && c.type === 'custom:casora-filter-overlay')) return out;
   const t = tr || ((x) => x);
   const names = new Set(['Szenen', 'Scenes', t('Szenen')]);
-  (nav.rooms || []).forEach((r) => { if (r && r.name) names.add(r.name); });
+  // #410: with the rooms on Home (home_rooms) only the scenes wait.
+  if (nav.home_rooms !== true) (nav.rooms || []).forEach((r) => { if (r && r.name) names.add(r.name); });
   let hiding = false;
   cards.forEach((c, i) => {
     const tl = tplList(c);
@@ -576,6 +577,27 @@ class CasoraSmartRow extends HTMLElement {
       if (box) { this._casoraRoBox = true; this._casoraRo.observe(box); }
     }
     setTimeout(() => this._casoraEdges(), 1000);
+  }
+
+  // The tiles slide in from the right (casoraFadeInRight in the tile template): while they move, the last
+  // one reaches past the row and scrollWidth grows. animationend does not leave the tile's shadow root, so
+  // the row would keep the dots and fade it measured mid-slide (r9531). Measure again once they have landed.
+  _casoraEdgesAfterEntrance() {
+    requestAnimationFrame(() => {
+      const done = [];
+      for (const w of this._wrappers) {
+        const root = w.firstElementChild && w.firstElementChild.shadowRoot;
+        if (!root) continue;
+        for (const el of root.querySelectorAll('ha-card')) {
+          for (const a of (el.getAnimations ? el.getAnimations() : [])) {
+            const t = a.effect && a.effect.getTiming ? a.effect.getTiming() : null;
+            if (t && t.iterations === Infinity) continue;
+            done.push(a.finished.catch(() => {}));
+          }
+        }
+      }
+      Promise.all(done).then(() => { if (this.isConnected) this._casoraEdges(); });
+    });
   }
 
   _casoraRowMode() {
@@ -871,6 +893,7 @@ class CasoraSmartRow extends HTMLElement {
           this._updateWrapperVisibility();
           this._updateSort();
           this._autoSize();
+          this._applyCap();
         }, UNWATCHED_MS);
       }
       return;
@@ -882,6 +905,7 @@ class CasoraSmartRow extends HTMLElement {
         this._updateWrapperVisibility();
         this._updateSort();
         this._autoSize();
+        this._applyCap();
       });
     }
     // A tile can turn inactive a beat after this frame (its card re-renders later, or reads
@@ -1683,6 +1707,7 @@ class CasoraSmartRow extends HTMLElement {
 
       if (!!window._casoraFromBg) {
         this._wrappers.forEach(w => w.style.removeProperty('--casora-init-play'));
+        this._casoraEdgesAfterEntrance();
         this._initialized = true;
         this._updateWrapperVisibility();
         return;
@@ -1690,6 +1715,7 @@ class CasoraSmartRow extends HTMLElement {
 
       const release = () => {
         this._wrappers.forEach(w => w.style.removeProperty('--casora-init-play'));
+        this._casoraEdgesAfterEntrance();
         setTimeout(() => {
           this._initialized = true;
           // Nur ein hass-Update löst sonst einen Durchgang aus: eine von Anfang an aktive
@@ -1791,6 +1817,22 @@ class CasoraSmartRow extends HTMLElement {
   // variables.size = 'auto': groß, solange casoraAutoLarge es sagt (casora-core.js). Höchstens
   // AUTO_MAX Kacheln werden so gleichzeitig groß (Rang, dann Reihenfolge); immer große (Kamera,
   // Karussell) zählen nicht mit. Nur am Handy – Desktop und Tablet kennen keine Handy-Größe.
+  // #410: a room's row on the phone's Home with the rooms instead of the favourites (04-navigation.js _slimHome sets
+  // _homeCap) shows its first HOME_CAP tiles in the row's order (active ones first); the room page shows them all.
+  _applyCap() {
+    const cap = this._homeCap || 0, ws = this._wrappers || [];
+    if (!this.shadowRoot || !ws.length) return;
+    if (cap && !this.shadowRoot.getElementById('casora-cap-css')) {
+      const st = document.createElement('style'); st.id = 'casora-cap-css';
+      st.textContent = '.card-wrapper[data-cap]{display:none !important;}';
+      this.shadowRoot.appendChild(st);
+    }
+    const shown = ws.map((w, i) => ({ w, o: w.style.order !== '' ? Number(w.style.order) : i }))
+      .filter((x) => x.w.dataset.off !== '1' && x.w.style.display !== 'none').sort((a, b) => a.o - b.o);
+    const keep = new Set(cap ? shown.slice(0, cap).map((x) => x.w) : ws);
+    ws.forEach((w) => { if (keep.has(w)) { if (w.hasAttribute('data-cap')) w.removeAttribute('data-cap'); } else if (!w.hasAttribute('data-cap')) w.setAttribute('data-cap', ''); });
+  }
+
   _autoSize() {
     if (!this._scrollMode || !this._sortEnabled || !this._wrappers.length || !window.casoraAutoLarge) return;
     const AUTO_MAX = 2;
@@ -1958,6 +2000,7 @@ class CasoraSmartRow extends HTMLElement {
     // Order + scroll: a live re-sort keeps the visible tile, the load phase goes back to the start (desktop).
     const place = () => {
       newOrder.forEach((origIdx, pos) => { this._wrappers[origIdx].style.order = pos; });
+      this._applyCap();
       if (keep) { this._keepAnchor(anchor); return; }
       if (isDesktop()) this.scrollTo({ left: 0, behavior: 'instant' });
       this._casoraSnapBack();
@@ -2018,15 +2061,18 @@ class CasoraSmartRow extends HTMLElement {
   _css() {
     return `
       :host {
-        --hsr-rail: var(--casora-entity-left-inset-current, var(--casora-entity-left-inset-desktop, var(--casora-rail-left, var(--page-gutter, 8vw))));
+        /* Text size: the row grows with --casora-tz, at most 115 % (more overlaps the chips); rail and insets keep their screen size. */
+        --hsr-z: min(var(--casora-tz, 1), 1.15);
+        --hsr-rail: calc(var(--casora-entity-left-inset-current, var(--casora-entity-left-inset-desktop, var(--casora-rail-left, var(--page-gutter, 8vw)))) / var(--hsr-z));
+        zoom: var(--hsr-z);
         display: block;
         position: absolute;
         z-index: 3;
         /* Rail lives in the container's padding, so cards leave at the display
            edge instead of clipping on a line mid-screen. */
         inset: auto
-          var(--casora-entity-right-inset-current, var(--casora-entity-right-inset-desktop, var(--casora-rail-left, var(--page-gutter, 8vw))))
-          var(--casora-entity-bottom-current, var(--casora-entity-bottom-desktop, 0px))
+          calc(var(--casora-entity-right-inset-current, var(--casora-entity-right-inset-desktop, var(--casora-rail-left, var(--page-gutter, 8vw)))) / var(--hsr-z))
+          calc(var(--casora-entity-bottom-current, var(--casora-entity-bottom-desktop, 0px)) / var(--hsr-z))
           0;
         scroll-padding-left: var(--hsr-rail);
         box-sizing: border-box;

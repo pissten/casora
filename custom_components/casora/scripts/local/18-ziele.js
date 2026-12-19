@@ -33,11 +33,15 @@
     if (h < 48) return h + ' Std.' + (r ? ' ' + r + ' Min.' : '');
     return Math.round(h / 24) + ' Tage';
   };
-  var when = function (ms, now) {
-    var dd = Math.round((dayStart(now || Date.now()) - dayStart(ms)) / 86400000);
-    if (dd <= 0) return hm(ms);
-    if (dd === 1) return T('Gestern') + ' ' + hm(ms);
-    return new Date(ms).toLocaleDateString(loc(), { weekday: 'short' }).replace(/\.$/, '') + ' ' + hm(ms);
+  // „14:42“ today, „Gestern 14:42“, else „Mo 14:42“. zoned: in the Display zone (casora-time.js, the "seit" texts);
+  // else the device's, as the charts' hours and days are. h is casora-time.js's hass argument: undefined reads the root
+  // hass (the Display zone), null means no hass (the device's zone).
+  var when = function (ms, now, zoned) {
+    var h = zoned ? undefined : null, w = window.casoraWall(ms, h), t = two(w.hour) + ':' + two(w.minute);
+    now = now || Date.now();
+    if (ms >= window.casoraDayStart(now, h)) return t;
+    if (ms >= window.casoraDayStart(now, h, -1)) return T('Gestern') + ' ' + t;
+    return new Date(ms).toLocaleDateString(loc(), { weekday: 'short', timeZone: window.casoraTimeZone(h) }).replace(/\.$/, '') + ' ' + t;
   };
 
   // ── Namen, Gerät, Bereich ──────────────────────────────────────────────────
@@ -340,14 +344,33 @@
     if (/^(voltage|current|frequency|signal_strength)$/.test(dc)) return 'var(--casora-color-neutral, var(--secondary-text-color))';
     return '';
   };
+  // Motion-class binary sensors (the ones m_stage shows as „Erkannt“ / „Zuletzt vor …“) on the device of id, id
+  // included; 0 when id is not one of them. Hidden or stateless entities do not count.
+  var MOTION_DC = /^(motion|occupancy|presence)$/;
+  var isMotion = function (h, eid) {
+    var s = h.states[eid];
+    return /^binary_sensor\./.test(eid) && !!s && MOTION_DC.test(String((s.attributes || {}).device_class || ''));
+  };
+  Z.motionSiblings = function (h, id) {
+    var e = reg(h, id);
+    if (!h || !isMotion(h, id) || !e.device_id) return 0;
+    var R = h.entities || {};
+    return Object.keys(R).filter(function (eid) {
+      var x = R[eid];
+      return x && x.device_id === e.device_id && !x.hidden_by && !x.hidden && isMotion(h, eid);
+    }).length;
+  };
   // Messwert-Seite (Baustein 1, Entwurf A; Zwei-Zustands-Sensoren als Entwurf D).
-  Z.openMeasure = function (id, span, back) {
+  // own: a name of its own for the title (a popup row the Studio named, #402); kept for the period switch (Z._own).
+  Z.openMeasure = function (id, span, back, own) {
     var P = window.casoraPopup, K = window._casoraSoftKit, h = hassNow();
     if (!P || !K || !h || !h.states[id]) return false;
     span = SPANS[span] ? span : '24h';
     var st = h.states[id], num = Z.isNumeric(st);
     if (back === undefined) back = backTo();
     Z._back = back;
+    own = typeof own === 'string' ? own.trim() : '';
+    Z._own = own ? { id: id, name: own } : null;
     var watch = [id];
     // Popup v3 (richtlinien §4, §8): numbers get the chart stage S6 (value, chart, range), two-state and text sensors
     // the status stage S7 with the band; right the values of the range (text sensors also the timeline). No device row,
@@ -377,6 +400,13 @@
       Z._kind = Z._kind || {};
       delete Z._kind[id];
       var devT = dv ? stripRoomWord(devName(dv), roomV) : '';
+      // #399: the motion stage shows no kind (m_stage, owner 13.11.2026). On a device with more than one motion-class
+      // sensor (a doorbell's motion and person) the device's name alone said nothing: the title keeps the sensor's name.
+      // The name as the popup's list shows it („Doorbell Bewegung“), without the room.
+      if (devT && Z.motionSiblings(h, id) > 1) {
+        devT = '';
+        shortV = stripRoomWord(window.casoraCleanName ? window.casoraCleanName(fullV, true) : fullV, roomV) || shortV;
+      }
       if (devT && shortV && String(shortV).trim().toLowerCase() !== devT.toLowerCase() && String(fullV).trim() !== String(shortV).trim()) {
         Z._kind[id] = shortV;
         shortV = devT;
@@ -384,6 +414,7 @@
       // The same name as the page before (a switch's „Zuletzt eingeschaltet ›“): the page is its history.
       var prevT = back && P._headerTitle ? String(P._headerTitle.textContent || '').replace(/\u200B/g, '').trim() : '';
       if (prevT && prevT === String(shortV || fullV).trim()) shortV = Z._kind[id] || T('Verlauf');
+      if (own) shortV = own;
       // issue 106: the head speaks for this entity (its „Seit …“ is the stage's), and the label is its room also when the
       // page is reached with ‹ – „FENSTER“ (the group's title) over „Fenster“ said nothing. Without a room the label
       // of the page before stays; casora-core drops a label equal to the title.
@@ -416,6 +447,7 @@
     // Short title („Temperatur“, not „AirCube Wohnzimmer Temperatur“) with the device (else the room) as the label.
     var full = Z.nameOf(h, id), short = shortName(h, id, d);
     if (window.casoraCleanName) short = window.casoraCleanName(short, true);
+    if (own) full = short = own;
     P.open(pageCfg(short || full, lay, back, short && short !== full ? devName(d) : (areaOf(h, id) || '')));
     return true;
   };
@@ -511,7 +543,7 @@
     var dom = id.split('.')[0];
     // Picture tapped in an open camera popup → full screen; otherwise (holding the tile) the camera popup.
     if (dom === 'camera' && window.casoraPopup && window.casoraPopup.current) return Z.openCamera(id);
-    if (MEAS.test(dom) || catOf(h, id)) return Z.openMeasure(id);
+    if (MEAS.test(dom) || catOf(h, id)) return Z.openMeasure(id, undefined, undefined, o && o.name);
     // A device whose popup is already open: not the same popup again but its device page
     // (settings row in the air purifier, lock row …); only the marker on the person card does nothing.
     // A group tile naming this device only as its first member is the group's popup, not the device's (#37).
@@ -539,7 +571,7 @@
         ev.preventDefault(); ev.stopPropagation();
         var v = n.getAttribute('data-casora-zspan').split('|');
         if (window.casoraHaptic) window.casoraHaptic('selection');
-        Z.openMeasure(v[0], v[1], Z._back);
+        Z.openMeasure(v[0], v[1], Z._back, Z._own && Z._own.id === v[0] ? Z._own.name : undefined);
         return;
       }
       if (n.hasAttribute('data-casora-native')) {
@@ -631,6 +663,19 @@
   };
   var ACC = 'var(--casora-popup-accent, var(--casora-color-teal, #4E9E95))';
   var DIM = 'var(--casora-soft-icon-off, rgba(140,115,90,0.3))';
+  // Issue #377: a binary sensor's active state has one fixed colour by its kind, for the history dots, the band and the
+  // stage ring alike: open window/door/garage a notice (orange), smoke, gas, water and other alarm classes red, motion,
+  // presence and the rest the neutral teal. Each entry takes it from its own state – never the popup accent, which is
+  // the colour of the badge that opened the popup and so followed the state right now (green or red for every entry).
+  var ALARM_DC = /^(smoke|gas|moisture|problem|safety|carbon_monoxide|heat|tamper)$/;
+  var OPEN_DC = /^(window|door|garage_door|opening)$/;
+  var KIND_COLOR = { warn: 'var(--casora-color-orange, #FF9F0A)', bad: 'var(--casora-color-red, #FF453A)', teal: 'var(--casora-color-teal, #4E9E95)' };
+  var kindTone = function (st) {
+    if (!/^binary_sensor\./.test(String((st && st.entity_id) || ''))) return null;
+    var dc = String(((st && st.attributes) || {}).device_class || '');
+    var t = ALARM_DC.test(dc) ? 'bad' : OPEN_DC.test(dc) ? 'warn' : 'teal';
+    return { tone: t, color: KIND_COLOR[t] };
+  };
 
 
   // Zustandsfarben im Verlauf (16.10.2026, Variante C): Pulse-Status farbig wie Kachel/Popup und nach Schwere
@@ -698,7 +743,7 @@
       var since = Z.sinceMs(st, hass);
       if (since == null) since = NaN;
       // The room is the label above the title (blueprint v2, rule 1), not part of the status line.
-      var rest = [isFinite(since) ? T('seit') + ' ' + when(since, now) : null].filter(Boolean);
+      var rest = [isFinite(since) ? T('seit') + ' ' + when(since, now, true) : null].filter(Boolean);
       var out = CSS + UI.line(Z.nowWord(hass, id), rest, { tone: bad(st.state) ? 'warn' : null }) + pills(id, span);
       if (!num) {
         // Band: wann „an“ (offen, Bewegung …) über den Zeitraum.
@@ -708,6 +753,7 @@
           var C3 = stateTone(hass, id, st.state) || (sg.segs[0] && stateTone(hass, id, sg.segs[0].s));
           var sum = {};
           var drawn = sg.segs.filter(function (x) { return duo ? Z.isActive(x.s) : true; });
+          var kt = kindTone(st);
           if (C3) {
             // Pulse (state ribbon, handbook §7.6, owner 04.11.2026 option B): one continuous bar, the states blend softly
             // into each other. Was single rounded pills with gaps and a glow (option A, 03.11.2026).
@@ -730,7 +776,7 @@
               var l = (x.start - t0) / (now - t0) * 100, w = ((x.end || now) - x.start) / (now - t0) * 100;
               sum[x.s] = (sum[x.s] || 0) + ((x.end || now) - Math.max(x.start, t0));
               // Two states: only the active spans are drawn (accent), the idle time stays the bare track (issue 104).
-              return '<i' + (duo ? ' class="on"' : '') + ' style="left:' + l.toFixed(2) + '%;width:' + Math.max(0.4, w).toFixed(2) + '%;' + (duo ? '' : 'opacity:' + (0.35 + 0.65 * ((k % 2) ? 0.5 : 1)) + ';') + '"></i>';
+              return '<i' + (duo ? ' class="on"' : '') + ' style="' + (kt ? 'background:' + esc(kt.color) + ';' : '') + 'left:' + l.toFixed(2) + '%;width:' + Math.max(0.4, w).toFixed(2) + '%;' + (duo ? '' : 'opacity:' + (0.35 + 0.65 * ((k % 2) ? 0.5 : 1)) + ';') + '"></i>';
             }).join('') + '</div>';
           }
           var leg = '';
@@ -750,7 +796,8 @@
       if (part === 'm_stage') {
         // S7: the state as the sentence (traffic light: unknown/unavailable orange, an alarm class on red, off grey),
         // the period switch and the band under it.
-        var alarm = bin && st.state === 'on' && /^(smoke|gas|moisture|problem|safety|carbon_monoxide|heat|tamper)$/.test((st.attributes || {}).device_class || '');
+        // The ring in the kind's colour while active (#377: the same as the history), an open window no longer „good“.
+        var kt7 = kindTone(st);
         // Pulse: the ring in the state's traffic light (handbook §4.8 ring (c), r520) – it stayed green for every state.
         var pulseTone = reg(hass, id).platform === 'pulse' ? (PULSE_TONE[st.state] || 'off') : null;
         // Motion and presence (Hemma round #10, owner 13.11.2026): the same words as the tile and the head – „Erkannt“ or
@@ -760,11 +807,11 @@
         // Nothing known since HA's start: the head's word (HA's own, as _headFallback), not a second one.
         var moIdle = (window.casoraStateWord && window.casoraStateWord(hass, st)) || Z.nowWord(hass, id);
         var moWord = mo && mo.known ? window.casoraMotionWord(mo, moIdle) : null;
-        return UI.stage('status', { tone: pulseTone || (bad(st.state) ? 'warn' : alarm ? 'bad' : duo && !Z.isActive(st.state) ? 'off' : 'good'),
+        return UI.stage('status', { tone: pulseTone || (bad(st.state) ? 'warn' : duo && !Z.isActive(st.state) ? 'off' : kt7 ? kt7.tone : 'good'),
           icon: Z.iconOf(st), text: moWord || Z.nowWord(hass, id), state: st.state === 'unavailable' ? 'na' : null,
           moons: Z.optionMoons(hass, id) || undefined,
           moons: Z.optionMoons(hass, id) || undefined,
-          facts: moWord ? [] : [(Z._kind || {})[id] ? { label: (Z._kind || {})[id], value: '' } : null].concat(isFinite(since) ? [{ label: T('Seit'), value: when(since, now) }] : []).filter(Boolean),
+          facts: moWord ? [] : [(Z._kind || {})[id] ? { label: (Z._kind || {})[id], value: '' } : null].concat(isFinite(since) ? [{ label: T('Seit'), value: when(since, now, true) }] : []).filter(Boolean),
           extra: out.replace(UI.line(Z.nowWord(hass, id), rest, { tone: bad(st.state) ? 'warn' : null }), '').replace('<div style="margin-top:14px;">', '<div>') });
       }
       return out;
@@ -838,8 +885,9 @@
           // Each row says how long THIS state lasted, the newest one „seitdem“ (issue 104: „nach“ read as the time since
           // the previous change). Two states: active a filled accent dot, idle an empty ring.
           var tone = stateTone(hass, id, x.s), off = !tone && duo && !Z.isActive(x.s);
+          var kt = kindTone(st);
           return { t: x.start, title: word, sub: x.end ? esc(T('für')) + ' ' + esc(T(dur(x.end - x.start))) : esc(T('seitdem')),
-            color: tone ? tone.dot : off ? null : ACC, ring: off, early: w0 != null && x.start <= w0 + 60000 };
+            color: tone ? tone.dot : off ? null : kt ? kt.color : ACC, ring: off, early: w0 != null && x.start <= w0 + 60000 };
         });
       }
       return head2 + (items.length ? timeline(items, now) : '<div style="padding:14px 4px;opacity:.65;">' + esc(T('Keine Änderung im Zeitraum')) + '</div>') + (v3 ? '' : histLink(id, span));
@@ -905,16 +953,16 @@
     return '';
   };
 
-  // „Gerät“-Zeile auf der Messwert-Seite → Geräteseite.
-  document.addEventListener('click', function (ev) {
-    var p = (ev.composedPath && ev.composedPath()) || [];
+  // „Gerät“ row on the measure page → device page. casoraTap (#307): a finger tap never produced a click here (the
+  // popup cancels the touchend, measured in r948); casora-core loads first, unit tests may load this module alone.
+  if (typeof window.casoraTap === 'function') window.casoraTap(document, function (p) {
     for (var i = 0; i < p.length; i++) {
       var n = p[i];
-      if (!n || !n.getAttribute || !n.hasAttribute('data-casora-zdev')) continue;
-      ev.preventDefault(); ev.stopPropagation();
-      if (window.casoraHaptic) window.casoraHaptic('light');
-      Z.openDevice(n.getAttribute('data-casora-zdev'));
-      return;
+      if (n && n.getAttribute && n.hasAttribute('data-casora-zdev')) return n;
     }
-  }, true);
+    return null;
+  }, function (n) {
+    if (window.casoraHaptic) window.casoraHaptic('light');
+    Z.openDevice(n.getAttribute('data-casora-zdev'));
+  });
 })();

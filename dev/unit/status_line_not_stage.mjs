@@ -4,6 +4,7 @@
 // checks every opened popup („doppelt“).
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { loadSaverClock } from './lib/core_clock.mjs';
 
 globalThis.window = globalThis;
 globalThis.document = { querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} };
@@ -11,13 +12,14 @@ window.casoraLocale = () => 'de-DE';
 const lines = [];
 window._casoraUI = { line: (main, rest) => { lines.push([main, rest]); return '<div class="hui-line"><b>' + main + '</b></div>'; } };
 const src = fs.readFileSync(new URL('../../custom_components/casora/scripts/local/07-weich-spezial.js', import.meta.url), 'utf8');
+loadSaverClock(window);
 try { new Function(src)(); } catch (e) { /* the rest needs a DOM – the alarm helpers exist before */ }
 const AL = window._casoraAlarmSoft;
 assert.ok(AL && AL.since && AL.line, 'alarm helpers loaded');
 
 const now = new Date(2026, 10, 1, 18, 0);
 assert.equal(AL.since(new Date(2026, 10, 1, 14, 42).toISOString(), now), 'Seit 14:42', 'today: the clock');
-assert.equal(AL.since(new Date(2026, 9, 28, 9, 5).toISOString(), now), 'Seit 28.10.', 'earlier: the date');
+assert.equal(AL.since(new Date(2026, 9, 28, 9, 5).toISOString(), now), 'Seit 28. Okt.', 'earlier: the date');
 assert.equal(AL.since(null, now), '', 'no time, no line');
 
 const S = { 'alarm_control_panel.house': { state: 'armed_home', last_changed: new Date().toISOString(), attributes: {} } };
@@ -71,7 +73,7 @@ assert.ok(/Die Statuszeile wiederholt nie den Bühnenwert/.test(rl), 'richtlinie
 }
 // Detail round #8: every popup has a status line – without an own line or entity word the tile's state line.
 assert.ok(/if \(!cur\) \{ var tw = this\._tileWord\(\); if \(tw\) put\(tw\); return; \}/.test(fb), 'frame: tile without entity → its state line');
-assert.ok(/this\._sinceText\(cur\) \|\| this\._tileWord\(\)/.test(fb), 'frame: no change known → the tile\'s line');
+assert.ok(/this\._sinceText\(cur\) \|\| tileWord\(\)/.test(fb), 'frame: no change known → the tile\'s line (for the tile\'s own entity)');
 assert.ok(/    _tileWord\(\) \{/.test(core), 'frame: _tileWord');
 console.log('status_line_not_stage: ok');
 process.exit(0);

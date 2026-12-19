@@ -53,6 +53,9 @@ const MIGRIERT = [
   { popup: 'Fahrzeug', vorlagen: ['casora_popup_car'], file: '03-popups.js', from: '  var C = window._casoraCar = {};', to: '  var B = window._casoraBike = {};', stages: 1 },
   // S2 on the cooling zone, S7 when no zone has a setpoint (or the fridge is unavailable).
   { popup: 'Kühlschrank', vorlagen: ['casora_popup_fridge'], file: '30-fridge.js', from: '  F.popup = function', to: null, stages: 2 },
+  { popup: 'Wetterstation', vorlagen: ['casora_popup_weather_station'], file: '56-weather-station.js', from: '  W.readings = function', to: '  // ── Popup ──', stages: 2 },
+  // System (maintainer 16.12.2026): one S7 ring over repairs, updates, batteries, offline devices and the backup.
+  { popup: 'System', vorlagen: ['casora_popup_system'], file: '57-system.js', from: '  S.sec = function', to: null, stages: 1 },
   { popup: 'Wärmepumpe', vorlagen: ['casora_popup_heat_pump'], file: '44-waermepumpe.js', from: '  H.sec = function', to: "  // The popup's cards", stages: 2 },
   { popup: 'Haustier', vorlagen: ['casora_popup_pet'], file: '26-haustier.js', from: '  P.popup = function', to: null, stages: 1 },
   { popup: 'Kaffeevollautomat', vorlagen: ['casora_popup_coffee'], file: '25-coffee.js', from: '  K.popup = function', to: null, stages: 2 },
@@ -63,6 +66,8 @@ const MIGRIERT = [
   { popup: 'Klimaanlage Velair', vorlagen: ['casora_popup_velair'], file: '31-velair.js', from: "    if (part === 'stage') {", to: "    if (part === 'quick') {", stages: 3 },
   // S2: the room's target (− / + a manual change), Automatik and the levels as moons; unavailable keeps the dial greyed (#240).
   { popup: 'Smart Heating Control', vorlagen: ['casora_popup_smart_heating'], file: '51-smart-heating.js', from: "    if (part === 'stage') {", to: "    if (part === 'quick') {", stages: 2 },
+  // S8: Firemote hosted in the stage (custom card), else the own pad; S7 when the remote is gone (#269).
+  { popup: 'TV-Fernbedienung', vorlagen: ['casora_popup_tv_remote'], file: '53-tv-remote.js', from: "    if (part === 'stage') {", to: "    if (part === 'apps') {", stages: 3 },
   // Water temperature as S7 (fallback rule: S6 would need a chart plate in the stage that is not redrawn), S1 light
   // without a probe; the temperature as the Verlauf (120).
   { popup: 'Aquarium, Becken, Aquarium-Licht', vorlagen: ['casora_aquarium', 'casora_popup_aquarium_tank', 'casora_aquarium_light'], file: '02-devices.js',
@@ -130,8 +135,14 @@ const MIGRIERT = [
   { popup: 'Aufgaben', vorlagen: ['casora_popup_tasks'], file: '43-aufgaben.js', from: '  T.innerHtml = function', to: '  T.box = function', stages: 1 },
   // S5: HA's own map card mounted into UI.stage('image'), across the wide popup (issue 159).
   { popup: 'Landkarte', vorlagen: ['casora_popup_map'], file: '44-landkarte.js', from: '  M.sec = function', to: '  M.popup = function', stages: 2 },
+  // Kitchen timer: S4 with the countdown (running / paused), S4 „Fertig“, S2 for a new timer, S7 without timers.
+  { popup: 'Küchen-Timer', vorlagen: ['casora_popup_kitchen_timer'], file: '54-kuechen-timer.js', from: '  K.stage = function', to: '  K.rows = function', stages: 4 },
   { popup: 'CO-Melder', vorlagen: ['casora_popup_co'], file: '42-co.js', from: '  C.sec = function', to: "  // The popup's cards: v3", stages: 1 },
   // Built for v3 (card request 208): S6 with the range's cost or usage over stacked bars, Tag · Woche · Monat in the stage.
+  // Tanken for one Home fuel type: the empty stage (no Home fuel type, no price source) here; the Tanken view is drawn into the popup.
+  { popup: 'Tanken (Zuhause-Kraftstoff)', vorlagen: ['casora_popup_fuel_prices'], file: '12-tanken-zuhause.js', from: '  F.body = function', to: '  window._casoraFuelPrices = F;', stages: 1 },
+  // Chargers nearby (#375): the car popup's page around home; a stage only without a key, else the page built like the fuel view.
+  { popup: 'Ladesäulen', vorlagen: ['casora_popup_charging'], file: '45-charging.js', from: '  X.body = function', to: '  X.inner = function', stages: 1 },
   { popup: 'Smart Meter', vorlagen: ['casora_popup_smart_meter'], file: '50-smart-meter.js', from: '  SM.sec = function', to: '  // ── Popup ──', stages: 1 },
 ];
 

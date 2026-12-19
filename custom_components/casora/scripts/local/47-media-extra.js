@@ -138,8 +138,10 @@
   C.sources = function (hass, camId) {
     if (!hass || !hass.states || !hass.entities) return [];
     var ce = reg(hass, camId), ents = hass.entities;
+    // The registry first: through button-card's state proxy every read subscribes the card, and reading the state of
+    // every entity made the camera badge watch the whole house (#399).
     var pick = function (match) {
-      return Object.keys(ents).filter(function (id) { return hass.states[id] && match(ents[id]) && kindOf(hass, id); })
+      return Object.keys(ents).filter(function (id) { return match(ents[id]) && hass.states[id] && kindOf(hass, id); })
         .map(function (id) { return { id: id, kind: kindOf(hass, id) }; });
     };
     // Only the camera's own device (maintainer, 13.11.2026): a room's motion sensor says nothing about this picture.
@@ -191,17 +193,9 @@
   C.dayStart = function (now) { var d = new Date(now || Date.now()); d.setHours(0, 0, 0, 0); return d.getTime(); };
   var WORD = { motion: 'Bewegung', person: 'Person erkannt', ring: 'Hat geklingelt' };
   C.word = function (kind) { return WORD[kind] || WORD.motion; };
-  // 12 or 24 hours as the HA user has it (profile, else the HA user's language), like the dashboard clock (#191).
-  var use12 = function (hass) {
-    var f = hass && hass.locale && hass.locale.time_format;
-    if (f === '12') return true;
-    if (f === '24') return false;
-    var lang = (hass && hass.locale && hass.locale.language) || (hass && hass.language) || (window.casoraLocale ? window.casoraLocale() : undefined);
-    try { return !!new Intl.DateTimeFormat(lang, { hour: 'numeric' }).resolvedOptions().hour12; } catch (e) { return false; }
-  };
   var clock = function (ms, hass) {
     var d = new Date(ms), h = d.getHours(), mm = String(d.getMinutes()).padStart(2, '0');
-    if (use12(hass)) return ((h % 12) || 12) + ':' + mm + ' ' + (h >= 12 ? 'PM' : 'AM');
+    if (window.casoraUse12(hass)) return ((h % 12) || 12) + ':' + mm + ' ' + (h >= 12 ? 'PM' : 'AM');
     return String(h).padStart(2, '0') + ':' + mm;
   };
   C.ago = function (ms, now) {
@@ -245,9 +239,12 @@
       + '.ctl-ax{position:relative;height:16px;margin-top:2px;font-size:12px;font-weight:600;color:var(--casora-soft-sub, rgba(58,50,43,.6));font-variant-numeric:tabular-nums;}'
       + '.ctl-ax span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;}'
       + '.ctl-ax span:first-child{transform:none;}.ctl-ax span:last-child{transform:translateX(-100%);}'
-      + '.ctl-r{display:flex;align-items:baseline;gap:8px;margin-top:12px;min-height:20px;}'
-      + '.ctl-w{font-size:15px;font-weight:700;}.ctl-t{font-size:13px;font-weight:500;color:var(--casora-soft-sub, rgba(58,50,43,.6));font-variant-numeric:tabular-nums;}'
-      + '.ctl-go{margin-left:auto;font-size:13px;font-weight:600;color:var(--casora-soft-sub, rgba(58,50,43,.6));}'
+      // One line that fits the plate (#399): the time gives way (ellipsis), the word only past 55 % of the row, the
+      // link stays whole. A word that shrank by a fraction of a pixel would already show „…“: it does not shrink.
+      + '.ctl-r{display:flex;align-items:baseline;gap:8px;margin-top:12px;min-height:20px;min-width:0;}'
+      + '.ctl-w,.ctl-t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+      + '.ctl-w{flex:none;max-width:55%;font-size:15px;font-weight:700;}.ctl-t{flex:0 1 auto;font-size:13px;font-weight:500;color:var(--casora-soft-sub, rgba(58,50,43,.6));font-variant-numeric:tabular-nums;}'
+      + '.ctl-go{flex:none;white-space:nowrap;margin-left:auto;font-size:13px;font-weight:600;color:var(--casora-soft-sub, rgba(58,50,43,.6));}'
       + '</style>';
   };
   C.render = function (job, camId, hass, now) {
@@ -282,7 +279,7 @@
     return labelHtml(C.head(list.length))
       + '<div class="ctl" data-cam="' + esc(camId) + '"' + (media ? ' data-media="' + esc(media) + '"' : '') + '>'
       + '<div class="ctl-strip" role="slider" tabindex="0" aria-label="' + esc(sum) + '" aria-valuemin="0" aria-valuemax="' + (list.length - 1)
-      +   '" aria-valuenow="' + (list.length - 1) + '" onclick="window._casoraCamTimeline.tap(event,this)">'
+      +   '" aria-valuenow="' + (list.length - 1) + '">'
       + '<div class="ctl-track"></div>' + marksHtml + '</div>'
       + '<div class="ctl-ax">' + ticksHtml + '</div>'
       + '<div class="ctl-r" aria-live="polite"><span class="ctl-w">' + esc(T(C.word(top.kind))) + '</span>'
@@ -300,8 +297,10 @@
     if (ev) { ev.stopPropagation(); }
     var box = strip.getBoundingClientRect();
     var els = Array.prototype.slice.call(strip.querySelectorAll('.ctl-m'));
-    var hit = C.nearest(els.map(function (el) { var r = el.getBoundingClientRect(); return { el: el, x: r.left + r.width / 2 }; }),
-      ev && ev.clientX != null ? ev.clientX : box.left + box.width);
+    // A finger: the touchend has its point in changedTouches.
+    var t = ev && ev.changedTouches && ev.changedTouches[0];
+    var x = t ? t.clientX : ev && ev.clientX != null ? ev.clientX : box.left + box.width;
+    var hit = C.nearest(els.map(function (el) { var r = el.getBoundingClientRect(); return { el: el, x: r.left + r.width / 2 }; }), x);
     if (!hit) return;
     if (window.casoraHaptic) window.casoraHaptic('selection');
     els.forEach(function (el) { el.classList.toggle('sel', el === hit.el); });
@@ -319,6 +318,12 @@
       window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
     }
   };
+  // A tap on the strip. casoraTap (#307): the inline onclick never fired for a finger (the popup cancels the touchend,
+  // measured in r948). casora-core loads first; unit tests may load this module alone.
+  if (typeof window.casoraTap === 'function') window.casoraTap(window, function (p) {
+    for (var i = 0; i < p.length; i++) if (p[i] && p[i].classList && p[i].classList.contains('ctl-strip')) return p[i];
+    return null;
+  }, function (strip, ev) { C.tap(ev, strip); }, { keys: false });
   // The camera popup's markup is cached per camera state, so the timeline fills itself in: a placeholder and an
   // <img> whose onload calls mount(this). It redraws every minute while the popup is open (from the cache).
   C.mount = function (img) {

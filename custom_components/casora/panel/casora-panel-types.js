@@ -304,9 +304,9 @@ window.CASORA_TILE_TYPES = [
         hint: "Optional. Another camera or image entity whose picture the tile shows. Without it, Casora uses a snapshot entity of the same camera if there is one (e.g. Reolink snapshots), otherwise this camera. The popup always shows this camera live." },
       // "Refresh image" (1.2.1): polling interval of the still image as a tile setting (casora-core.js casoraCamRefresh).
       { key: "refresh_s", label: "Refresh image", type: "select", advanced: true, tileLevel: true,
-        options: ["5", "", "30", "60", "0"],
-        optionLabels: { "5": "Every 5 seconds", "": "Every 10 seconds", "30": "Every 30 seconds", "60": "Every 60 seconds", "0": "Never" },
-        hint: "How often the tile fetches a new still image while it is visible. The tile says \"Up to date\" while the picture is fresh and shows its age in the warning color when the camera stops delivering. “Never” fetches one picture when the tile appears and then leaves the camera alone, for battery cameras." },
+        options: ["5", "", "30", "60", "0", "detect"],
+        optionLabels: { "5": "Every 5 seconds", "": "Every 10 seconds", "30": "Every 30 seconds", "60": "Every 60 seconds", "0": "Never", "detect": "Only on detection" },
+        hint: "How often the tile fetches a new still image while it is visible. The tile says \"Up to date\" while the picture is fresh and shows its age in the warning color when the camera stops delivering. “Never” fetches one picture when the tile appears and then leaves the camera alone, for battery cameras. “Only on detection” does the same and fetches one new picture when the camera detects a person or motion." },
       { key: "alert_window_minutes", label: "Recent activity (minutes)", type: "number", advanced: true, group: "Popup",
         placeholder: "5", hint: "A dot marks a camera with activity in this window." },
       { key: "show_stream_variants", label: "Show stream variants", type: "bool", advanced: true, group: "Popup",
@@ -314,7 +314,7 @@ window.CASORA_TILE_TYPES = [
     ] },
   { id: "casora_alarm", label: "Alarm", template: "casora_alarm", domains: ["alarm_control_panel"], icon: "shield_check",
     color: "var(--casora-color-red, #FF453A)", fields: [
-      // casora_popup_alarm reads alarm_entity before the tile entity; template default: Alarmo.
+      // casora_popup_alarm reads alarm_entity, then the tile entity, then Alarmo.
       { key: "alarm_entity", label: "Popup alarm panel", domains: ["alarm_control_panel"], advanced: true, group: "Popup",
         placeholder: "alarm_control_panel.alarmo", hint: "The alarm the popup arms and disarms." },
       { ...TITLE, placeholder: "Automatic" },
@@ -420,7 +420,7 @@ window.CASORA_TILE_TYPES = [
   // only offered when Pulse is installed (onlyIf), the device assistant suggests it for the home page.
   { id: "casora_pulse", label: "Pulse", template: "casora_pulse", domains: ["sensor"], ownData: true, icon: "pulse",
     color: "var(--casora-color-green, #30D158)", entityLabel: "Pulse problems", entityPlaceholder: "Automatic",
-    onlyIf: (hass) => !!(hass && hass.entities && Object.values(hass.entities).some((e) => e && e.platform === "pulse")),
+    onlyIf: (hass) => !!window.casoraPulseInstalled && window.casoraPulseInstalled(hass),
     fields: [ICON, { ...TITLE, placeholder: "Pulse" }] },
   // Robot lawn mower (regular device card since 26.10; community card in 1.5): any lawn_mower entity. Status,
   // battery and connection; mow, pause, back to the station and park. Battery, connection, error, next start,
@@ -447,6 +447,14 @@ window.CASORA_TILE_TYPES = [
     onlyIf: (hass) => !!(hass && hass.states && Object.keys(hass.states).some((id) => id.startsWith("todo."))),
     fields: [{ key: "lists", label: "Lists", type: "list", noAnchor: true, domains: ["todo"], placeholder: "Add list …", hint: "Empty: every to-do list in your home." },
       ICON, { ...TITLE, placeholder: "Tasks" }] },
+  // Kitchen timer: Home Assistant's timer helpers on one tile (54-kuechen-timer.js); no entity of its own, like Tasks.
+  // Tile: the timer ending soonest with its countdown (a finished one first); popup: the countdown on a dial, add time,
+  // pause, stop, or set a new timer; the screensaver shows a running timer on top.
+  { id: "casora_kitchen_timer", label: "Kitchen timer", template: "casora_kitchen_timer", domains: ["timer"], noEntity: true, icon: "kitchen-timer",
+    color: "var(--casora-tone-heat, var(--casora-color-orange, #FF9F0A))",
+    onlyIf: (hass) => !!(hass && hass.states && Object.keys(hass.states).some((id) => id.startsWith("timer."))),
+    fields: [{ key: "timers", label: "Timers", type: "list", noAnchor: true, domains: ["timer"], placeholder: "Add timer …", hint: "Empty: every timer helper in your home." },
+      ICON, { ...TITLE, placeholder: "Kitchen timer" }] },
   { id: "casora_shopping", label: "Bring! shopping list", template: "casora_shopping", domains: ["todo"],
     icon: "cart", color: "var(--casora-color-green, #30D158)", entityLabel: "List", entityPlaceholder: "Choose your shopping list",
     community: { desc: "How many items are open on the tile. The popup lists them with Bring's specification, ticks one off with a tap, adds new ones and clears the ticked ones. For Bring! and every other to-do list in Home Assistant.",
@@ -490,6 +498,37 @@ window.CASORA_TILE_TYPES = [
       { key: "map_theme", label: "Map look", type: "select", options: ["", "light", "dark"],
         optionLabels: { "": "Follows the theme", light: "Light map", dark: "Dark map" } },
       ICON, TITLE_NAME] },
+  // Fuel prices: one Home fuel type (Studio → Fuel prices, section Nearby) as a whole-house tile, no entity.
+  // A tap opens the Tanken view around home (scripts/local/12-tanken-zuhause.js). Offered only once a Home fuel type
+  // sensor exists (a car's own Tanken sensor carries car_device_id and never counts).
+  { id: "casora_fuel_prices", label: "Fuel prices tile", addDesc: "Cheapest price nearby", template: "casora_fuel_prices", domains: [], noEntity: true,
+    icon: "mdi:gas-station", color: "var(--casora-color-teal, #00C3D0)",
+    onlyIf: (hass) => !!(hass && hass.states && Object.keys(hass.states).some((id) => id.startsWith("sensor.casora_tanken_zuhause_")
+      && !(hass.states[id].attributes || {}).car_device_id)),
+    fields: [TITLE_NAME] },
+  // Chargers nearby (issue 375): the car popup's list around home as a whole-house tile, no car, no entity
+  // (scripts/local/45-charging.js). Without an Open Charge Map key the tile and its popup say where to set it.
+  { id: "casora_charging", label: "Chargers nearby", addDesc: "Public chargers around your home", template: "casora_charging", domains: [], noEntity: true,
+    icon: "ev-charger", color: "var(--casora-color-teal, #00C3D0)", fields: [ICON, TITLE_NAME] },
+  // System (maintainer 16.12.2026): the house's own health on one tile, no entity (scripts/local/57-system.js). Tile:
+  // „1 Problem · 4 Updates“ or „Alles in Ordnung“; popup: one ring over HA's repairs, the updates, weak batteries,
+  // devices offline for over an hour and the backup, versions and System Monitor. Each section can be switched off; all
+  // are on by default (stored only when off).
+  { id: "casora_system", label: "System", addDesc: "Problems, updates, batteries and backup", template: "casora_system", domains: [], noEntity: true,
+    icon: "attention2", color: "var(--casora-color-orange, #FF9F0A)",
+    fields: [ICON, TITLE_NAME,
+      { key: "system_problems", label: "Problems", type: "bool", boolDefault: true, section: "Popup sections",
+        hint: "Home Assistant's repairs (admins only, like in Home Assistant)." },
+      { key: "system_updates", label: "Updates", type: "bool", boolDefault: true, section: "Popup sections",
+        hint: "The list of the Updates popup, with install and All." },
+      { key: "system_batteries", label: "Batteries", type: "bool", boolDefault: true, section: "Popup sections",
+        hint: "Batteries under the limit below." },
+      { key: "battery_limit", label: "Battery limit (%)", type: "number", placeholder: "20", section: "Popup sections",
+        hint: "Batteries at or under this level are listed. Empty: 20 %." },
+      { key: "system_offline", label: "Offline", type: "bool", boolDefault: true, section: "Popup sections",
+        hint: "Devices unavailable for more than an hour. Hidden and disabled ones are left out." },
+      { key: "system_info", label: "System values", type: "bool", boolDefault: true, section: "Popup sections",
+        hint: "Backup, Home Assistant versions, and disk, processor and memory with System Monitor." }] },
   // CO detector (community card, card request 124): a sensor with device_class carbon_monoxide (Matter's CO concentration
   // in ppm). Tile: the reading, the symbol in the color of its level (green, from 30 ppm yellow, from 50 orange, from 100
   // red); popup: the reading on a dial with the levels, Verlauf 24 h / 7 days, what to do, battery, self-test and alarm of
@@ -540,6 +579,29 @@ window.CASORA_TILE_TYPES = [
       { key: "power_entity", label: "Compressor power", domains: ["sensor"], classes: ["power"], placeholder: "None", group: "Values" },
       TITLE_NAME,
     ] },
+  // Weather station (card request 383): a personal station of any make, one tile over its single sensors. The tile's entity is
+  // one of them (the wind, else the rain); the rest is found on the station's devices by what they measure
+  // (casoraWeatherStationFind in 00-finder.js) and can be chosen per reading, also when the station is spread over several
+  // devices. Tile and popup: scripts/local/56-weather-station.js.
+  { id: "casora_weather_station", label: "Weather station", addDesc: "Wind, rain and outdoor readings of your own station", template: "casora_weather_station",
+    domains: ["sensor"], classes: ["wind_speed", "wind_direction", "precipitation", "precipitation_intensity", "temperature", "humidity", "atmospheric_pressure"],
+    icon: "weather-station", color: "var(--casora-color-teal, #4E9E95)", entityLabel: "A sensor of the station", entityPlaceholder: "Best the wind speed",
+    fields: [ICON,
+      { key: "wind_entity", label: "Wind speed", domains: ["sensor"], classes: ["wind_speed", "speed"], find: { weatherstation: "wind" }, group: "Wind" },
+      { key: "gust_entity", label: "Wind gusts", domains: ["sensor"], classes: ["wind_speed", "speed"], find: { weatherstation: "gust" }, group: "Wind" },
+      { key: "bearing_entity", label: "Wind direction", domains: ["sensor"], find: { weatherstation: "bearing" }, group: "Wind",
+        hint: "The direction the wind comes from, in degrees or as letters." },
+      { key: "rain_rate_entity", label: "Rain intensity", domains: ["sensor"], classes: ["precipitation_intensity"], find: { weatherstation: "rate" }, group: "Rain" },
+      { key: "rain_entity", label: "Rain total", domains: ["sensor"], classes: ["precipitation"], find: { weatherstation: "rain" }, group: "Rain",
+        hint: "A sensor that counts up, per day, month, year or forever. Casora adds up the last 24 hours from it." },
+      { key: "rain_week_entity", label: "Rain this week", domains: ["sensor"], classes: ["precipitation"], find: { weatherstation: "week" }, group: "Rain" },
+      { key: "rain_month_entity", label: "Rain this month", domains: ["sensor"], classes: ["precipitation"], find: { weatherstation: "month" }, group: "Rain" },
+      { key: "temp_entity", label: "Outdoor temperature", domains: ["sensor"], classes: ["temperature"], find: { weatherstation: "temp" }, group: "Values" },
+      { key: "humidity_entity", label: "Outdoor humidity", domains: ["sensor"], classes: ["humidity"], find: { weatherstation: "humidity" }, group: "Values" },
+      { key: "pressure_entity", label: "Air pressure", domains: ["sensor"], classes: ["atmospheric_pressure", "pressure"], find: { weatherstation: "pressure" }, group: "Values" },
+      { key: "uv_entity", label: "UV index", domains: ["sensor"], find: { weatherstation: "uv" }, group: "Values" },
+      { key: "solar_entity", label: "Sunlight", domains: ["sensor"], classes: ["irradiance", "illuminance"], find: { weatherstation: "solar" }, group: "Values" },
+      TITLE_NAME] },
   // Velair (community card, issue #32): a climate Velair (HACS, domain velair) plans. Tile = the thermostat tile;
   // the popup adds Velair's schedule (today, week, on/off, editing a day) from Velair's WebSocket API and services
   // (scripts/local/31-velair.js, casoraVelairFind in 00-finder.js). Only offered when an entity has the platform velair.
@@ -567,6 +629,25 @@ window.CASORA_TILE_TYPES = [
     community: { desc: "Room temperature, target and whether the room heats on the tile. The popup sets the target as a manual change, goes back to automatic or picks a level, and shows the decision, the manual change and the house mode; a row opens the schedule: the week at a glance with each slot's level, switching the profile and editing a profile's time slots. For the rooms of the Smart Heating Control integration.",
       needs: "advanced_climate", needsText: "For every room of Smart Heating Control", needsMissing: "Smart Heating Control integration not installed yet" },
     fields: [ICON, TITLE_NAME] },
+  // TV remote (community card, card request #269): an Android/Google TV's remote entity of HA's Android TV Remote
+  // integration (casoraTvRemoteFind in 00-finder.js). Tile: name, on/off and the running app; popup: the third-party card
+  // Firemote for this TV when it is installed (it drives the TV through the Android Debug Bridge player on the same
+  // device), else Casora's own remote with the apps – scripts/local/53-tv-remote.js. Only offered with that integration.
+  { id: "casora_tv_remote", label: "TV remote", template: "casora_tv_remote", domains: ["remote"],
+    icon: "tv_remote", color: "var(--casora-color-blue, #5B8FC9)", entityLabel: "Remote", entityPlaceholder: "Your TV's remote",
+    onlyIf: (hass) => !!(window.casoraTvRemoteFind && window.casoraTvRemoteFind.present(hass)),
+    community: { desc: "Name, on or off and the running app on the tile. The popup shows the Firemote card for your TV when Firemote is installed from HACS: the full remote that looks like the real one. Without Firemote it shows Casora's own remote: arrows and OK, back, home, play/pause and volume, the apps to start and a hint what the full remote needs. For Android and Google TVs with the Android TV Remote integration.",
+      needs: "androidtv_remote", needsText: "For every TV of Android TV Remote", needsMissing: "Android TV Remote integration not installed yet", darkShots: true },
+    fields: [ICON,
+      { key: "firemote_entity", label: "Firemote: media player", domains: ["media_player"], advanced: true,
+        hint: "Firemote controls the TV through the Android Debug Bridge integration's media player. Empty: the one on the same device." },
+      { key: "firemote_family", label: "Firemote: device family", type: "select", advanced: true,
+        options: ["", "chromecast", "nvidia-shield", "onn", "xiaomi", "homatics", "amazon-fire"],
+        optionLabels: { "": "Automatic", chromecast: "Google TV", "nvidia-shield": "NVIDIA Shield", onn: "onn.", xiaomi: "Xiaomi", homatics: "Homatics", "amazon-fire": "Amazon Fire" },
+        hint: "Which remote Firemote draws. Automatic: from the device's maker." },
+      { key: "firemote_type", label: "Firemote: device model", type: "text", advanced: true, placeholder: "Automatic",
+        hint: "The model as Firemote names it, e.g. shield-tv-2019 or chromecast-hd. Empty: a usual model of the family." },
+      TITLE_NAME] },
   // Chart (community card, card request #50): any numeric sensor with a state class (CPU load of System Monitor,
   // temperature, power, energy). Tile: value with unit and a 24 h sparkline; popup: Casora's own chart over
   // 24 h / 7 / 30 days / a year as a line or bars with up to four sensors and the statistics of the main one
@@ -612,9 +693,9 @@ window.CASORA_TILE_TYPES = [
         classes: { binary_sensor: ["connectivity"] }, advanced: true, placeholder: "This camera",
         hint: "Optional. Another camera or a connection sensor that tells whether the camera is reachable, e.g. when the picture comes through a proxy (go2rtc, Frigate, Scrypted) that stays ready although the camera is gone. Picture and popup stay with this camera." },
       { key: "refresh_s", label: "Refresh image", type: "select", advanced: true, tileLevel: true,
-        options: ["5", "", "30", "60", "0"],
-        optionLabels: { "5": "Every 5 seconds", "": "Every 10 seconds", "30": "Every 30 seconds", "60": "Every 60 seconds", "0": "Never" },
-        hint: "How often the tile fetches a new still image while it is visible. The tile says \"Up to date\" while the picture is fresh and shows its age in the warning color when the camera stops delivering. “Never” fetches one picture when the tile appears and then leaves the camera alone, for battery cameras." },
+        options: ["5", "", "30", "60", "0", "detect"],
+        optionLabels: { "5": "Every 5 seconds", "": "Every 10 seconds", "30": "Every 30 seconds", "60": "Every 60 seconds", "0": "Never", "detect": "Only on detection" },
+        hint: "How often the tile fetches a new still image while it is visible. The tile says \"Up to date\" while the picture is fresh and shows its age in the warning color when the camera stops delivering. “Never” fetches one picture when the tile appears and then leaves the camera alone, for battery cameras. “Only on detection” does the same and fetches one new picture when the camera detects a person or motion." },
       // Frigate 2: live image instead of a still (23-frigate.js tileWatch) – only while visible and in front, else torn down.
       { key: "live_tile", label: "Live on the tile", type: "bool", boolDefault: false, advanced: true, tileLevel: true,
         hint: "Plays the muted live stream on the tile instead of the still image – only while the tile is visible and the page is open, so it uses more data only then. Without a stream (or if it fails) the tile keeps the still image." },
@@ -648,9 +729,10 @@ window.CASORA_TILE_TYPES = [
         placeholder: "Automatic",
         hint: "Optional. Another camera or image entity whose picture the tile shows. Without it, Casora uses a snapshot entity of the same camera if there is one (e.g. Reolink snapshots), otherwise this camera. The popup always shows this camera live." },
       { key: "refresh_s", label: "Refresh image", type: "select", advanced: true, tileLevel: true,
-        options: ["5", "", "30", "60", "0"],
-        optionLabels: { "5": "Every 5 seconds", "": "Every 10 seconds", "30": "Every 30 seconds", "60": "Every 60 seconds", "0": "Never" },
-        hint: "How often the tile fetches a new still image while it is visible. The tile says \"Ready\" while the picture is fresh and shows its age in the warning color when the doorbell stops delivering. “Never” fetches one picture when the tile appears and then leaves the camera alone, for battery cameras." },
+        // "Only on detection" (#399): like "Never", plus one picture per ring or detection (casora-core.js casoraCamMode).
+        options: ["5", "", "30", "60", "0", "detect"],
+        optionLabels: { "5": "Every 5 seconds", "": "Every 10 seconds", "30": "Every 30 seconds", "60": "Every 60 seconds", "0": "Never", "detect": "Only on detection" },
+        hint: "How often the tile fetches a new still image while it is visible. The tile says \"Ready\" while the picture is fresh and shows its age in the warning color when the doorbell stops delivering. “Never” fetches one picture when the tile appears and then leaves the camera alone, for battery cameras. “Only on detection” does the same and fetches one new picture when someone rings or the doorbell detects a person or motion." },
       { key: "talk", label: "Talk (experiment)", type: "bool", advanced: true, group: "Popup",
         hint: "Adds a Talk button under the live picture: your microphone goes to the doorbell through Home Assistant's own WebRTC connection. Only works over HTTPS, with the doorbell connected in your network (RTSP), and only if the doorbell accepts it – many Reolink doorbells don't. If it doesn't, the popup says so and listening keeps working." },
       // Second camera (#23): switcher on the live image in the popup; large image while listening/talking (tablet request).
@@ -804,7 +886,7 @@ window.CASORA_EXTRA_ICONS = Object.fromEntries([
   "window-closed", "heating_coil", "wind", "rooms", "soccer", "pulse", "lawn-mower", "coffee-maker", "paw",
   "coffee-espresso", "coffee-doppio", "coffee-cup", "coffee-cappuccino", "coffee-latte", "coffee-tall", "coffee-water",
   "coffee-milk", "coffee-tea", "chart", "velair", "list", "tasks", "grid", "cart", "universal", "kettle", "co", "heat_pump",
-  "coffee-milk", "coffee-tea", "chart", "velair", "list", "tasks", "grid", "cart", "universal", "kettle", "co", "map", "smart_heating",
+  "coffee-milk", "coffee-tea", "chart", "velair", "list", "tasks", "grid", "cart", "universal", "kettle", "co", "map", "smart_heating", "kitchen-timer", "ev-charger", "weather-station", "tv_remote",
 ].map((n) => [n, "/casora_assets/icons/" + n + ".svg"]));
 
 // Preview: show conditional cards (type: conditional) as the dashboard does –
@@ -1158,7 +1240,10 @@ window.CASORA_EXTRA_ICONS = Object.fromEntries([
       // casoraStateFit holds a second, short form (.sf-s) the dashboard shows only on narrow tiles – read the
       // long one ("Heizt auf 21°" was "Heizt auf 21°Heizt").
       if (d.body) d.body.querySelectorAll(".sf-s").forEach((n) => n.remove());
-      return ((d.body && d.body.textContent) || "").trim() || null;
+      // The whole markup does not match a phrase when casoraStateFit wraps the text ("Morgen 11:00 · Müllabfuhr" of the
+      // Agenda tile stayed German): translate the text that is left once more, as the dashboard does per text node.
+      const txt = ((d.body && d.body.textContent) || "").trim();
+      return (txt && typeof window.casoraTr === "function" ? window.casoraTr(txt) : txt) || null;
     } catch (e) {
       return null;
     }
@@ -1309,6 +1394,11 @@ window.CASORA_EXTRA_ICONS = Object.fromEntries([
       if (f.find.heatpump) {
         const HF = window.casoraHeatPumpFind;
         return (HF && HF.field(hass, tile.entity, f.find.heatpump)) || null;
+      }
+      // Weather station (card request 383): the reading's role on the station's devices, as the card reads it.
+      if (f.find.weatherstation) {
+        const WF = window.casoraWeatherStationFind;
+        return (WF && WF.field(hass, tile.entity, f.find.weatherstation)) || null;
       }
       // Smart meter (card request 208): the same meter the card uses, on the tile's integration.
       if (f.find.smartmeter) {

@@ -1,17 +1,21 @@
 // ── Living house photo: the weather outside, lightly over the room photo (stage 1) ───────────────────────────────────
 // Over the hero photo of Home and the rooms (casora_room on desktop and tablet, casora_mobile_bg behind the phone's
-// header) a light layer follows the weather entity of the dashboard: rain streaks, snow, a fog veil and a soft sway in
+// header) a light layer follows the weather entity of the dashboard: rain streaks, snow and a soft sway in
 // the wind. Clear, cloudy or unknown weather draws nothing at all. The condition is read the way the screensaver reads
 // it (46-screensaver.js, _casoraSaver.weather: unavailable or unknown = no weather).
-// Cost: one canvas per photo, drawn at half resolution with at most FPS frames a second (rain, snow, wind; the fog is a
-// still CSS gradient without a frame loop). Nothing runs while the page is hidden, the screensaver covers the dashboard,
-// prefers-reduced-motion is set, the performance mode is on or the Studio switch „Weather effects on the dashboard“ is off
-// (variable photo_weather, stored only as false; the phone's shell gets it from Home on save).
+// Cost: one canvas per photo, drawn at half resolution with at most FPS frames a second (rain, snow, wind).
+// Nothing runs while the page is hidden, the screensaver covers the dashboard,
+// prefers-reduced-motion is set, the performance mode is on or the Studio choice „Weather effects on the dashboard“ says so:
+// variable photo_weather on every room = 'off' | 'home' (Home only) | nothing (everywhere); a boolean from before the
+// choice reads as false = off, true = everywhere. A room can go against it with photo_weather_room = 'on' | 'off'
+// (Studio, room › Appearance). The phone's shell shows Home's photo and gets both from Home on save.
 // The layer sits between the photo and everything on it (z-index -9 inside the hero card), so text and tiles stay on
 // top; its strength is capped (MAX) and it fades out where the title sits (desktop: left edge, phone: the dissolve).
-//   window._casoraPhotoWx.mood(st)          → null | { rain, snow, fog, wind: 0…1, dir: ±1, key } (pure)
+//   window._casoraPhotoWx.mood(st)          → null | { rain, snow, wind: 0…1, dir: ±1, key } (pure)
 //   window._casoraPhotoWx.windKmh(st)       → wind speed of a weather state in km/h (NaN without one)
-//   window._casoraPhotoWx.enabled(vars)     → the Studio switch (on unless stored as false)
+//   window._casoraPhotoWx.mode(vars)        → the Studio choice: 'off' | 'home' | 'all'
+//   window._casoraPhotoWx.enabled(vars)     → mode is not 'off'
+//   window._casoraPhotoWx.shows(vars, home) → does this room's photo get the effect (home: is it the Home view)
 //   window._casoraPhotoWx.blocked(env)      → why nothing is drawn ('' = draw): { reduced, perf, hidden, saver }
 //   window._casoraPhotoWx.plan(mood, w, h)  → { drops, flakes, streaks } particle counts for a canvas of w × h
 //   window._casoraPhotoWx.attach(card, vars, hass, where) → '0'; called from the card's styles on every render
@@ -22,7 +26,7 @@
   W.FPS = 20;
   // Strongest alpha per layer; in the text zone it is multiplied by TEXT_ZONE (dev/unit/photo_weather.mjs checks the
   // contrast of white text over a mid-grey photo stays at least 4.5 : 1).
-  W.MAX = { rain: 0.34, snow: 0.54, fog: 0.18, wind: 0.16 };
+  W.MAX = { rain: 0.34, snow: 0.54, wind: 0.16 };
   W.TEXT_ZONE = 0.35;
   // Resolution of the canvas against its CSS size: soft streaks and flakes do not need retina pixels.
   W.SCALE = 0.5;
@@ -41,7 +45,7 @@
   var BASE = {
     rainy: { rain: 0.55 }, pouring: { rain: 1 }, 'lightning-rainy': { rain: 0.8 }, hail: { rain: 0.75 },
     snowy: { snow: 0.7 }, 'snowy-rainy': { snow: 0.45, rain: 0.35 },
-    fog: { fog: 1 },
+    // No fog: a grey veil over the photo read as a dirty screen, not as weather (06.12.2026): fog draws nothing.
     windy: { wind: 1 }, 'windy-variant': { wind: 1 },
   };
   W.mood = function (st) {
@@ -56,14 +60,26 @@
     var bearing = parseFloat(((st.attributes || {}).wind_bearing));
     // Bearing = where the wind comes from: from the west half (180…360°) it blows to the right.
     var dir = isFinite(bearing) ? (((bearing % 360) + 360) % 360 >= 180 ? 1 : -1) : 1;
-    var m = { rain: clamp(b.rain || 0), snow: clamp(b.snow || 0), fog: clamp(b.fog || 0), wind: windy ? wind : 0, sway: wind, dir: dir };
+    var m = { rain: clamp(b.rain || 0), snow: clamp(b.snow || 0), wind: windy ? wind : 0, sway: wind, dir: dir };
     // The key changes only in steps people would notice, so a wind reading that wobbles does not rebuild the layer.
     m.key = [st.state, Math.round(wind * 4), dir].join('|');
     return m;
   };
-  W.enabled = function (vars) {
+  // The choice of the dashboard. Before it was a choice, the switch stored false for off and nothing (or true) for on.
+  W.mode = function (vars) {
     var v = vars && vars.photo_weather;
-    return !(v === false || v === 'false' || v === 0 || v === '0');
+    if (v === false || v === 'false' || v === 0 || v === '0' || v === 'off') return 'off';
+    return v === 'home' ? 'home' : 'all';
+  };
+  W.enabled = function (vars) { return W.mode(vars) !== 'off'; };
+  // Off: nowhere. Otherwise the room's own switch wins; without one: Home always, the rooms only with "everywhere".
+  W.shows = function (vars, home) {
+    var mode = W.mode(vars);
+    if (mode === 'off') return false;
+    var r = vars && vars.photo_weather_room;
+    if (r === 'on') return true;
+    if (r === 'off') return false;
+    return mode === 'all' || !!home;
   };
   W.blocked = function (env) {
     var e = env || {};
@@ -85,9 +101,25 @@
   var mm = function (q) { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } };
   var mounts = [];
   var timer = null, gen = 0;
-  var env = function (vars) {
+  // Is the card on the Home view (00-finder.js casoraOnHomeView)? Asked only for "Home only" without a room switch;
+  // a card stays in its view, so the answer is kept once the card hangs in one.
+  var onHome = function (card, where) {
+    if (where === 'phone') return true;
+    if (!card) return false;
+    if (typeof card._casoraPwxHome === 'boolean') return card._casoraPwxHome;
+    var h = typeof window.casoraOnHomeView === 'function' ? window.casoraOnHomeView(card) : null;
+    if (h === true || h === false) card._casoraPwxHome = h;
+    return h === true;
+  };
+  var shown = function (card, vars, where) {
+    var mode = W.mode(vars);
+    if (mode === 'off') return false;
+    var r = vars && vars.photo_weather_room;
+    return W.shows(vars, mode === 'home' && r !== 'on' && r !== 'off' ? onHome(card, where) : false);
+  };
+  var env = function (vars, card, where) {
     return {
-      off: !W.enabled(vars),
+      off: !shown(card, vars, where),
       reduced: mm('(prefers-reduced-motion: reduce)'),
       perf: !!(window._casoraPerf && window._casoraPerf.on && window._casoraPerf.on()),
       hidden: !!document.hidden,
@@ -101,9 +133,6 @@
     + '.casora-pwx[data-where="phone"]{-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,' + W.TEXT_ZONE + ') 0%,#000 calc(var(--casora-mobile-hero-fade-start, 12%) + var(--casora-safe-top, 0px)),transparent calc(var(--casora-mobile-hero-p-handoff, 30%) + var(--casora-safe-top, 0px)));'
     + 'mask-image:linear-gradient(to bottom,rgba(0,0,0,' + W.TEXT_ZONE + ') 0%,#000 calc(var(--casora-mobile-hero-fade-start, 12%) + var(--casora-safe-top, 0px)),transparent calc(var(--casora-mobile-hero-p-handoff, 30%) + var(--casora-safe-top, 0px)));}'
     + '.casora-pwx canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}'
-    + '.casora-pwx .pwx-fog{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease;'
-    + 'background:linear-gradient(to bottom,rgba(var(--pwx-fog),calc(var(--pwx-a) * .45)) 0%,rgba(var(--pwx-fog),var(--pwx-a)) 58%,rgba(var(--pwx-fog),calc(var(--pwx-a) * .7)) 100%);}'
-    + '.casora-pwx.fog .pwx-fog{opacity:1;}'
     + '@media (prefers-reduced-motion: reduce){.casora-pwx{display:none !important;}}';
 
   var rnd = Math.random;
@@ -191,7 +220,7 @@
     for (var i = mounts.length - 1; i >= 0; i--) {
       var M = mounts[i];
       if (!M.wrap.isConnected) { mounts.splice(i, 1); continue; }
-      var why = W.blocked(env(M.vars));
+      var why = W.blocked(env(M.vars, M.card, M.where));
       M.wrap.style.display = why ? 'none' : '';
       if (why) { if (why === 'saver') waiting = true; continue; }
       if (!moving(M)) continue;
@@ -248,13 +277,10 @@
     wrap.className = 'casora-pwx';
     wrap.setAttribute('aria-hidden', 'true');
     wrap.setAttribute('data-where', where === 'phone' ? 'phone' : 'room');
-    var fog = document.createElement('div');
-    fog.className = 'pwx-fog';
     var cv = document.createElement('canvas');
-    wrap.appendChild(fog);
     wrap.appendChild(cv);
     ha.insertBefore(wrap, ha.firstChild);
-    M = { card: card, wrap: wrap, fog: fog, cv: cv, ctx: cv.getContext ? cv.getContext('2d') : null, cw: 0, ch: 0, w: 1, h: 1, mood: null, key: '', drops: [], flakes: [], streaks: [] };
+    M = { card: card, wrap: wrap, cv: cv, ctx: cv.getContext ? cv.getContext('2d') : null, cw: 0, ch: 0, w: 1, h: 1, mood: null, key: '', drops: [], flakes: [], streaks: [] };
     if (typeof ResizeObserver === 'function') {
       M.ro = new ResizeObserver(function () {
         if (!M.wrap.isConnected) return;
@@ -287,17 +313,15 @@
       var id = (where === 'phone' && W._phoneWx) || (window.casoraWx ? window.casoraWx(v, 'entity') : (v.weather_entity || ''));
       var st = id && hass && hass.states ? hass.states[id] : null;
       var m = W.mood(st);
-      var why = W.blocked(env(v));
+      var why = W.blocked(env(v, card, where));
       // Off for good (switch, reduced motion, performance) or nothing to show: no layer in the card at all.
       if (!m || why === 'off' || why === 'reduced' || why === 'perf') { unmount(card); return '0'; }
       var M = mount(card, where);
       if (!M) return '0';
       M.vars = v;
+      M.where = where;
       var dark = !!(hass && hass.themes && hass.themes.darkMode);
       M.dark = dark;
-      M.wrap.classList.toggle('fog', !!m.fog);
-      M.fog.style.setProperty('--pwx-fog', dark ? '150,158,170' : '238,236,232');
-      M.fog.style.setProperty('--pwx-a', String((W.MAX.fog * m.fog).toFixed(3)));
       if (m.key !== M.key) {
         M.key = m.key; M.mood = m;
         if (M.ctx) M.ctx.clearRect(0, 0, M.w, M.h);

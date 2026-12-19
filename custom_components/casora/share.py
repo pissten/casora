@@ -50,7 +50,8 @@ KIND = "casora-dashboard"
 EXTENSION = ".casora"
 # Casora settings that describe the home shown on the dashboard. Not: notify (push recipients and
 # place names), umzug/basis/welcome/community (state of this Studio, not of the dashboard).
-SHARE_SECTIONS = ("waste", "calendars", "scenes", "contacts", "security", "media", "night_entity", "ebike")
+# bin_types: own waste bin types, they colour the waste tile like the waste section.
+SHARE_SECTIONS = ("waste", "calendars", "scenes", "contacts", "security", "media", "night_entity", "ebike", "bin_types")
 TEMPLATES = "button_card_templates"
 STAGE_TTL = 30 * 60
 # Limits for a file read on import (a ZIP can unpack to much more than it weighs).
@@ -535,7 +536,23 @@ def apply_mapping(obj: Any, mapping: dict[str, str]) -> Any:
         if s in pairs:
             return pairs[s]
         return pattern.sub(lambda m: pairs[m.group(1)], s) if "." in s else s
-    return _map_strings(obj, fn)
+    return _map_keys(_map_strings(obj, fn), pairs)
+
+
+def _map_keys(obj: Any, pairs: dict[str, str]) -> Any:
+    """Dict keys that are exactly an old entity ID become the new one (names per entity, e.g. popup_extra_names #402,
+    free_value_labels); a key the dict already holds stays as it is."""
+    if isinstance(obj, list):
+        return [_map_keys(v, pairs) for v in obj]
+    if not isinstance(obj, dict):
+        return obj
+    out: dict = {}
+    for k, v in obj.items():
+        new = pairs.get(k, k) if isinstance(k, str) else k
+        if new != k and (new in obj or new in out):
+            new = k
+        out[new] = _map_keys(v, pairs)
+    return out
 
 
 # ─── Links between dashboards ─────────────────────────────────────────────────
@@ -706,6 +723,11 @@ def read_file(data: bytes, shipped: set[str] | frozenset[str] | None = None) -> 
             if not isinstance(settings, dict):
                 raise ShareError("broken", "settings are not readable")
             settings = {k: v for k, v in settings.items() if k in SHARE_SECTIONS}
+            if "bin_types" in settings:  # the import writes the store directly, not through settings/set
+                from .bin_types import bin_type_records
+                settings["bin_types"] = bin_type_records(settings["bin_types"])
+                if settings["bin_types"] is None:
+                    del settings["bin_types"]
             photos: dict[str, bytes] = {}
             for info in infos:
                 if not info.filename.startswith("photos/") or info.is_dir():

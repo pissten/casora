@@ -168,6 +168,15 @@ neben der alten.
 | **S7** | Zustand | Sicherheit, Kontakte, Schloss, Alarm, Updates, Netzwerk, Person, Batterie-Übersicht, Wetterwarnung | Symbol 64 in Ampelfarbe, daneben ein Satz („Alles zu“, „2 Fenster offen“), darunter höchstens 3 Kennzahlen; eine Hauptaktion („Alle verriegeln“) als Pille in der Bühne, Gefährliches nie gefüllt |
 | **S8** | Inhalt | Kalender, Abfall, Fußball, Szenen, Einkaufsliste, Liste von Entitäten, „Mehr“-Popup, Updates-Liste | keine eigene Bühne: der eigene Hauptbereich (Monatsraster, Tabelle, Szenenraster) steht an ihrer Stelle, in derselben Platte |
 
+**Kino (Entscheidung 13.12.2026):** Läuft auf einem Player etwas mit Cover (Film, Serie, Sender, Musik, Podcast, Spiel), steht das
+Cover groß hinter dem Kopf bis an den Popup-Rand und läuft per Maske in die Fläche aus (`UI.cinema`, `UI.cinemaOn`; der
+Rahmen malt es, `_syncCinema`). Kopf weiß auf dunklem Verlauf, Titel links darunter, Lautstärke als Balken unter den Tasten,
+bis zu vier Quellen als Pillen, Lautsprecher zum Gruppieren darunter. Höhe höchstens 46 % des Fensters; ein Hochformat-Cover
+im breiten Popup steht ganz vor seiner unscharfen Kopie. Beim Scrollen geht das Bild mit, der Kopf bekommt wieder die Farben
+des Popups. Ob Kino oder
+Rad, entscheidet der Moment des Öffnens und bleibt, solange das Popup offen ist (§1.6); ein Titel ohne Cover lässt den Platz
+mit einem ruhigen Symbol stehen. Beim Rad (§4.8, Schallplatte bzw. ruhige Scheibe) bleiben: Player ohne Cover und der Medien-Badge. Tests `media_cinema.mjs`, `r9740_media_cinema.mjs`.
+
 ### 4.2 Wert-Schrift
 
 | Wo | Maß |
@@ -245,7 +254,7 @@ die Typen S1–S8 und ihre Felder bleiben. `o.dial: false` behält die Platte (n
 |---|---|---|
 | (a) Wert | S1 Helligkeit/Stufe/Lautstärke, S2 Zielwert, S3 Position | drehbar: Ziehen **nur auf dem Ring** (nicht in der Mitte, nicht außen), Mausrad, Tastatur (Pfeile ±1 Schritt, Bild ±10, Pos1/Ende), `role="slider"`. Der Wert zeigt live mit, der Dienst kommt erst beim Loslassen (bei Tasten/Mausrad 400 ms nach dem letzten Schritt), Rückfrage wie überall. S2: Bereich `min`/`max`/`step` des Geräts, der Ring rastet auf den Schritt; − / + (44 rund) stehen in der Mitte und nehmen den Ring mit. Heizen (`heat`): Verlauf blau → orange → rot; der Ist-Wert (`current`) ist ein Punkt auf dem Ring. Medien: die Schallplatte (schwarzes Vinyl mit Rillen) dreht sich in der Mitte, solange es spielt, das Cover ist ihr rundes Etikett (ohne Cover: Gerätefarbe mit Note); „Lautstärke 35 %“ steht unter dem Rad. |
 | (b) Füllstand | S4 Fortschritt, Akku, Tank, Luftqualität, S6 mit Bereich (Prozent: 0–100) | nicht drehbar, kein Knopf; ohne Wert bleibt der Ring leer. Ein S6-Messwert ohne bekannten Bereich behält die Diagramm-Platte (kein Raten). S6 Leistung im Raum (Entscheidung 04.11.2026): Ring = Anteil am Haus (wenn der Hausverbrauch aus den Energie-Einstellungen bekannt ist; Wert bleibt „155 W“, darunter „18 % vom Haus“, nie über 100 %); sonst (Entscheidung 07.11.2026) Ring = Leistung jetzt gegen den üblichen Bereich des Raums: 95. Perzentil seiner Stunden-Maxima der letzten 30 Tage aus HAs Langzeit-Statistik (Summen-Raum: Maxima der Geräte je Stunde addiert), aufgerundet auf eine runde Stufe (… 100, 150, 200, 250, 300, 400, 500, 750, 1000 …), darunter „Üblich bis 500 W“; seltene Spitzen zählen so nicht, liegt der Wert darüber, ist der Ring voll (nie über 100 %), die Skala ändert sich nicht live (höchstens stündlich neu geholt). Weniger als 3 Tage Stunden-Werte: die Spitze der letzten 24 Std. aus der 5-Minuten-Statistik („Spitze 24 Std.: 2,9 kW“, nie kleiner als jetzt). Werte nie mitten im Wert umbrechen (geschützte Leerzeichen). Solange die Skala lädt, ein leerer Ring; Platte nur ohne Statistik; das Haus-Popup behält seinen Energiefluss. Das Diagramm einer S6-Bühne steht unter dem Rad. |
-| (c) Segmente | S7 über mehrere Dinge: Türen & Fenster, Schlösser, Batterien, Updates, Räume, Personen, Pulse | je Ding ein Segment in Ampelfarbe (grün in Ordnung, gelb beobachten, orange Warnung, rot Alarm, grau aus/nicht erreichbar; `UI.stage` Töne `good`/`caution`/`warn`/`bad`/`off`), Lücke 4° (ab 13 Dingen 2°, ab 25 1°), Name als Tooltip; nicht in Ordnung leuchtet weich. Türen & Fenster: offen und gekippt orange, rot nur in der Alarmstufe (`casoraSecurityLevel`, z. B. abwesend scharf; Prüfrunde u07-07, Test `kontakte_ring_ton.mjs`). `w`: gewichtete Segmente (Pulse: 3 ausgefallen, 40 gut). S7 ohne Liste: ein Ring in der Ampelfarbe (Pulse-Status: Gut grün, Beobachten gelb, Prüfen orange, Ausgefallen rot, Lernt/nicht erreichbar grau – r520). |
+| (c) Segmente | S7 über mehrere Dinge: Türen & Fenster, Schlösser, Batterien, Updates, Räume, Personen, Pulse | je Ding ein Segment in Ampelfarbe (grün in Ordnung, gelb beobachten, orange Warnung, rot Alarm, grau aus/nicht erreichbar; `UI.stage` Töne `good`/`caution`/`warn`/`bad`/`off`), Lücke 4° (ab 13 Dingen 2°, ab 25 1°), Name als Tooltip; nicht in Ordnung leuchtet weich. Türen & Fenster: offen und gekippt orange, rot nur in der Alarmstufe (`casoraSecurityLevel`, z. B. abwesend scharf; Prüfrunde u07-07, Test `kontakte_ring_ton.mjs`). `w`: gewichtete Segmente (Pulse: 3 ausgefallen, 40 gut). S7 ohne Liste: ein Ring in der Ampelfarbe (Pulse-Status: Gut grün, Beobachten gelb, Prüfen orange, Ausgefallen rot, Lernt/nicht erreichbar grau – r520). Binärsensor (#377): aktiv ein Ring in der festen Farbe seiner Art, offenes Fenster/Tür/Garage orange, Rauch/Gas/CO/Wasser/Problem/Sicherheit/Hitze/Manipulation rot, Bewegung/Belegung und alle übrigen neutral Teal (Ton `teal`), inaktiv leer; Verlaufspunkte und Band nehmen für jeden Eintrag dieselbe Farbe nach dessen eigenem Zustand, nie den Popup-Akzent (der folgt der Badge und damit dem Zustand jetzt; Test r9738). |
 
 **Monde** (statt der Schnellwahl-Kacheln, sobald die Bühne ein Dial ist)
 
@@ -368,7 +377,10 @@ Popups über `window._hpChartCfg(entity, titel, zeitraum, farbe, höhe)` (`01-ba
   unter der Bühne, rechts nur Listen (Netzwerk: WLANs, Geräte, Internet). Bleibt rechts nichts, wird das Popup einspaltig
   (552). Die Layout-Bausteine machen das selbst (`HH.layout`, `_casoraSoftKit.layout`: Feld `chart` bzw. `metric` oder
   `history: '<feld>'`; `history: false` nur mit Grund). Ausnahme Bild-Bühne S5 (über beide Spalten). Regeltest
-  `dev/unit/popup_v3_history_left.mjs`.
+  `dev/unit/popup_v3_history_left.mjs`. Ventilator und Luftreiniger bauen ihr Raster selbst: Zustand ist ihr einziger
+  Abschnitt. Mit höchstens 2 Zeilen einspaltig 552 (Bühne → Verlauf → Zustand); ab 3 Zeilen bleibt der Zustand rechts
+  neben Bühne und Verlauf, 900 (wie Regel B in §2: einspaltig nur bei kurzer rechter Spalte; Entscheidung 07.12.2026,
+  einspaltig rutschte die Liste bei 900 px Fensterhöhe unter den Rand). Test `fan_popup_one_column.mjs`.
 - **Höchstens ein Diagramm** – entweder auf der Bühne (S6) oder als Abschnitt „Verlauf“, nie beides.
 - **Nie** ein Diagramm über oder neben einer Bühne S1–S5; nie zwei Diagramme nebeneinander.
 - **Mehrere Messgrößen** in einem Diagramm nur mit Legende und höchstens 4 Serien; sonst eine Serie und die Wahl über
@@ -451,6 +463,7 @@ Ein Aufräum-Umbau entfernt so etwas nie still; jede dieser Funktionen hat einen
 | #81 | Jalousien (Raum, einzeln) | Zeile „Beschattungsautomatik“ als letzte Zeile der Jalousien-Liste, sofort aktualisierend; „Automatik heute“ als Unterzeile; Studio-Felder „Shade automation“ / „Automation today“ | Vorlagen `casora_popup_cover`, `casora_cover` |
 | #32 | Velair | Zeile „Zeitplan ›“ → Unterseite mit der Woche (ansehen, bearbeiten, an/aus, Ziel je Block); Zeile „Velair-Modus“ | `31-velair.js`, Teil `rows`, Seite `velair-plan` |
 | #240 | Smart Heating Control | Zeile „Zeitplan ›“ → Unterseite mit den Profilen (Tage, wechseln), der Woche und den Zeitfenstern je Tag (bearbeiten); Zeilen „Manuell“ (mit „Automatik“), „Modus“ des Hauses, „Entscheidung“ | `51-smart-heating.js`, Teil `rows`, Seite `shc-plan` (Test `smart_heating.mjs`) |
+| #269 | TV-Fernbedienung | Bühne S8: die Karte Firemote (HACS), wenn sie installiert ist und ein ADB-Player da ist, sonst Casoras eigene Fernbedienung (Steuerkreuz, OK, Zurück, Startseite, Wiedergabe/Pause, Lautstärke); Abschnitt „Apps“ (App starten); Zeile „Firemote“ mit dem, was für die volle Fernbedienung fehlt | `53-tv-remote.js`, Teile `stage`, `apps`, `hint` (Test `tv_remote.mjs`) |
 | #23 | Türklingel | Zeile „Ton ›“ → Unterseite mit den Lautstärke-Reglern (Klingelton, Sprechen, Lautsprecher) | `24-klingel.js`, Teil `tonrow`, Seite `klingel-ton` |
 | #89 | Fahrzeug | Kilometerstand im Abschnitt „Zustand“ (auch BMW CarData) | `03-popups.js`, Teil `state_s3` |
 | #56 | Wetter | „gefühlt“ in der Mitte des Rads, immer wenn die Quelle einen Wert hat (Attribut `apparent_temperature` oder Sensor, ohne Studio-Schalter); die gefühlte Kurve im Verlauf nach der Studio-Wahl; Zusätzliche Werte aus dem Studio (`weather_extras`: Taupunkt, Windböen, Bewölkung, Niederschlag, Sonneneinstrahlung …) als Zeilen in „Details“ nach Regen, Wind und UV (was Rad und diese drei zeigen, nicht doppelt) | Vorlage `casora_weather` (Popup), `00-finder.js` `weatherSources` |
@@ -486,8 +499,8 @@ Nicht zurück: #35 (Jalousie-Stufen bleiben die Monde Auf · Beschatten · Zu). 
 
 - Trefferflächen mindestens 44 × 44 (Schnellwahl-Kachel und Zeilen ohnehin größer).
 - Text auf Fläche mindestens 4,5 : 1, Symbole 3 : 1 – hell und dunkel (`dev/qa/popup-geo.mjs`).
-- Symbol auf Gerätefarbe (Listen, Bühne, Kopf, Chips): weiß, wenn Weiß dort mindestens 3 : 1 hat (Blau, Türkis, Rot), sonst
-  die dunkle Glyphe `--casora-soft-glyph-dark` (Gelb, Orange, Hellgrün) – `inkOn()` rechnet es, design-regeln.md §0.
+- Symbol auf Gerätefarbe (Listen, Bühne, Kopf, Chips): immer weiß (Entscheidung 06.12.2026) – `inkOn(fill)`,
+  design-regeln.md §0. Text auf der Farbe weiter nach Kontrast (`inkOn(fill, 4.5)`, dunkle Glyphe auf Gelb, Orange, Hellgrün).
 - Offline: Knöpfe, deren Gerät nicht erreichbar ist (Kamera, Sirene), sind ausgegraut (Deckkraft .5) und tun nichts.
 - Regler, Schalter und ± mit Namen für die Sprachausgabe (`aria-label`, `role`, Wert).
 - Auswahl zusätzlich über Form (Hinterlegung, Schatten), nie nur über Farbe.
