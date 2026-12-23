@@ -757,6 +757,7 @@
     "Bedeckt": "Coperto",
     "Beenden": "Termina",
     "Beendet": "Terminato",
+    "Seitenleiste": "Barra laterale",
     "Benachrichtigungen": "Notifiche",
     "Beobachten": "Osservare",
     "Bereitschaft": "Standby",
@@ -3181,6 +3182,24 @@
     "Speicherplatz": "Spazio su disco",
     "Prozessor": "Processore",
     "Update": "Aggiornamento",
+    "Deine Integrationen": "Le tue integrazioni",
+    "Weitere Änderungen": "Altre modifiche",
+    "Mediathek": "Libreria multimediale",
+    "Playlists, Alben und Radio": "Playlist, album e radio",
+    "Zur Warteschlange": "Aggiungi alla coda",
+    "Zur Warteschlange hinzugefügt": "Aggiunto alla coda",
+    "Konnte nicht abgespielt werden": "Impossibile riprodurre",
+    "Nochmal versuchen": "Riprova",
+    "Die Mediathek antwortet nicht.": "La libreria multimediale non risponde.",
+    "Dieser Player bietet gerade keine Mediathek an.": "Questo lettore al momento non offre una libreria multimediale.",
+    "Hier ist nichts zum Abspielen.": "Qui non c'è nulla da riprodurre.",
+    "In dieser Liste suchen": "Cerca in questo elenco",
+    "Titel, Alben, Playlists suchen": "Cerca brani, album, playlist",
+    "Home Assistant startet": "Home Assistant si sta avviando",
+    "Manipulation erkannt": "Manomissione rilevata",
+    "Erschütterung": "Vibrazione",
+    "Erschütterung erkannt": "Vibrazione rilevata",
+    "Manipulation": "Manomissione",
     "Tage": "giorni",
     "neue Folgen": "nuovi episodi",
     "1 neu": "1 nuovo",
@@ -3752,6 +3771,14 @@
     [
       "^(.+) entriegelt$",
       "{=1} sbloccata"
+    ],
+    [
+      "^(.+) verriegelt$",
+      "{=1} bloccata"
+    ],
+    [
+      "^(.+) klemmt$",
+      "{=1} inceppata"
     ],
     [
       "^Gestern, (.+)$",
@@ -5719,6 +5746,10 @@
     ],
     [
       "^(.+) ist fertig$",
+      "{=1} è finito"
+    ],
+    [
+      "^(.+) fertig$",
       "{=1} è finito"
     ],
     [

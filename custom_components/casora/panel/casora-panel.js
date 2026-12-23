@@ -59,7 +59,7 @@ function clock12(hass) {
   if (loc.time_format === "12") return true;
   if (loc.time_format === "24") return false;
   try {
-    return new Intl.DateTimeFormat(loc.language || (hass && hass.language) || navigator.language || "en",
+    return new Intl.DateTimeFormat(loc.language || (hass && hass.language) || navigator.language || "en",   // display-zone: fallback, asks the language for 12 or 24 hours only
       { hour: "numeric" }).resolvedOptions().hour12 === true;
   } catch (e) { return false; }
 }
@@ -1422,6 +1422,19 @@ function tileTwinKey(t) {
   return stable([t.template || t.type, t.entity || ""]);
 }
 
+// The temperature the dashboard's header shows (weatherNow, 00-finder.js): own sensor, else the outdoor sensor, else the
+// weather service. null when the dashboard code is not loaded or there is no weather.
+function weatherNowOf(hass, V) {
+  const D = window.casoraDevice;
+  if (!hass || !V || !V.weather_entity || !(hass.states || {})[V.weather_entity] || !D || !D.weatherNow) return null;
+  const s = V.weather_temp_sensor && hass.states[V.weather_temp_sensor];
+  const a = (s && s.attributes) || {}, unit = String(a.unit_of_measurement || "");
+  const own = !!s && (a.device_class === "temperature" || /°|^K$/.test(unit) || (!unit && !a.device_class));
+  const r = D.weatherNow(hass, V.weather_entity, { temp: own ? V.weather_temp_sensor : "" });
+  const n = r && r.value != null ? Number(r.value) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
 // Matched by template AND entity, never by position.
 function syncCamerasMobile(pair, hass) {
   const rooms = ((pair.desktop || {}).compact || {}).rooms || [];
@@ -2703,6 +2716,12 @@ const SECTIONS = [
       // on every touch device (owner, 03.11.2026: one setting). Under Screen, not Phone (issue 186: read as phone only).
       // The tablet reads swipe_rooms from the room views (casora-core.js, window._casoraSwipeRooms), the phone's bottom
       // bar card gets it on save (markPhoneManaged). Never with a mouse (owner, 12.11.2026).
+      // Laundry still inside (02-devices.js L.state, casora-core.js window._casoraLaundryInside): "" = until someone
+      // presses "Unloaded" or the door opens, 2h/4h/8h = then like a plain "Done", "off" = never a reminder.
+      { key: "laundry_inside", sub: "chrome", label: "Laundry still inside", type: "select", auto: true, scope: "dashboard",
+        options: ["", "2h", "4h", "8h", "off"],
+        optionLabels: { "": "Until unloaded", "2h": "Hide after 2 hours", "4h": "Hide after 4 hours", "8h": "Hide after 8 hours", off: "Never show" },
+        hint: "After a cycle the washer or dryer tile reminds you that laundry is still inside, until you press Unloaded. Here it can also go away on its own, or never show." },
       { key: "swipe_rooms", sub: "chrome", label: "Swipe between rooms", type: "bool",
         boolDefault: false, auto: true, scope: "dashboard",
         hint: "On a phone or tablet, swipe left or right on Home or an open room to get to the next or previous room, in the order of the room menu." },
@@ -2725,6 +2744,8 @@ const SECTIONS = [
         options: ["all", ""],
         optionLabels: { all: "All", "": "Home page as icon" },
         hint: "Without the text, one more room fits in the bar." },
+      { key: "show_room_bar", sub: "chrome", label: "Show room bar", type: "bool", boolDefault: true, auto: true, scope: "dashboard",
+        hint: "Off for a tablet that belongs to one room. Swiping between rooms still works when it is switched on." },
       // Screensaver for wall tablets (scripts/local/46-screensaver.js). Off until a dashboard turns it on; the kind
       // "" shows one after the other. Live is the eleventh and is never part of that mix.
       { key: "casora_screensaver", sub: "chrome", label: "Start the screensaver", type: "select", auto: true, scope: "dashboard",
@@ -2774,6 +2795,20 @@ const SECTIONS = [
       { ...E("casora_screensaver_wake", "Wake on", ["binary_sensor"]), sub: "chrome", auto: true, scope: "dashboard",
         classes: ["motion", "occupancy", "presence"], rank: tabletRoomFirst, placeholder: "Off",
         hint: "Tablets only. When this sensor sees someone, the screensaver ends and Home shows. At night only a dimmed clock appears." },
+      // In the room (46-screensaver.js S.presenceOn/Off): '' = the sensor wakes the dashboard (above); 'saver' = while
+      // someone is in the room the screensaver shows, nobody there: the display goes dark. A touch or „Wake when
+      // someone comes close“ shows the dashboard.
+      { key: "casora_screensaver_presence", sub: "chrome", label: "When someone is in the room", type: "select", auto: true, scope: "dashboard",
+        when: (v) => !!v.casora_screensaver_wake, options: ["", "saver"],
+        optionLabels: { "": "Show the dashboard", saver: "Show the screensaver" },
+        hint: "Show the screensaver: while someone is in the room, the screensaver stays until a touch. When nobody is in the room, the display goes dark. Fully Kiosk turns the screen off, an iPad only shows black." },
+      { ...E("casora_screensaver_near", "Wake when someone comes close", ["binary_sensor"]), sub: "chrome", auto: true, scope: "dashboard",
+        when: (v) => !!v.casora_screensaver_wake && v.casora_screensaver_presence === "saver", placeholder: "Only by touch",
+        hint: "This sensor shows the dashboard, for example the camera motion sensor of the Home Assistant app on the tablet." },
+      // „Not when“ (46-screensaver.js S.wakeExcept): a player or switch that holds the wake back, e.g. during a film.
+      { ...E("casora_screensaver_wake_except", "Not when", ["media_player", "input_boolean", "switch"]), sub: "chrome", auto: true, scope: "dashboard",
+        when: (v) => !!v.casora_screensaver_wake, placeholder: "Always wake",
+        hint: "While this player plays or this switch is on, the sensor does not wake the tablet, for example during a film. A touch still wakes it." },
       { key: "casora_screensaver_wake_screen", sub: "chrome", label: "Turn the screen on", type: "bool", boolDefault: true, auto: true, scope: "dashboard",
         when: (v) => !!v.casora_screensaver_wake,
         hint: "With Fully Kiosk Browser: also switches the tablet's screen on. At night only dimmed, or not at all." },
@@ -2892,6 +2927,11 @@ const SECTIONS = [
       // #179: weekday and date in small type under the time.
       { key: "show_date", label: "Show date", type: "bool", boolDefault: false, always: true,
         hint: "Weekday and date in small type under the time." },
+      // #337: a clock to read from across the room.
+      { key: "time_size", label: "Clock size", type: "select", seg: true, always: true, options: ["", "large"],
+        optionLabels: { "": "Normal", large: "Large" } },
+      { key: "date_size", label: "Date size", type: "select", seg: true, always: true, options: ["", "large"],
+        optionLabels: { "": "Normal", large: "Large" }, when: (v) => v.show_date === true },
       // Always visible: without an entry the clock takes sensor.time, and that should show.
       { ...E("time_entity", "Time sensor", ["sensor"]), accept: "clock", always: true, placeholder: "Automatic",
         hint: "Only needed if the clock should follow another sensor that shows a time. Empty: automatic." },
@@ -4724,7 +4764,14 @@ let casoraTimeLoad = null;
 const casoraTimeReady = () => {
   if (window.casoraClockText) return Promise.resolve();
   if (!casoraTimeLoad) {
-    casoraTimeLoad = (window.casoraImportScript || ((p) => import("/casora_scripts/" + p)))("casora-time.js").catch(() => { casoraTimeLoad = null; });
+    casoraTimeLoad = (window.casoraImportScript || ((p) => import("/casora_scripts/" + p)))("casora-time.js").catch(() => {
+      casoraTimeLoad = null;
+      // Degraded like casora-core.js: the helpers the Studio calls, in the device zone, so a time in it never throws.
+      const day = (t, hass, n) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (n || 0)).getTime(); };   // display-zone: fallback, casora-time.js failed to load: device zone by design
+      window.casoraTimeZone ||= () => undefined;
+      window.casoraDayStart ||= day;
+      window.casoraDayKey ||= (t) => String(day(t));
+    });
   }
   return casoraTimeLoad;
 };
@@ -7791,7 +7838,7 @@ class CasoraPanel extends HTMLElement {
           --wash-fill:var(--casora-studio-wash-fill, rgba(118,118,128,0.12)); --wash-faint:var(--casora-studio-wash-faint, transparent);
           --wash-line:var(--casora-studio-wash-line, rgba(60,60,67,0.15)); --wash-ring:var(--casora-studio-wash-ring, rgba(60,60,67,0.30));
           --sel-glyph:var(--casora-studio-sel-glyph, var(--studio-teal));
-          --fold-ink:var(--casora-studio-fold-ink, rgba(60,60,67,0.30));
+          --fold-ink:var(--casora-studio-fold-ink, rgba(60,60,67,0.62));
           --lsub-ink:var(--casora-studio-lsub-ink, var(--ink-2));
           --swatch-rim:var(--casora-studio-swatch-rim, rgba(0,0,0,0.12));
           --scdot:var(--casora-studio-scdot, rgba(118,118,128,0.12));
@@ -8013,7 +8060,7 @@ class CasoraPanel extends HTMLElement {
         :host(.phone.is-light) .card > .chead::after,
         :host(.phone.is-light) .tile > .thead::after { background:rgba(0,0,0,0.045); }
         :host(.phone.is-light) .band:not(.detail) .card > .chead .fold,
-        :host(.phone.is-light) .band:not(.detail) .tile > .thead .fold { color:rgba(60,60,67,0.30); }
+        :host(.phone.is-light) .band:not(.detail) .tile > .thead .fold { color:rgba(60,60,67,0.62); }
         :host(.phone.is-light) .shot { background:#ffffff; }
         :host(.phone.is-light) .shot:not(.empty) .shotover { background:rgba(0,0,0,0.30); }
         :host(.phone.is-light) .shot:hover .shotover, :host(.phone.is-light) .shot.over .shotover { color:#fff; }
@@ -8753,7 +8800,7 @@ class CasoraPanel extends HTMLElement {
         #pane .phonepops .poprow { padding-left:42px; padding-right:0; }
         #pane .phonepops .poprow + .poprow::before { left:42px; right:0; }
         #pane .phonepops .popchev { color:var(--fold-ink, var(--casora-studio-fold-ink, rgba(255,255,255,0.42))); }
-        :host(.phone.is-light) #pane .phonepops .popchev { color:rgba(60,60,67,0.30); }
+        :host(.phone.is-light) #pane .phonepops .popchev { color:rgba(60,60,67,0.62); }
         :is(#pane.stack, #pane .phonepops) .popempty { padding:14px var(--card-pad-h); font-size:var(--t-foot); color:var(--ink-2); }
         #pane.stack .band .grouphead.stackhead { margin-bottom:0; }
         #pane.stack .grouphead.stackhead { display:flex; align-items:center; gap:10px; cursor:pointer;
@@ -9636,7 +9683,7 @@ class CasoraPanel extends HTMLElement {
           text-shadow:var(--casora-studio-phone-head-shadow, none);
         }
         :host(.phone.is-light) .sidehead.phonehead small {
-          color:var(--casora-studio-phone-head-sub, var(--casora-studio-cap-sub, color-mix(in srgb, var(--ink) 48%, transparent)));
+          color:var(--casora-studio-phone-head-sub, var(--casora-studio-cap-sub, color-mix(in srgb, var(--ink) 66%, transparent)));
         }
         :host(.phone) .card.grouprow > .chead { cursor:pointer; }
         /* Badges and Tiles are rows in the list and the room is in the title,
@@ -10494,7 +10541,8 @@ class CasoraPanel extends HTMLElement {
           background:rgba(255,255,255,0.94);
           color:rgba(0,0,0,0.88);
         }
-        .miniphone .mp-scene ha-icon { --mdc-icon-size:26px; }
+        .miniphone .mp-scene ha-icon { --mdc-icon-size:26px; flex:none; }
+        .miniphone .mp-scene > span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
         .miniphone .mp-scenes.grid {
           display:grid; grid-template-columns:repeat(2, minmax(0, 1fr));
           gap:12px 11px; overflow:visible; margin-top:4px;
@@ -11016,6 +11064,10 @@ class CasoraPanel extends HTMLElement {
         }
         .miniroom .mini-fill[data-pv] { border-radius:14px; }
         .miniroom .mini-time { border-radius:6px; }
+        .miniroom .mini-time.large { font-size:2.4em; }
+        .miniroom .mini-time.large .mini-date { font-size:.3em; }
+        .miniroom .mini-time.datelarge .mini-date { font-size:1.1em; }
+        .miniroom .mini-time.large.datelarge .mini-date { font-size:.42em; }
         .miniroom .mz-np { border-radius:18px; }
         .miniroom [data-pv], .miniroom .pbadge[data-mk], .miniroom .mtile[data-mk] {
           outline:1.5px solid transparent; outline-offset:3px;
@@ -12024,12 +12076,12 @@ class CasoraPanel extends HTMLElement {
         }
         .psheet-search {
           display:flex; align-items:center; gap:8px; margin:0 12px 8px; padding:0 12px;
-          height:40px; border-radius:var(--r-m); background:var(--casora-studio-chip-hi, rgba(118,118,128,0.24));
+          flex:0 0 40px; height:40px; border-radius:var(--r-m); background:var(--casora-studio-chip-hi, rgba(118,118,128,0.24));
         }
         .psheet-search svg { width:17px; height:17px; flex:0 0 17px; color:rgba(235,235,245,0.6); }
         .psheet-search input, .psheet-search input:focus {
           flex:1 1 auto; min-width:0; height:100%; padding:0; border:0; outline:none;
-          background:none; box-shadow:none; color:#fff; font-size:var(--t-body);
+          background:none; box-shadow:none; color:var(--ink, #fff); font-size:var(--t-body);
         }
         .psheet-list {
           flex:1 1 auto; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y;
@@ -13798,10 +13850,17 @@ class CasoraPanel extends HTMLElement {
     // ⌘S / Strg+S sichert, ohne das Studio zu verlassen (der Knopf dafür ist in „Fertig“ aufgegangen).
     this._gOn(document, "keydown", (ev) => {
       if (!(ev.metaKey || ev.ctrlKey) || ev.shiftKey || ev.altKey || String(ev.key).toLowerCase() !== "s") return;
+      const save = () => { if (this.isConnected && this._state && this._isDirty() && !this._saveBlocked && !this._saving) this._save(); };
+      // A field takes over what was typed after a short pause: right after the last key nothing was unsaved yet, and the
+      // shortcut saved nothing.
+      const wait = 400 - (Date.now() - typedAt);
+      if (wait > 0 && this.isConnected && this._state) { ev.preventDefault(); setTimeout(save, wait); return; }
       if (!this.isConnected || !this._state || !this._isDirty() || this._saveBlocked || this._saving) return;
       ev.preventDefault();
-      this._save();
+      save();
     });
+    let typedAt = 0;
+    this._gOn(document, "input", () => { typedAt = Date.now(); });
     // Fields typed into since they got the focus keep ⌘Z for themselves; an untouched field (the device field that
     // opens by itself after adding a tile) has nothing to undo, so the Studio undoes (Prüfrunde u02-05).
     const typed = new WeakSet();
@@ -15861,6 +15920,8 @@ class CasoraPanel extends HTMLElement {
       const withTiles = (rooms || []).some((r) => (r.tiles || []).length);
       const st = (rooms || []).length ? mobileFromRooms(bundle.mobile, bundle.templates, rooms)
         : blankMobileState(bundle.mobile, names);
+      // The Cameras tile a later save would add belongs there from the start.
+      if (withTiles) syncCamerasMobile({ desktop: { compact: { rooms } }, mobile: st }, this._hass);
       // Die Navbar unten (Home, Räume, Szenen) gehört auch zu leeren Räumen dazu.
       if (!(st.chrome.extraCards || []).some((c) => c && c.type === MOBILE_NAV)) {
         st.chrome.extraCards = (st.chrome.extraCards || []).concat([{ type: MOBILE_NAV }]);
@@ -17201,6 +17262,8 @@ class CasoraPanel extends HTMLElement {
       return null;
     }
     let pair;
+    // What the phone half looks like in Home Assistant now: a save compares against it (_saveRun).
+    const seen = stable(mcfg.views);
     try {
       pair = extractPair(cfg, mcfg, cfg.button_card_templates, this._editableKeys());
     } catch (e) {
@@ -17209,6 +17272,7 @@ class CasoraPanel extends HTMLElement {
     }
     pair.mobileUrl = mpath;
     pair.mobileRaw = mcfg;
+    pair.mobileSeen = seen;
 
     const back = expandPair(pair);
     pair.safe = phoneRoundTrips(back.mobile, mcfg);
@@ -17268,6 +17332,7 @@ class CasoraPanel extends HTMLElement {
       applyScenePick(mcfg, rooms);
       await this._hass.callWS({ type: "lovelace/config/save", url_path: pair.mobileUrl, config: mcfg });
       pair.mobileRaw = clone(mcfg);
+      pair.mobileSeen = stable(mcfg.views);
       if (res.renamed) this._log(`phone layout: ${res.renamed} renamed room(s) brought up to date`, "ok");
       if (stale.chips) this._log("phone layout: room badges brought up to date", "ok");
       if (stale.scenes) this._log("phone Scenes: badge selection brought up to date", "ok");
@@ -17343,6 +17408,7 @@ class CasoraPanel extends HTMLElement {
       this._raw = clone(cfg);
       this._seenViews = stable(cfg.views);
       pair.mobileRaw = clone(mcfg);
+      pair.mobileSeen = stable(mcfg.views);
       await mark();
       this._log(`phone tile sizes from the Hemma backup: ${r.phone} phone tile(s), ${r.desk} room tile(s)`, "ok");
       this._sizeNote = r.phone;
@@ -17574,6 +17640,8 @@ class CasoraPanel extends HTMLElement {
     if (this._reloadAfterSave) {
       this._reloadAfterSave = false;
       if (this._state === s) {
+        // An earlier "Not saved" or "Save now" is about edits that are gone now.
+        if (this._bToastHide) this._bToastHide();
         this._discardDraft();
         await this._load();
       }
@@ -17608,6 +17676,7 @@ class CasoraPanel extends HTMLElement {
     // Everything outside views is the dashboard's, not this session's, so it is
     // read back at save time rather than written from the copy taken at load.
     let live = null;
+    let overwrite = false;
     try {
       live = await this._ws({ type: "lovelace/config", url_path });
     } catch (e) {
@@ -17629,17 +17698,32 @@ class CasoraPanel extends HTMLElement {
           return false;
         }
         this._log("saving over the other window's changes", "warn");
+        overwrite = true;
       }
     }
     // Handy-Hälfte schon hier lesen: zwischen dem Bauen von cfg und dem Absenden liegt kein await mehr,
     // sonst gälte eine Änderung in der Wartezeit als gespeichert, ohne in cfg zu stehen.
     let mbase = pair && pair.safe !== false ? pair.mobile.extras : null;
     if (pair && pair.safe !== false) {
+      let changed = false;
       try {
         const mlive = await this._ws({ type: "lovelace/config", url_path: pair.mobileUrl });
         mbase = omit(mlive, ["views", "button_card_templates"]);
+        changed = pair.mobileSeen !== undefined && stable(mlive.views) !== pair.mobileSeen;
       } catch (e) {
         this._log("could not re-read the phone layout before saving: " + e.message, "warn");
+      }
+      // The phone half was written over without a word when only that dashboard had changed (HA's own editor).
+      if (changed && !overwrite) {
+        this._log("the phone layout changed somewhere else since it was opened", "warn");
+        const pick = await this._askSaveConflict();
+        if (this._state !== s || this._pair !== pair) return false;
+        if (pick === "reload") { this._reloadAfterSave = true; return false; }
+        if (pick !== "save") {
+          this._status(trLabel("Not saved - this dashboard was changed in another window."), "err");
+          return false;
+        }
+        this._log("saving over the other window's changes", "warn");
       }
     }
 
@@ -17801,6 +17885,7 @@ class CasoraPanel extends HTMLElement {
           type: "lovelace/config/save", url_path: pair.mobileUrl, config: mcfg,
         });
         pair.mobileRaw = clone(mcfg);
+        pair.mobileSeen = stable(mcfg.views);
         this._log(`saved phone layout  ${JSON.stringify(mcfg).length.toLocaleString()} bytes`, "ok");
       }
       this._dropDraft(url_path);
@@ -18075,11 +18160,11 @@ class CasoraPanel extends HTMLElement {
     if (stable(d.s.concat([p && p.safe !== false ? d.m : null])) === cur) { this._dropDraft(url); return; }
     const tr = trLabel;
     const when = new Date(d.at);
-    const sameDay = when.toDateString() === new Date().toDateString();
+    const sameDay = window.casoraDayKey(when, this._hass) === window.casoraDayKey(Date.now(), this._hass);
     const hhmm = when.toLocaleTimeString(this._hass && this._hass.locale && this._hass.locale.language,
-      { hour: "2-digit", minute: "2-digit" });
+      { hour: "2-digit", minute: "2-digit", timeZone: window.casoraTimeZone(this._hass) });
     const stamp = sameDay ? hhmm : when.toLocaleDateString(this._hass && this._hass.locale
-      && this._hass.locale.language, { day: "numeric", month: "numeric" }) + " " + hhmm;
+      && this._hass.locale.language, { day: "numeric", month: "numeric", timeZone: window.casoraTimeZone(this._hass) }) + " " + hhmm;
     const moved = d.base !== this._draftBase();
     this._draftOff = true;
     let res = null;
@@ -21678,10 +21763,10 @@ class CasoraPanel extends HTMLElement {
         if (own && typed && !(list || []).includes(typed) && (!hits.length || typed.includes("."))) {
           listEl.appendChild(row(typed, "Use \u201c" + typed + "\u201d", null, false));
         }
-        if (!hits.length && !typed) {
+        if (!hits.length && !listEl.childElementCount) {
           const e = document.createElement("div");
           e.className = "psheet-empty";
-          e.textContent = "Nothing to choose";
+          e.textContent = typed ? "Nothing found in Home Assistant." : "Nothing to choose";
           listEl.appendChild(e);
         }
       };
@@ -25970,7 +26055,7 @@ class CasoraPanel extends HTMLElement {
         const t = Date.parse(iso);
         if (!isFinite(t)) return "Never yet";
         const m = Math.round((Date.now() - t) / 60000);
-        if (!rtf) return new Date(t).toLocaleDateString();
+        if (!rtf) return new Date(t).toLocaleDateString(undefined, { timeZone: window.casoraTimeZone(H) });
         if (m < 60) return rtf.format(-Math.max(0, m), "minute");
         const h = Math.round(m / 60);
         if (h < 24) return rtf.format(-h, "hour");
@@ -26854,6 +26939,15 @@ class CasoraPanel extends HTMLElement {
     const trow = document.createElement("div");
     trow.className = "mp-title";
     trow.dataset.jump = "Appearance";
+    // The title and the weather open their settings, as in the desktop preview; both belong to Home unless a room is open.
+    const pick = (what) => (ev) => {
+      ev.stopPropagation();
+      const hi = ((this._state || {}).compact || { rooms: [] }).rooms.findIndex((r) => r.path === "home");
+      if (!roomPop && hi >= 0 && hi !== this._room) { this._room = hi; this._renderTabs(); }
+      this._pvPick(what);
+    };
+    trow.dataset.pv = "room";
+    trow.onclick = pick("room");
     const h1 = document.createElement("span");
     h1.className = "mp-name";
     const dRooms = (this._pair && this._pair.desktop.compact.rooms) || [];
@@ -26864,7 +26958,8 @@ class CasoraPanel extends HTMLElement {
     const wtemp = went && this._hass.states[wv.weather_temp_sensor];
     // Sensor nicht verfügbar: wie am Desktop auf die Temperatur des Wetters zurückfallen.
     const sensed = wtemp ? Number(wtemp.state) : NaN;
-    const deg = Number.isFinite(sensed) ? Math.round(sensed)
+    const now = weatherNowOf(this._hass, wv);
+    const deg = now !== null ? Math.round(now) : Number.isFinite(sensed) ? Math.round(sensed)
       : (went ? Math.round(Number(went.attributes.temperature)) : null);
     if (deg !== null && !Number.isNaN(deg)) {
       const w = document.createElement("span");
@@ -26889,6 +26984,8 @@ class CasoraPanel extends HTMLElement {
       wg.src = wsrc || iconUrl("weather");
       const wwrap = document.createElement("span");
       wwrap.className = "mp-wx";
+      wwrap.dataset.pv = "weather";
+      wwrap.onclick = pick("weather");
       wwrap.appendChild(w);
       wwrap.appendChild(wg);
       if (!this._phoneFilter) trow.appendChild(wwrap);
@@ -28288,7 +28385,10 @@ class CasoraPanel extends HTMLElement {
       }
     }
     q(".mini-time").style.visibility = V.show_time === false ? "hidden" : "";
+    q(".mini-time").classList.toggle("large", V.time_size === "large");
+    q(".mini-time").classList.toggle("datelarge", V.date_size === "large");
     const tabs = q(".mini-tabs");
+    tabs.style.visibility = V.show_room_bar === false ? "hidden" : "";
     const strip = document.createElement("span");
     strip.className = "mini-strip";
     tabs.appendChild(strip);
@@ -28392,6 +28492,8 @@ class CasoraPanel extends HTMLElement {
       const n = parseFloat(we.state);
       deg = Number.isFinite(n) ? n : (we.attributes && we.attributes.temperature);
     }
+    const now = weatherNowOf(this._hass, V);
+    if (now !== null) deg = now;
     const wx = q(".mini-weather");
     if (wt) wx.dataset.mk = "w";
     if (deg != null) {
@@ -29503,7 +29605,7 @@ class CasoraPanel extends HTMLElement {
       box.appendChild(h);
     };
     subhead("Own popup");
-    type.fields.filter((f) => /^free_/.test(f.key) && (hasEntity || f.key !== "free_controls") && (!f.when || f.when(P))).forEach((f) => {
+    type.fields.filter((f) => /^free_/.test(f.key) && (hasEntity || !/^free_(controls|status|since)$/.test(f.key)) && (!f.when || f.when(P))).forEach((f) => {
       const cur = P[f.key];
       if (f.type === "list") {
         put(f.label, this._chipPicker(Array.isArray(cur) ? cur : [], f.domains || ["sensor"], (items) => {
@@ -29547,6 +29649,15 @@ class CasoraPanel extends HTMLElement {
           // "History of" shows with the history switch only.
           save(type.fields.some((m) => m.when && /^free_/.test(m.key) && m.key !== f.key && m.when(P) !== m.when({ ...P, [f.key]: cur })));
         }, f.label));
+        hintOf(f);
+        return;
+      }
+      if (f.type === "text") {
+        const input = document.createElement("input");
+        input.value = cur || "";
+        input.placeholder = f.placeholder || "";
+        input.onchange = () => { P[f.key] = input.value.trim(); save(false); };
+        put(f.label, input);
         hintOf(f);
         return;
       }
@@ -31501,6 +31612,7 @@ function previewHasError(doc) {
 
 // Casora: Bausteine des Panels für Casora-Erweiterungen (Import-Assistent, Geräte-Assistent).
 window.__casoraPanelInternals = {
+  dashScopedKeys,
   setupStep, hiddenFromAs,
   blankRoom, roomPhoto, slug, translit, expandConfig, expandAny, extractAny, retargetRoutes, mobileFromRooms,
   applyScenePick, confirmEntities, confirmNames, entityUsers, wrapCustomCard, hostCard, FINGERPRINT_KEY, fingerprintOf, refreshTemplates, templatePrint, TILE_TYPES, USER_TILE_TYPES,

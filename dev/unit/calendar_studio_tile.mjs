@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { loadPanel } from './lib/testhaus.mjs';
+import { loadSaverClock } from './lib/core_clock.mjs';
 import { loadCalendars } from './lib/calendars_block.mjs';
 
 const read = (p) => fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
@@ -42,6 +43,7 @@ const makeWindow = ({ withRule = true, waste = null } = {}) => {
   if (withRule && rule) new Function('window', rule)(w);
   // The Studio loads the finder too: casoraCalendars picks the calendars (the same block as the dashboard).
   if (withRule) loadCalendars(w);
+  loadSaverClock(w);
   return w;
 };
 const tileStateWord = (w) => new Function('window', tileStateWordSrc)(w);
@@ -59,6 +61,7 @@ const calTile = { variables: {} };
 {
   const w = makeWindow();
   delete w.casoraDevice;
+  loadSaverClock(w);   // casoraHomeWall
   new Function('window', 'document', read('custom_components/casora/scripts/local/00-finder.js'))(w, { querySelector: () => null });
   const only = { 'calendar.bins': { state: 'on', attributes: { message: 'Pickup', ...running } } };
   const settings = { calendars: [], waste: { calendar: 'calendar.bins' } };

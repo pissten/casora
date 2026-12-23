@@ -757,6 +757,7 @@
     "Bedeckt": "Betrokken",
     "Beenden": "Stoppen",
     "Beendet": "Beëindigd",
+    "Seitenleiste": "Zijbalk",
     "Benachrichtigungen": "Notificaties",
     "Beobachten": "Volgen",
     "Bereitschaft": "Stand-by",
@@ -3181,6 +3182,24 @@
     "Speicherplatz": "Schijfruimte",
     "Prozessor": "Processor",
     "Update": "Update",
+    "Deine Integrationen": "Jouw integraties",
+    "Weitere Änderungen": "Andere wijzigingen",
+    "Mediathek": "Mediatheek",
+    "Playlists, Alben und Radio": "Afspeellijsten, albums en radio",
+    "Zur Warteschlange": "Aan wachtrij toevoegen",
+    "Zur Warteschlange hinzugefügt": "Aan wachtrij toegevoegd",
+    "Konnte nicht abgespielt werden": "Kon niet worden afgespeeld",
+    "Nochmal versuchen": "Opnieuw proberen",
+    "Die Mediathek antwortet nicht.": "De mediatheek reageert niet.",
+    "Dieser Player bietet gerade keine Mediathek an.": "Deze speler biedt nu geen mediatheek aan.",
+    "Hier ist nichts zum Abspielen.": "Hier is niets om af te spelen.",
+    "In dieser Liste suchen": "Zoeken in deze lijst",
+    "Titel, Alben, Playlists suchen": "Nummers, albums, afspeellijsten zoeken",
+    "Home Assistant startet": "Home Assistant start op",
+    "Manipulation erkannt": "Sabotage gedetecteerd",
+    "Erschütterung": "Trilling",
+    "Erschütterung erkannt": "Trilling gedetecteerd",
+    "Manipulation": "Sabotage",
     "Tage": "dagen",
     "neue Folgen": "nieuwe afleveringen",
     "1 neu": "1 nieuw",
@@ -3752,6 +3771,14 @@
     [
       "^(.+) entriegelt$",
       "{=1} ontgrendeld"
+    ],
+    [
+      "^(.+) verriegelt$",
+      "{=1} vergrendeld"
+    ],
+    [
+      "^(.+) klemmt$",
+      "{=1} klemt"
     ],
     [
       "^Gestern, (.+)$",
@@ -5719,6 +5746,10 @@
     ],
     [
       "^(.+) ist fertig$",
+      "{=1} is klaar"
+    ],
+    [
+      "^(.+) fertig$",
       "{=1} is klaar"
     ],
     [

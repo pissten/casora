@@ -8,6 +8,7 @@
 // @deckt: custom_components/casora/scripts/local/01-basis.js#casoraWarnings,sources,siblings,pickedSources dashboards/casora/button_card_templates.json#casora_weather_warning,casora_popup_weather_warning custom_components/casora/scripts/casora-core.js#wants
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { loadSaverClock } from './lib/core_clock.mjs';
 
 const R = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const basis = R('../../custom_components/casora/scripts/local/01-basis.js');
@@ -42,6 +43,7 @@ const hass = { states, entities, devices: {}, areas: {} };
 const block = basis.match(/  window\.casoraWarnings = \(function \(\) \{[\s\S]*?\n  \}\)\(\);\n/);
 assert.ok(block, 'casoraWarnings block in 01-basis.js');
 const win = { matchMedia: () => ({ matches: false }), casoraStateFit: (t) => t };
+loadSaverClock(win);
 new Function('window', block[0])(win);
 const CW = win.casoraWarnings;
 assert.deepEqual(CW.sources(id(1), [], entities), [1, 2, 3, 4, 5].map(id), 'Warnung 1 alone brings 2–5 of its device');
@@ -90,6 +92,7 @@ assert.ok([2, 3, 4, 5].every((n) => card.triggers_update.includes(id(n))), 'popu
 const bs = basis.indexOf('(function () {\n  if (window._casoraNotifyLocal) return;');
 assert.ok(bs > 0, 'notify extension (01-basis) found');
 globalThis.window = globalThis;
+loadSaverClock(window);   // casoraHomeWall, for the bell's waste rows
 globalThis.document = { addEventListener: () => {}, querySelector: () => null, createElement: () => ({ style: {}, setAttribute() {} }), body: { appendChild() {} } };
 globalThis.addEventListener = () => {};
 globalThis.setInterval = () => 0;

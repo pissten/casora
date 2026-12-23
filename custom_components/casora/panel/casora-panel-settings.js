@@ -53,7 +53,7 @@
         { k: "design", page: "design", title: "Design", plain: "Pick how all Casora dashboards look.",
           kw: "design theme thema farben farbe hintergrund dunkel hell glas nebel aussehen look colors" },
         // The room bar at the top (desktop and tablet): one field of Controls › Screen, shown as a block of its own.
-        { k: "navbar", sec: "General", sub: "chrome", keys: ["nav_names"], title: "Room bar",
+        { k: "navbar", sec: "General", sub: "chrome", keys: ["show_room_bar", "nav_names"], title: "Room bar",
           plain: "The bar at the top with Home and your rooms, on desktop and tablet.",
           kw: "raumleiste leiste navigation räume namen zuhause haus symbol text room bar names home icon" },
         // Living photo (52-photo-weather.js): one field of Controls › Screen, shown as a block of its own.
@@ -76,6 +76,9 @@
           plain: "What happens when you hold a tile, and when busy tiles move to the front.",
           kw: "halten gedrückt halten schnellmenü popup sortieren reihenfolge hold sort" },
         // #186: phone and tablet alike, so here and not under Phone (the field moved to the part chrome).
+        { k: "laundry", sec: "General", sub: "chrome", keys: ["laundry_inside"], title: "Washer and dryer",
+          plain: "How long the reminder that laundry is still inside stays.",
+          kw: "wäsche ausgeräumt waschmaschine trockner noch drin erinnerung laundry unloaded washer dryer reminder" },
         { k: "swipe", sec: "General", sub: "chrome", keys: ["swipe_rooms"], title: "Swipe between rooms",
           // #217: not the hint of the switch again, only what the title does not say.
           plain: "On phone and tablet, in the order of the room menu.",
@@ -94,9 +97,9 @@
       sub: "What a wall tablet shows when nobody touches it.",
       blocks: [
         { k: "saver", sec: "General", sub: "chrome", keys: ["casora_screensaver", "casora_screensaver_kind", "casora_screensaver_calendar_range", "casora_screensaver_clock", "casora_screensaver_tint", "casora_screensaver_wander", "casora_screensaver_photos",
-          "casora_screensaver_mix", "casora_screensaver_cameras", "casora_screensaver_calendars", "casora_screensaver_wake", "casora_screensaver_wake_screen"], saver: true,
+          "casora_screensaver_mix", "casora_screensaver_cameras", "casora_screensaver_calendars", "casora_screensaver_wake", "casora_screensaver_presence", "casora_screensaver_near", "casora_screensaver_wake_except", "casora_screensaver_wake_screen"], saver: true,
           title: "Screensaver", plain: "Pick a screensaver and after how long it starts. The picture shows what it looks like.",
-          kw: "bildschirmschoner screensaver wandtablet tablet uhr wortuhr himmel landschaft fotos live leerlauf idle ruhe kameras kalender abwechslung coverfarbe cameras calendar einbrennen einbrennschutz burn-in wandern lcd oled monat zwei wochen month two weeks aufwecken wecken bewegung präsenz anwesenheit wake motion presence occupancy fully kiosk nacht nachtuhr night analog digital zifferblatt ziffern clock face digits musik music knöpfe buttons" },
+          kw: "annäherung nähern näherkommen display aus dunkel schwarz ipad kamera raum bildschirmschoner screensaver wandtablet tablet uhr wortuhr himmel landschaft fotos live leerlauf idle ruhe kameras kalender abwechslung coverfarbe cameras calendar einbrennen einbrennschutz burn-in wandern lcd oled monat zwei wochen month two weeks aufwecken wecken bewegung präsenz anwesenheit wake motion presence occupancy fully kiosk nacht nachtuhr night analog digital zifferblatt ziffern clock face digits musik music knöpfe buttons film kino cinema fernseher" },
       ] },
     { id: "phone", label: "Phone", icon: "iphone", tone: "set-live",
       sub: "The dashboard on the phone, and progress on the lock screen.",
@@ -854,11 +857,12 @@
       const m = /^(?:(mon|tue|wed|thu|fri|sat|sun)\s+)?(\d{1,2}):(\d{2})$/.exec(String(v || "").trim().toLowerCase());
       return m ? { day: m[1] || null, time: m[2].padStart(2, "0") + ":" + m[3] } : null;
     };
-    const dayName = (self, d) => new Intl.DateTimeFormat(planLang(self), { weekday: "long" })
-      .format(new Date(2026, 0, 5 + PLAN_DAYS.indexOf(d)));  // 05.01.2026 was a Monday
+    // A weekday and a clock value, no instants: written and read in UTC.
+    const dayName = (self, d) => new Intl.DateTimeFormat(planLang(self), { weekday: "long", timeZone: "UTC" })
+      .format(new Date(Date.UTC(2026, 0, 5 + PLAN_DAYS.indexOf(d))));  // 05.01.2026 was a Monday
     const timeName = (self, hm) => {
       const [h, m] = hm.split(":").map(Number);
-      return new Intl.DateTimeFormat(planLang(self), { hour: "numeric", minute: "2-digit" }).format(new Date(2026, 0, 5, h, m));
+      return new Intl.DateTimeFormat(planLang(self), { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 5, h, m)));
     };
     const planText = (self, v) => {
       const p = planParse(v);
@@ -1045,7 +1049,8 @@
         const known = (cs.opt.notify_services || []).filter((x) => /^notify\.mobile_app_/.test(x));
         (O.gefahr_push || []).forEach((x) => { if (!known.includes(x)) known.push(x); });
         const g = this._flowGroup(host, { header: t("Smoke, gas, CO and water"),
-          footer: t("Right away as a critical alert that sounds even in Do Not Disturb, once per alarm. When it is over, an all-clear replaces it. An alarm panel that triggers counts too. None selected: no push notifications.") });
+          footer: t("Right away as a critical alert that sounds even in Do Not Disturb, once per alarm. When it is over, an all-clear replaces it. An alarm panel that triggers counts too. None selected: no push notifications.")
+            + " " + t("Tampering with a doorbell, sensor or keypad comes as an ordinary message.") });
         ctlRow(this, g, t("Send alarms to"), t("The phones that get the alarm and the all-clear."),
           [chips(this, known.map((id) => [id, notifyLabel(id)]), O.gefahr_push || [], toggleIn(cs, "gefahr_push"))]);
       } else if (page === "vent") {
@@ -1275,7 +1280,7 @@
         rr.row.appendChild(wrap);
         const st = tk.status || {};
         if (st.at) {
-          const when = new Date(st.at).toLocaleTimeString((this._hass && this._hass.language) || undefined, { hour: "2-digit", minute: "2-digit" });
+          const when = new Date(st.at).toLocaleTimeString((this._hass && this._hass.language) || undefined, { hour: "2-digit", minute: "2-digit", timeZone: window.casoraTimeZone(this._hass) });
           host.appendChild(el("p", "cs-lede", st.ok ? t("Last request {t}: {n} gas stations.").replace("{t}", when).replace("{n}", st.count)
             : t("Last request {t} failed: {x}").replace("{t}", when).replace("{x}", st.error || "")));
         }
@@ -2124,10 +2129,42 @@
         if (typeof this._remember === "function") this._remember(to);
       }
       this._csLoadingDash = true;
-      try { return await load.apply(this, arguments); } finally {
+      let res;
+      try { res = await load.apply(this, arguments); } finally {
         this._csLoadingDash = false;
         this._csDashTouched = false;
       }
+      if (res !== false) { try { await this._csTakeProposal(); } catch (e) { /* no proposal: the dashboard as saved */ } }
+      return res;
+    };
+    // A proposal of the AI (studio_ai.py, casora_studio_propose) for this dashboard: into the draft like an edit of
+    // these settings in the Studio (every room, mirrored to the phone), never saved here. The server hands it over once.
+    P._csTakeProposal = async function () {
+      const st = this._state, hass = this._hass, url = this._stateUrl || this._dashUrl;
+      if (!url || !st || !st.compact || !(st.compact.rooms || []).length || !hass || !hass.user || !hass.user.is_admin) return 0;
+      const r = await hass.callWS({ type: "casora/studio/proposal", url_path: url });
+      const ch = r && r.proposal && r.proposal.changes;
+      if (!ch || typeof ch !== "object") return 0;
+      const known = new Set(typeof I().dashScopedKeys === "function" ? I().dashScopedKeys() : []);
+      const rooms = st.compact.rooms;
+      let n = 0;
+      Object.keys(ch).forEach((k) => {
+        if (!known.has(k)) return;
+        const v = ch[k], gone = v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length);
+        rooms.forEach((room) => {
+          room.variables = room.variables || {};
+          if (gone) delete room.variables[k]; else room.variables[k] = v;
+        });
+        if (typeof this._mirrorToPair === "function") this._mirrorToPair(k, gone ? undefined : v, rooms);
+        n++;
+      });
+      if (!n) return 0;
+      this._markDirty();
+      this._csDashTouched = true;
+      this._status(t("AI proposal filled in: {n} changes. Check them, then save or discard.").replace("{n}", n), "ok");
+      if (this._rebuildPreview) this._rebuildPreview();
+      if (typeof this._csRepaint === "function") this._csRepaint();
+      return n;
     };
     // A change to the dashboard while a page of the new structure is open belongs to the bar.
     P._csOwnsChanges = function () { return !!this._csOpen && /^n-/.test(String(this._csPage || "")); };

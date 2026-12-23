@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { loadCalendars } from './lib/calendars_block.mjs';
 import { loadDayWordIn } from './lib/day_word.mjs';
-import { loadCalendarWindowIn } from './lib/calendar_window.mjs';
+import { loadCalendarWindowIn, calendarConnectionFromApi } from './lib/calendar_window.mjs';
 
 const read = (p) => fs.readFileSync(new URL(`../../custom_components/casora/scripts/local/${p}`, import.meta.url), 'utf8');
 
@@ -22,7 +22,7 @@ class ClockDate extends Date {
 function setup({ states, settings }) {
   const cals = Object.keys(states).map(entity => ({ entity }));
   const variables = { calendars: cals };
-  const hass = { states, callApi: () => Promise.reject(new Error('no fetch in this test')) };
+  const hass = calendarConnectionFromApi({ states, callApi: () => Promise.reject(new Error('no fetch in this test')) });
   const ha = { hass, shadowRoot: { querySelectorAll: () => [] } };
   const win = { casoraSettings: () => settings, addEventListener() {} };
   loadCalendars(win);
@@ -45,7 +45,7 @@ const offSettings = { calendar_options: { timed_first: false } };
 // 1. A running timed event beats a running all-day event (timed first on), not with it off.
 {
   const states = { 'calendar.mock_a': ganztag, 'calendar.mock_b': besprechung };
-  assert.equal(setup({ states, settings: onSettings }).calendar.tile(states, { calendars: [{ entity: 'calendar.mock_a' }, { entity: 'calendar.mock_b' }] }), 'Jetzt · Besprechung');
+  assert.equal(setup({ states, settings: onSettings }).calendar.tile(states, { calendars: [{ entity: 'calendar.mock_a' }, { entity: 'calendar.mock_b' }] }), 'Jetzt · Besprechung · noch 1 Std.');
   assert.equal(setup({ states, settings: offSettings }).calendar.tile(states, { calendars: [{ entity: 'calendar.mock_a' }, { entity: 'calendar.mock_b' }] }), 'Heute · Ganztag');
 }
 console.log('ok running timed event first when on; off keeps the running all-day event');

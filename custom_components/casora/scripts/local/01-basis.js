@@ -34,14 +34,20 @@ window._casoraSelRows = function (html, labels) {
 window._casoraLovelaceCfg = function () {
   var ll = window._casoraLLEl;
   if (!ll || !ll.isConnected) {
-    ll = null;
-    (function find(root, d) {
+    // HA's fixed place first. Outside a dashboard (Studio, settings) there is none: walking the whole page on each of
+    // the bell's thousands of questions froze the Studio for seconds, so that search runs every 2 s at most.
+    var ha = document.querySelector('home-assistant'), sr = function (e) { return e && e.shadowRoot; };
+    var main = sr(ha) && sr(ha).querySelector('home-assistant-main'), res = sr(main) && sr(main).querySelector('partial-panel-resolver');
+    ll = (res && (res.querySelector('ha-panel-lovelace') || (sr(res) && sr(res).querySelector('ha-panel-lovelace')))) || null;
+    if (!ll && Date.now() - (window._casoraLLSearched || 0) < 2000) return null;
+    if (!ll) window._casoraLLSearched = Date.now();
+    if (!ll) (function find(root, d) {
       if (ll || !root || d > 8) return;
       var hit = root.querySelector && root.querySelector('ha-panel-lovelace');
       if (hit) { ll = hit; return; }
       var all = root.querySelectorAll ? root.querySelectorAll('*') : [];
       for (var i = 0; i < all.length && !ll; i++) if (all[i].shadowRoot) find(all[i].shadowRoot, d + 1);
-    })(document.querySelector('home-assistant') && document.querySelector('home-assistant').shadowRoot, 0);
+    })(sr(ha), 0);
     window._casoraLLEl = ll;
   }
   return (ll && ll.lovelace && ll.lovelace.config) || null;
@@ -1773,7 +1779,7 @@ window._casoraColumn = window._casoraColumn || function (keys, o) {
         var soft = !!(window._casoraSoft && window._casoraSoft());
         var tr = window.casoraTr || function (x) { return x; };
         var ideas = A.suggest();
-        var slot = window.casoraAssistIdeas ? window.casoraAssistIdeas.slot(new Date().getHours()) : '';
+        var slot = window.casoraAssistIdeas ? window.casoraAssistIdeas.slot(window.casoraHomeWall(Date.now()).hour) : '';
         var SLOT = { morgen: 'Vorschläge für den Morgen', tag: 'Vorschläge für heute', abend: 'Vorschläge für den Abend', nacht: 'Vorschläge für die Nacht' };
         var TONE = { light: 'var(--casora-tone-light, var(--casora-color-yellow, #FFCC00))', security: 'var(--casora-color-orange, #FF9F0A)',
           climate: 'var(--casora-color-teal, #00C3D0)', energy: 'var(--casora-tone-energy, var(--casora-color-green, #34C759))',
@@ -2496,17 +2502,18 @@ window._casoraColumn = window._casoraColumn || function (keys, o) {
           if (b.days === 0) today.push(b.label);
           else if (b.days === 1) tomorrow.push(b.label);
         });
-        var day0 = new Date(now);
-        day0.setHours(0, 0, 0, 0);
+        // The Home zone's hour and midnight (as an instant): the "today until" / "tomorrow from" gates count there.
+        var hw = window.casoraHomeWall(now, hass);
+        var day0 = now.getTime() - ((hw.hour * 60 + hw.minute) * 60 + hw.second) * 1000 - now.getTime() % 1000;
         // Tap opens the waste tile's popup, like tapping the tile (without opens or entity the row was not tappable).
         var WASTE_OPENS = ['casora_trash'];
         var dutyText = W.duty === null ? null
           : (W.duty ? 'Du bist diesen Monat dran' : 'Du bist diesen Monat nicht dran');
 
-        if (today.length && now.getHours() < c.waste_until_hour) {
+        if (today.length && hw.hour < c.waste_until_hour) {
           out.push({
-            id: 'casora:waste:today:' + day0.getTime(),
-            when: day0.getTime(),
+            id: 'casora:waste:today:' + W.today,
+            when: day0,
             label: 'Abfall heute',
             sub: today.join(', '),
             icon: 'trash',
@@ -2514,12 +2521,10 @@ window._casoraColumn = window._casoraColumn || function (keys, o) {
             opens: WASTE_OPENS,
           });
         }
-        if (tomorrow.length && now.getHours() >= c.waste_from_hour) {
-          var from = new Date(day0);
-          from.setHours(c.waste_from_hour);
+        if (tomorrow.length && hw.hour >= c.waste_from_hour) {
           out.push({
-            id: 'casora:waste:tomorrow:' + day0.getTime(),
-            when: from.getTime(),
+            id: 'casora:waste:tomorrow:' + W.today,
+            when: day0 + c.waste_from_hour * 3600000,
             label: 'Abfall morgen',
             sub: tomorrow.join(', ') + (dutyText ? ' · ' + dutyText : ''),
             icon: 'trash',
@@ -2724,6 +2729,13 @@ window._casoraColumn = window._casoraColumn || function (keys, o) {
     var host = bars.filter(function (b) { return b.isConnected; })[0];
     els = { bar: host && host.shadowRoot && host.shadowRoot.querySelector('.bar'), times: times, at: Date.now() };
   }
+  // With the date shown, time and date count one by one (#337): a large clock's wide date lies below the pill and must
+  // not hide the clock.
+  function linesOf(t) {
+    var bc = t.querySelector && t.querySelector('button-card'), two = bc && bc.shadowRoot && bc.shadowRoot.querySelector('.casora-clock-date');
+    var r = t.getBoundingClientRect();
+    return two && two.children.length ? [].map.call(two.children, function (c) { return c.getBoundingClientRect(); }) : [r];
+  }
   setInterval(function () {
     if (!fine.matches || document.hidden) return;
     /* Neu suchen nur, wenn Leiste/Uhr fehlen oder weg sind (höchstens alle 4 s), sonst alle 30 s. */
@@ -2735,10 +2747,12 @@ window._casoraColumn = window._casoraColumn || function (keys, o) {
     var cr = 0;
     els.times.forEach(function (t) {
       if (!t.isConnected) return;
-      var r = t.getBoundingClientRect();
-      if (r.width > 0 && (!b || (r.bottom > b.top && r.top < b.bottom))) cr = Math.max(cr, r.right);
-      var hit = b && b.width > 0 && r.width > 0 && r.right + 12 > b.left && r.left < b.right + 12
-        && r.bottom > b.top && r.top < b.bottom;
+      var hit = false;
+      linesOf(t).forEach(function (r) {
+        if (!(r.width > 0) || (b && !(r.bottom > b.top && r.top < b.bottom))) return;
+        cr = Math.max(cr, r.right);
+        if (b && b.width > 0 && r.right + 12 > b.left && r.left < b.right + 12) hit = true;
+      });
       var want = hit ? 'hidden' : '';
       if (t.style.visibility !== want) t.style.visibility = want;
     });
