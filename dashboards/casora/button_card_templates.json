@@ -2608,7 +2608,7 @@
   },
   "casora_badge_presence": {
     "extra_styles": "[[[\n  const v = variables?.enabled;\n  const enabled = (v === undefined || v === null) ? true :\n    (typeof v === 'boolean') ? v :\n    (typeof v === 'number') ? v !== 0 :\n    !['false','0','no','off','disabled'].includes(String(v).trim().toLowerCase());\n\n  const hasEnt  = !!entity?.entity_id;\n  const stRaw   = String(entity?.state ?? '').trim();\n  const st      = stRaw.toLowerCase().replace(/_/g,' ');\n  const hide    = !enabled || !hasEnt || st === 'none';  // offline (unknown/unavailable): shown muted\n\n  return `:host{display:${hide ? 'none' : 'inline-block'} !important;order:var(--casora-badge-order-people,4);}`;\n]]]\n",
-    "name": "[[[\n  const friendly = (entity?.attributes?.friendly_name || 'Person').split(' ')[0];\n  if (window.casoraBadgeOffline && window.casoraBadgeOffline(entity?.state)) return window.casoraBadgeOfflineName(friendly);\n  const raw = String(entity?.state || 'Unbekannt');\n  const s = raw.toLowerCase().replace(/_/g, ' ');\n  const status =\n    s === 'home'           ? 'Zuhause' :\n    s === 'not home' || s === 'away' ? 'Unterwegs' :\n    s === 'just arrived'   ? 'Gerade angekommen' :\n    s === 'just left'      ? 'Gerade gegangen' :\n    s === 'extended away'  ? 'Länger abwesend' :\n                              raw;\n\n  const esc = window.casoraEsc || ((t) => String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c])));\n\n  return `\n    <div class=\"badge-wrap\">\n      <div class=\"badge-title\">${esc(friendly)}</div>\n      <div class=\"badge-sub\">${esc(status)}</div>\n    </div>\n  `;\n]]]\n",
+    "name": "[[[\n  const friendly = (entity?.attributes?.friendly_name || 'Person').split(' ')[0];\n  if (window.casoraBadgeOffline && window.casoraBadgeOffline(entity?.state)) return window.casoraBadgeOfflineName(friendly);\n  const raw = String(entity?.state || 'Unbekannt');\n  const s = raw.toLowerCase().replace(/_/g, ' ');\n  const _z = Array.isArray(entity?.attributes?.in_zones) ? entity.attributes.in_zones : [];\n  const _isH = s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || _z.some((x) => String(x || '').toLowerCase() === 'zone.home');\n  const status =\n    _isH                   ? 'Zuhause' :\n    s === 'not home' || s === 'away' ? 'Unterwegs' :\n    s === 'just arrived'   ? 'Gerade angekommen' :\n    s === 'just left'      ? 'Gerade gegangen' :\n    s === 'extended away'  ? 'Länger abwesend' :\n                              raw;\n\n  const esc = window.casoraEsc || ((t) => String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c])));\n\n  return `\n    <div class=\"badge-wrap\">\n      <div class=\"badge-title\">${esc(friendly)}</div>\n      <div class=\"badge-sub\">${esc(status)}</div>\n    </div>\n  `;\n]]]\n",
     "show_entity_picture": "[[[ return !!entity?.attributes?.entity_picture; ]]]\n",
     "show_icon": "[[[ return !entity?.attributes?.entity_picture; ]]]\n",
     "show_label": false,
@@ -2619,19 +2619,22 @@
           "display": "[[[\n  const v = variables?.enabled;\n  const enabled = (v === undefined || v === null) ? true :\n    (typeof v === 'boolean') ? v :\n    (typeof v === 'number') ? v !== 0 :\n    !['false','0','no','off','disabled'].includes(String(v).trim().toLowerCase());\n\n  const hasEnt  = !!entity?.entity_id;\n  const stRaw   = String(entity?.state ?? '').trim();\n  const st      = stRaw.toLowerCase().replace(/_/g,' ');\n  const hide    = !enabled || !hasEnt || st === 'none';  // offline (unknown/unavailable): shown muted\n\n  return hide ? 'none' : 'inline-grid';\n]]]\n"
         },
         {
-          "--presence-filter": "[[[\n  const s = String(entity?.state || '').toLowerCase().replace(/_/g, ' ');\n  const on = (s === 'home' || s === 'just arrived');\n  return on ? 'none' : 'grayscale(1) contrast(.96) brightness(.94)';\n]]]\n"
+          "--presence-filter": "[[[\n  const isHomeObj = (e) => {\n    const s = String(e?.state || '').toLowerCase().replace(/_/g, ' ').trim();\n    const z = Array.isArray(e?.attributes?.in_zones) ? e.attributes.in_zones : [];\n    return s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some((x) => String(x || '').toLowerCase() === 'zone.home');\n  };\n  return isHomeObj(entity) ? 'none' : 'grayscale(1) contrast(.96) brightness(.94)';\n]]]\n"
         },
         {
-          "--presence-opacity": "[[[\n  const s = String(entity?.state || '').toLowerCase().replace(/_/g, ' ');\n  return (s === 'home' || s === 'just arrived') ? '1' : '.88';\n]]]\n"
+          "--presence-opacity": "[[[\n  const isHomeObj = (e) => {\n    const s = String(e?.state || '').toLowerCase().replace(/_/g, ' ').trim();\n    const z = Array.isArray(e?.attributes?.in_zones) ? e.attributes.in_zones : [];\n    return s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some((x) => String(x || '').toLowerCase() === 'zone.home');\n  };\n  return isHomeObj(entity) ? '1' : '.88';\n]]]\n"
         },
         {
-          "--badge-title-color": "[[[\n  const s = String(entity?.state || '').toLowerCase().replace(/_/g, ' ');\n  return (s === 'home' || s === 'just arrived')\n    ? 'var(--primary-text-color)'\n    : 'var(--badge-title-inactive)';\n]]]\n"
+          "--badge-title-color": "[[[\n  const isHomeObj = (e) => {\n    const s = String(e?.state || '').toLowerCase().replace(/_/g, ' ').trim();\n    const z = Array.isArray(e?.attributes?.in_zones) ? e.attributes.in_zones : [];\n    return s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some((x) => String(x || '').toLowerCase() === 'zone.home');\n  };\n  return isHomeObj(entity) ? 'var(--primary-text-color)' : 'var(--badge-title-inactive)';\n]]]\n"
         },
         {
-          "--badge-sub-color": "[[[\n  const s = String(entity?.state || '').toLowerCase().replace(/_/g, ' ');\n  return (s === 'home' || s === 'just arrived')\n    ? 'var(--secondary-text-color)'\n    : 'color-mix(in oklab, var(--secondary-text-color) 70%, transparent)';\n]]]\n"
+          "--badge-sub-color": "[[[\n  const isHomeObj = (e) => {\n    const s = String(e?.state || '').toLowerCase().replace(/_/g, ' ').trim();\n    const z = Array.isArray(e?.attributes?.in_zones) ? e.attributes.in_zones : [];\n    return s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some((x) => String(x || '').toLowerCase() === 'zone.home');\n  };\n  return isHomeObj(entity) ? 'var(--secondary-text-color)' : 'color-mix(in oklab, var(--secondary-text-color) 70%, transparent)';\n]]]\n"
         },
         {
-          "--casora-badge-icon-color": "[[[\n  const s = String(entity?.state || '').toLowerCase().replace(/_/g, ' ');\n  return (s === 'home' || s === 'just arrived')\n    ? 'var(--casora-badge-presence-home-color, var(--casora-color-green, #34C759))'\n    : 'var(--casora-badge-icon-inactive, var(--badge-title-inactive))';\n]]]\n"
+          "--casora-badge-icon-color": "[[[\n  const isHomeObj = (e) => {\n    const s = String(e?.state || '').toLowerCase().replace(/_/g, ' ').trim();\n    const z = Array.isArray(e?.attributes?.in_zones) ? e.attributes.in_zones : [];\n    return s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some((x) => String(x || '').toLowerCase() === 'zone.home');\n  };\n  return isHomeObj(entity) ? 'var(--casora-badge-presence-home-color, var(--casora-color-green, #34C759))' : 'var(--casora-badge-icon-inactive, var(--badge-title-inactive))';\n]]]\n"
+        },
+        {
+          "--presence-ring": "[[[\n  const isHomeObj = (e) => {\n    const s = String(e?.state || '').toLowerCase().replace(/_/g, ' ').trim();\n    const z = Array.isArray(e?.attributes?.in_zones) ? e.attributes.in_zones : [];\n    return s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some((x) => String(x || '').toLowerCase() === 'zone.home');\n  };\n  return isHomeObj(entity) ? '2px solid var(--casora-badge-presence-home-color, var(--casora-color-green, #34C759))' : 'none';\n]]]\n"
         }
       ],
       "entity_picture": [
@@ -2643,6 +2646,12 @@
         },
         {
           "opacity": "var(--presence-opacity)"
+        },
+        {
+          "border": "var(--presence-ring)"
+        },
+        {
+          "box-sizing": "border-box"
         }
       ],
       "icon": [
@@ -2678,7 +2687,7 @@
       "action": "none"
     },
     "icon": "mdi:home-account",
-    "name": "[[[\n  const entities = [\n    variables?.entity_1, variables?.entity_2,\n    variables?.entity_3, variables?.entity_4\n  ].filter(Boolean);\n\n  if (!entities.length) return '';\n\n  const getState = (eid) =>\n    String(hass.states[eid]?.state || '').toLowerCase().replace(/_/g, ' ');\n  const getName = (eid) =>\n    String(hass.states[eid]?.attributes?.friendly_name || '').split(' ')[0] || 'Person';\n  const isHome = (eid) => { const s = getState(eid); return s === 'home' || s === 'just arrived'; };\n\n  /* Detail round #9: a person HA does not know (unknown/unavailable) is not „unterwegs“ – counted with its own word. */\n  const isUnk = (eid) => { const s = getState(eid); return !s || s === 'unknown' || s === 'unavailable'; };\n  const homeCount   = entities.filter(isHome).length;\n  const awayEntities = entities.filter(e => !isHome(e) && !isUnk(e));\n  const unkCount = entities.filter(isUnk).length;\n\n  let title, status;\n  if (entities.length === 1) {\n    title  = getName(entities[0]);\n    status = isHome(entities[0]) ? 'Zuhause' : isUnk(entities[0]) ? 'Unbekannt' : 'Unterwegs';\n  } else {\n    title = 'Personen';\n    if (homeCount === entities.length)  status = 'Alle zuhause';\n    else if (awayEntities.length === entities.length) status = 'Alle unterwegs';\n    else if (awayEntities.length)       status = `${awayEntities.length} unterwegs`;\n    else                                status = `${unkCount} unbekannt`;\n  }\n\n  const esc = window.casoraEsc || ((t) => String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c])));\n  return `\n    <div class=\"badge-wrap\">\n      ${variables.title ? `<div class=\"badge-title\" data-no-i18n>${esc(variables.title)}</div>` : `<div class=\"badge-title\">${esc(title)}</div>`}\n      <div class=\"badge-sub\">${esc(status)}</div>\n    </div>\n  `;\n]]]",
+    "name": "[[[\n  const entities = [\n    variables?.entity_1, variables?.entity_2,\n    variables?.entity_3, variables?.entity_4\n  ].filter(Boolean);\n\n  if (!entities.length) return '';\n\n  const getState = (eid) =>\n    String(hass.states[eid]?.state || '').toLowerCase().replace(/_/g, ' ');\n  const getName = (eid) =>\n    String(hass.states[eid]?.attributes?.friendly_name || '').split(' ')[0] || 'Person';\n  const isHome = (eid) => { const st = hass.states[eid]; const s = getState(eid).trim(); const z = Array.isArray(st?.attributes?.in_zones) ? st.attributes.in_zones : []; return s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some((x) => String(x || '').toLowerCase() === 'zone.home'); };\n\n  /* Detail round #9: a person HA does not know (unknown/unavailable) is not „unterwegs“ – counted with its own word. */\n  const isUnk = (eid) => { const s = getState(eid); return !s || s === 'unknown' || s === 'unavailable'; };\n  const homeCount   = entities.filter(isHome).length;\n  const awayEntities = entities.filter(e => !isHome(e) && !isUnk(e));\n  const unkCount = entities.filter(isUnk).length;\n\n  let title, status;\n  if (entities.length === 1) {\n    title  = getName(entities[0]);\n    status = isHome(entities[0]) ? 'Zuhause' : isUnk(entities[0]) ? 'Unbekannt' : 'Unterwegs';\n  } else {\n    title = 'Personen';\n    if (homeCount === entities.length)  status = 'Alle zuhause';\n    else if (awayEntities.length === entities.length) status = 'Alle unterwegs';\n    else if (awayEntities.length)       status = `${awayEntities.length} unterwegs`;\n    else                                status = `${unkCount} unbekannt`;\n  }\n\n  const esc = window.casoraEsc || ((t) => String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c])));\n  return `\n    <div class=\"badge-wrap\">\n      ${variables.title ? `<div class=\"badge-title\" data-no-i18n>${esc(variables.title)}</div>` : `<div class=\"badge-title\">${esc(title)}</div>`}\n      <div class=\"badge-sub\">${esc(status)}</div>\n    </div>\n  `;\n]]]",
     "show_icon": true,
     "show_label": false,
     "show_state": false,
@@ -2703,7 +2712,7 @@
           "--casora-badge-icon-inactive": "[[[\n  return entity?.state === 'presence'\n    ? 'var(--badge-title-inactive-selected, rgba(0,0,0,0.7))'\n    : 'var(--badge-title-inactive)';\n]]]\n"
         },
         {
-          "--casora-badge-icon-color": "[[[\n  const isHome = (eid) => {\n    if (!eid) return false;\n    const s = String(hass.states[eid]?.state || '').toLowerCase().replace(/_/g, ' ');\n    return s === 'home' || s === 'just arrived';\n  };\n  const entities = [variables?.entity_1, variables?.entity_2, variables?.entity_3, variables?.entity_4].filter(Boolean);\n  const homeCount = entities.filter(isHome).length;\n  if (homeCount === entities.length) return 'var(--casora-badge-presence-home-color, var(--casora-color-green, #34C759))';\n  if (homeCount === 0)               return 'var(--casora-badge-icon-inactive, var(--badge-title-inactive))';\n  return 'var(--casora-badge-presence-away-color)';\n]]]\n"
+          "--casora-badge-icon-color": "[[[\n  const isHome = (eid) => {\n    if (!eid) return false;\n    const st = hass.states[eid];\n    const s = String(st?.state || '').toLowerCase().replace(/_/g, ' ').trim();\n    const z = Array.isArray(st?.attributes?.in_zones) ? st.attributes.in_zones : [];\n    return s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some((x) => String(x || '').toLowerCase() === 'zone.home');\n  };\n  const entities = [variables?.entity_1, variables?.entity_2, variables?.entity_3, variables?.entity_4].filter(Boolean);\n  const homeCount = entities.filter(isHome).length;\n  if (homeCount === entities.length) return 'var(--casora-badge-presence-home-color, var(--casora-color-green, #34C759))';\n  if (homeCount === 0)               return 'var(--casora-badge-icon-inactive, var(--badge-title-inactive))';\n  return 'var(--casora-badge-presence-away-color)';\n]]]\n"
         },
         {
           "--icon-primary-color": "color-mix(in srgb, var(--casora-badge-glyph, var(--casora-badge-on-glyph, #fff)) var(--casora-badge-circle-mix, 0%), var(--casora-badge-icon-color))"
@@ -13733,20 +13742,20 @@
     "show_icon": false,
     "show_last_changed": false,
     "show_state": true,
-    "state_display": "[[[\n  const fit = (t) => window.casoraStateFit?.(t) ?? (window.casoraEsc || String)(t);\n  const s = (entity?.state || '').toLowerCase().replace(/_/g, ' ');\n  if (s === 'home' || s === 'just arrived') return 'Zuhause';\n  if (s === 'not home' || s === 'away')     return 'Unterwegs';\n  if (!s || ['unavailable', 'unknown'].includes(s)) return '';\n  return fit((entity?.state || '').replace(/_/g, ' ').replace(/(^|[^\\p{L}\\p{N}])(\\p{L})/gu, (m, a, c) => a + c.toUpperCase()));\n]]]\n",
+    "state_display": "[[[\n  const fit = (t) => window.casoraStateFit?.(t) ?? (window.casoraEsc || String)(t);\n  const s = (entity?.state || '').toLowerCase().replace(/_/g, ' ').trim();\n  const z = Array.isArray(entity?.attributes?.in_zones) ? entity.attributes.in_zones : [];\n  if (s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some((x) => String(x || '').toLowerCase() === 'zone.home')) return 'Zuhause';\n  if (s === 'not home' || s === 'away')     return 'Unterwegs';\n  if (!s || ['unavailable', 'unknown'].includes(s)) return '';\n  return fit((entity?.state || '').replace(/_/g, ' ').replace(/(^|[^\\p{L}\\p{N}])(\\p{L})/gu, (m, a, c) => a + c.toUpperCase()));\n]]]\n",
     "styles": {
       "card": [
         {
           "--casora-icon-mask-active": "0"
         },
         {
-          "background": "[[[\n  const s = (entity?.state || '').toLowerCase().replace(/_/g, ' ');\n  const home = s === 'home' || s === 'just arrived';\n  return home\n    ? 'var(--casora-entity-background-active)'\n    : 'var(--casora-entity-background)';\n]]]\n"
+          "background": "[[[\n  const s = (entity?.state || '').toLowerCase().replace(/_/g, ' ').trim();\n  const z = Array.isArray(entity?.attributes?.in_zones) ? entity.attributes.in_zones : [];\n  const home = s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some((x) => String(x || '').toLowerCase() === 'zone.home');\n  return home\n    ? 'var(--casora-entity-background-active)'\n    : 'var(--casora-entity-background)';\n]]]\n"
         },
         {
-          "--casora-icon-color": "[[[\n  const s = (entity?.state || '').toLowerCase().replace(/_/g, ' ');\n  const home = s === 'home' || s === 'just arrived';\n  return home\n    ? 'rgba(0,0,0,0.75)'\n    : 'var(--badge-title-inactive, var(--secondary-text-color))';\n]]]\n"
+          "--casora-icon-color": "[[[\n  const s = (entity?.state || '').toLowerCase().replace(/_/g, ' ').trim();\n  const z = Array.isArray(entity?.attributes?.in_zones) ? entity.attributes.in_zones : [];\n  const home = s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some((x) => String(x || '').toLowerCase() === 'zone.home');\n  return home\n    ? 'rgba(0,0,0,0.75)'\n    : 'var(--badge-title-inactive, var(--secondary-text-color))';\n]]]\n"
         },
         {
-          "--casora-icon-circle-bg": "[[[\n  const s = (entity?.state || '').toLowerCase().replace(/_/g, ' ');\n  const home = s === 'home' || s === 'just arrived';\n  return home\n    ? 'rgba(0,0,0,0.14)'\n    : 'rgba(255,255,255,0.12)';\n]]]\n"
+          "--casora-icon-circle-bg": "[[[\n  const s = (entity?.state || '').toLowerCase().replace(/_/g, ' ').trim();\n  const z = Array.isArray(entity?.attributes?.in_zones) ? entity.attributes.in_zones : [];\n  const home = s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some((x) => String(x || '').toLowerCase() === 'zone.home');\n  return home\n    ? 'rgba(0,0,0,0.14)'\n    : 'rgba(255,255,255,0.12)';\n]]]\n"
         }
       ],
       "name": [

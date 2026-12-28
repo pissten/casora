@@ -23,9 +23,14 @@
   var PALETTE = ['var(--casora-color-blue, #5B8FC9)', 'var(--casora-color-violet)',
     'var(--casora-color-orange, #DE8A4E)', 'var(--casora-color-green, #6AAE78)', 'var(--casora-color-yellow, #E8B04A)'];
   // Zustand der Person → Anzeigename („home“ → „Zuhause“, sonst der Zonenname).
+  var isHome = function (st) {
+    var s = String(typeof st === 'string' ? st : (st && st.state) || '').toLowerCase().replace(/_/g, ' ').trim();
+    var z = st && st.attributes && Array.isArray(st.attributes.in_zones) ? st.attributes.in_zones : [];
+    return s === 'home' || s === 'just arrived' || s === 'hjemme' || s === 'zuhause' || z.some(function (x) { return String(x || '').toLowerCase() === 'zone.home'; });
+  };
   P.place = function (state) {
     var s = String(state == null ? '' : state);
-    if (s === 'home') return 'Zuhause';
+    if (isHome(s)) return 'Zuhause';
     if (s === 'not_home') return 'Unterwegs';
     if (bad(s)) return 'Unbekannt';
     return s;
@@ -33,7 +38,7 @@
   // Feste Farbe je Ort: Zuhause Türkis, unterwegs Sand, andere Zonen aus dem Namen (gleich in Karte und Liste).
   P.zoneHue = function (state) {
     var s = String(state == null ? '' : state);
-    if (s === 'home') return HOME;
+    if (isHome(s)) return HOME;
     if (s === 'not_home' || bad(s)) return AWAY;
     var h = 0;
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
@@ -41,7 +46,7 @@
   };
   var zoneIcon = function (state, states) {
     var s = String(state || '');
-    if (s === 'home') return 'mdi:home';
+    if (isHome(s)) return 'mdi:home';
     if (s === 'not_home') return 'mdi:car';
     var z = Object.keys(states || {}).find(function (k) {
       return k.indexOf('zone.') === 0 && (states[k].attributes || {}).friendly_name === s;
@@ -148,7 +153,7 @@
   // Entfernung nach Hause in Metern: proximity (Einheit beachten), sonst Luftlinie zur Zone „Zuhause“.
   P.away = function (hass, pid) {
     var S = (hass && hass.states) || {}, st = S[pid];
-    if (!st || st.state === 'home') return null;
+    if (!st || isHome(st)) return null;
     var px = P.proximity(hass, pid), d = px.dist && S[px.dist];
     if (d && num(d.state) != null) {
       var u = String((d.attributes || {}).unit_of_measurement || 'm');
@@ -314,8 +319,8 @@
     if (part === 'stage') {
       var na = bad(st.state), m7 = P.away(hass, pid), px7 = P.proximity(hass, pid), dir7 = px7.dir && states[px7.dir];
       return UI.stage('status', {
-        tone: st.state === 'home' ? 'good' : 'off', state: na ? 'na' : null, icon: zoneIcon(st.state, states),
-        text: P.place(st.state),
+        tone: isHome(st) ? 'good' : 'off', state: na ? 'na' : null, icon: zoneIcon(st.state, states),
+        text: P.place(isHome(st) ? 'home' : st.state),
         facts: [{ label: 'Seit', value: P.when(since, now) },
           m7 != null && m7 > 150 ? { label: 'Von zuhause', value: P.km(m7) } : null,
           dir7 && DIR[dir7.state] ? { label: 'Richtung', value: DIR[dir7.state] } : null],
@@ -366,7 +371,7 @@
       return out;
     }
     if (part === 'home') {
-      if (st.state === 'home') return '';
+      if (isHome(st)) return '';
       var rowsH = [];
       var m2 = P.away(hass, pid);
       if (m2 != null) rowsH.push({ icon: 'mdi:home', iconTone: HOME, label: 'Entfernung', sub: 'Luftlinie zur Zone Zuhause', value: P.km(m2) });

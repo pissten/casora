@@ -153,8 +153,11 @@
       .map(function (b) {
         var s = b._stateObj, ha = document.querySelector('home-assistant'), h = ha && ha.hass;
         var word = h && typeof h.formatEntityState === 'function' ? h.formatEntityState(s) : s.state;
+        var _ps = String(s.state || '').toLowerCase().replace(/_/g, ' ').trim();
+        var _pz = s.attributes && Array.isArray(s.attributes.in_zones) ? s.attributes.in_zones : [];
+        var _pHome = _ps === 'home' || _ps === 'just arrived' || _ps === 'hjemme' || _ps === 'zuhause' || _pz.some(function (x) { return String(x || '').toLowerCase() === 'zone.home'; });
         return { el: b, title: String((s.attributes && s.attributes.friendly_name) || s.entity_id), sub: word,
-          icon: 'mdi:account', picture: s.attributes && s.attributes.entity_picture, ids: [s.entity_id], home: s.state === 'home',
+          icon: 'mdi:account', picture: s.attributes && s.attributes.entity_picture, ids: [s.entity_id], home: _pHome,
           unk: !s.state || s.state === 'unknown' || s.state === 'unavailable' };
       });
   };

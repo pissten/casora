@@ -145,11 +145,115 @@
     };
   }
 
+  function friendlyName(states, id) {
+    var st = states && states[id];
+    var fn = st && st.attributes && st.attributes.friendly_name;
+    if (fn) return String(fn);
+    return String(id || '').split('.').pop().replace(/_/g, ' ');
+  }
+
+  function expandLights(lightIds, states) {
+    var seen = {};
+    var out = [];
+    (lightIds || []).forEach(function (id) {
+      if (typeof id !== 'string' || !id || seen[id]) return;
+      seen[id] = 1;
+      out.push(id);
+    });
+    for (var i = 0; i < out.length && out.length < 240; i++) {
+      var cur = out[i];
+      var sub = states && states[cur] && states[cur].attributes && states[cur].attributes.entity_id;
+      if (Array.isArray(sub)) {
+        sub.forEach(function (m) {
+          if (typeof m === 'string' && !seen[m]) {
+            seen[m] = 1;
+            out.push(m);
+          }
+        });
+      }
+    }
+    return out;
+  }
+
+  function buildRowObj(sw, matchedLights, states) {
+    var st = states && states[sw.id];
+    var isOn = !!(st && st.state === 'on');
+    var allPaused = !isOn || matchedLights.every(function (lid) { return !!sw.manual[lid]; });
+    var rawName = friendlyName(states, sw.id).replace(/^adaptive lighting:\s*/i, '').trim();
+    return {
+      id: sw.id,
+      name: rawName || friendlyName(states, sw.id),
+      fullName: friendlyName(states, sw.id),
+      on: isOn,
+      paused: allPaused,
+      lights: matchedLights.slice(),
+    };
+  }
+
+  function rowsForLights(lightIds, h) {
+    var states = (h && h.states) || {};
+    var entities = (h && h.entities) || {};
+    if (h && typeof fetchWsMap === 'function') fetchWsMap(h);
+    var expanded = expandLights(lightIds, states);
+    var expSet = {};
+    expanded.forEach(function (id) { expSet[id] = 1; });
+    var swList = switches(states, entities, api._wsMap);
+    var rows = [];
+    swList.forEach(function (sw) {
+      var match = sw.lights.filter(function (lid) { return !!expSet[lid]; });
+      if (!match.length) return;
+      rows.push(buildRowObj(sw, match, states));
+    });
+    rows.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    return rows;
+  }
+
+  function rowForSwitch(switchId, h) {
+    if (!switchId || switchId.indexOf('switch.') !== 0) return null;
+    var states = (h && h.states) || {};
+    var entities = (h && h.entities) || {};
+    if (h && typeof fetchWsMap === 'function') fetchWsMap(h);
+    var swList = switches(states, entities, api._wsMap);
+    for (var i = 0; i < swList.length; i++) {
+      if (swList[i].id === switchId) {
+        return buildRowObj(swList[i], swList[i].lights, states);
+      }
+    }
+    return null;
+  }
+
+  function togglePause(swId, lights, nextPaused, h) {
+    var targetH = h || (typeof hass === 'function' ? hass() : null);
+    if (!swId || !targetH || typeof targetH.callService !== 'function') return;
+    var st = targetH.states && targetH.states[swId];
+    var swOff = !!(st && st.state === 'off');
+    if (window.casoraHaptic) window.casoraHaptic('light');
+    if (!nextPaused && swOff) {
+      targetH.callService('switch', 'turn_on', { entity_id: swId });
+    }
+    targetH.callService('adaptive_lighting', 'set_manual_control', {
+      entity_id: swId,
+      lights: Array.isArray(lights) && lights.length ? lights : undefined,
+      manual_control: !!nextPaused,
+    });
+  }
+
+  function toggleSwitch(swId, h) {
+    var targetH = h || (typeof hass === 'function' ? hass() : null);
+    if (!swId || !targetH || typeof targetH.callService !== 'function') return;
+    if (window.casoraHaptic) window.casoraHaptic('light');
+    targetH.callService('switch', 'toggle', { entity_id: swId });
+  }
+
   var api = window._casoraAdaptive = window._casoraAdaptive || {};
   api.switches = switches;
   api.index = index;
   api.collect = collect;
   api.plan = plan;
+  api.rowsForLights = rowsForLights;
+  api.rowForSwitch = rowForSwitch;
+  api.togglePause = togglePause;
+  api.toggleSwitch = toggleSwitch;
   if (!window.document || window.document.nodeType !== 9) return;
   if (api._booted) return;
   api._booted = true;
@@ -426,8 +530,74 @@
       for (var j = 0; j < all.length; j++) if (all[j].shadowRoot) walk(all[j].shadowRoot, d + 1);
     };
     walk(document, 0);
+    enhancePopupRows(h);
     painted = painted.filter(function (c) { return c.isConnected; });
     if (pendingShadow) schedulePass(250);
+  }
+
+  function enhancePopupRows(h) {
+    var pop = document.querySelector('casora-popup');
+    if (!pop || !pop.hasAttribute('open') || !pop.shadowRoot) return;
+    var walkRows = function (root, d) {
+      if (!root || d > 12 || !root.querySelectorAll) return;
+      var rows = root.querySelectorAll('hui-toggle-entity-row, hui-generic-entity-row');
+      for (var i = 0; i < rows.length; i++) {
+        var rEl = rows[i];
+        var eid = rEl.config && rEl.config.entity;
+        var info = rowForSwitch(eid, h);
+        var sr = rEl.shadowRoot;
+        if (!info || !sr) continue;
+        var targetSr = sr;
+        var badge = targetSr.querySelector('state-badge');
+        if (!badge) {
+          var gen = targetSr.querySelector('hui-generic-entity-row');
+          if (gen && gen.shadowRoot) {
+            targetSr = gen.shadowRoot;
+            badge = targetSr.querySelector('state-badge');
+          }
+        }
+        if (!badge) continue;
+        var host = badge.parentElement || targetSr;
+        var btn = host.querySelector(':scope > .cs-al-row-btn');
+        if (!btn) {
+          if (!targetSr.querySelector('style.cs-al-row-css')) {
+            var stEl = document.createElement('style');
+            stEl.className = 'cs-al-row-css';
+            stEl.textContent = '.cs-al-row-btn{position:relative;z-index:3;width:36px;height:36px;border-radius:999px;border:0;padding:0;margin-inline-end:6px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;background:rgba(140,115,90,0.14);color:var(--primary-text-color);transition:background .15s ease,transform .12s ease;}'
+              + '.cs-al-row-btn[data-active="1"]{background:rgba(255,159,10,0.22);color:var(--casora-color-orange,#e07a00);}'
+              + '.cs-al-row-btn:active{transform:scale(.92);}'
+              + '.cs-al-row-btn ha-icon{--mdc-icon-size:18px;width:18px;height:18px;}';
+            targetSr.appendChild(stEl);
+          }
+          btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cs-al-row-btn';
+          btn.innerHTML = '<ha-icon icon="mdi:pause"></ha-icon>';
+          btn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+            ev.preventDefault();
+            var cur = ev.currentTarget && ev.currentTarget._csAlInfo;
+            if (!cur) return;
+            togglePause(cur.id, cur.lights, !cur.paused, hass());
+          }, true);
+          badge.style.display = 'none';
+          host.insertBefore(btn, badge);
+        }
+        btn._csAlInfo = info;
+        var active = info.on && !info.paused;
+        btn.setAttribute('data-active', active ? '1' : '0');
+        var ic = btn.querySelector('ha-icon');
+        var icName = active ? 'mdi:pause' : 'mdi:play';
+        if (ic) { ic.icon = icName; ic.setAttribute('icon', icName); }
+        var lbl = tr(active ? 'Adaptives Licht pausieren' : 'Adaptives Licht fortsetzen');
+        btn.setAttribute('aria-label', lbl);
+        btn.title = info.fullName + ' · ' + lbl;
+      }
+      var all = root.querySelectorAll('*');
+      for (var j = 0; j < all.length; j++) if (all[j].shadowRoot) walkRows(all[j].shadowRoot, d + 1);
+    };
+    walkRows(pop.shadowRoot, 0);
   }
 
   function schedulePass(ms) {
@@ -451,6 +621,9 @@
       var id = ev && ev.data && ev.data.entity_id || '';
       if (id.indexOf('switch.') !== 0 && id.indexOf('light.') !== 0) return;
       schedulePass(60);
+      if (id.indexOf('switch.adaptive_lighting') === 0 && window._casoraLF && window._casoraLightPopupRefresh) {
+        setTimeout(function () { window._casoraLightPopupRefresh(); }, 80);
+      }
     }, 'state_changed')).catch(function () { api._sub = false; });
   }
 

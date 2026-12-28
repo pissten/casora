@@ -1821,7 +1821,10 @@ window.casoraTap = window.casoraTap || function (root, match, fn, opts) {
       var S = (hass && hass.states) || {};
       var only = Array.isArray(v.casora_greeting_people) ? v.casora_greeting_people.filter(Boolean) : [];
       names = Object.keys(S).filter(function (id) {
-        return id.indexOf('person.') === 0 && S[id].state === 'home' && (!only.length || only.indexOf(id) >= 0);
+        if (id.indexOf('person.') !== 0 || (only.length && only.indexOf(id) < 0)) return false;
+        var st = S[id], ps = String((st && st.state) || '').toLowerCase().replace(/_/g, ' ').trim();
+        var pz = st && st.attributes && Array.isArray(st.attributes.in_zones) ? st.attributes.in_zones : [];
+        return ps === 'home' || ps === 'just arrived' || ps === 'hjemme' || ps === 'zuhause' || pz.some(function (x) { return String(x || '').toLowerCase() === 'zone.home'; });
       }).sort().map(function (id) { return first((S[id].attributes || {}).friendly_name || id.slice(7)); }).filter(Boolean);
     }
     if (names.length === 1) return g + ', ' + names[0];
@@ -3626,7 +3629,12 @@ window.casoraMenuGlass = {
       if (list.indexOf('casora_lock') !== -1) {
         var st = S[cfg.entity] && S[cfg.entity].state;
         if (st === 'jammed') return 1;
-        var home = Object.keys(S).some(function (k) { return k.indexOf('person.') === 0 && S[k].state === 'home'; });
+        var home = Object.keys(S).some(function (k) {
+          if (k.indexOf('person.') !== 0) return false;
+          var st = S[k], ps = String((st && st.state) || '').toLowerCase().replace(/_/g, ' ').trim();
+          var pz = st && st.attributes && Array.isArray(st.attributes.in_zones) ? st.attributes.in_zones : [];
+          return ps === 'home' || ps === 'just arrived' || ps === 'hjemme' || ps === 'zuhause' || pz.some(function (x) { return String(x || '').toLowerCase() === 'zone.home'; });
+        });
         return st === 'unlocked' && !home ? 1 : 0;
       }
       if (!active) return 0;
@@ -18151,7 +18159,9 @@ window.casoraSecurityIcon = window.casoraSecurityIcon || function (id, s, attrs)
         once: 'person:' + name, icon: 'person',
         image: pic || undefined, imageFit: 'cover',
       };
-      if (s === 'home') {
+      var _ps = String(s || '').toLowerCase().replace(/_/g, ' ').trim();
+      var _pz = st && st.attributes && Array.isArray(st.attributes.in_zones) ? st.attributes.in_zones : [];
+      if (_ps === 'home' || _ps === 'just arrived' || _ps === 'hjemme' || _ps === 'zuhause' || _pz.some(function (x) { return String(x || '').toLowerCase() === 'zone.home'; })) {
         return { label: name + ' ist angekommen', tone: 'good', icon: who.icon,
           image: who.image, imageFit: who.imageFit, once: who.once };
       }
@@ -18603,7 +18613,11 @@ window.casoraSecurityIcon = window.casoraSecurityIcon || function (id, s, attrs)
       });
       var away = allIds.some(function (id) {
         return id.indexOf('alarm_control_panel.') === 0 && /^armed_(away|vacation)$/.test(S[id].state);
-      }) || (people.length > 0 && !people.some(function (id) { return S[id].state === 'home'; }));
+      }) || (people.length > 0 && !people.some(function (id) {
+        var st = S[id], ps = String((st && st.state) || '').toLowerCase().replace(/_/g, ' ').trim();
+        var pz = st && st.attributes && Array.isArray(st.attributes.in_zones) ? st.attributes.in_zones : [];
+        return ps === 'home' || ps === 'just arrived' || ps === 'hjemme' || ps === 'zuhause' || pz.some(function (x) { return String(x || '').toLowerCase() === 'zone.home'; });
+      }));
       // Schloss mit eigenem Türsensor + Kontaktsensor an derselben Tür meldeten doppelt
       // (Hemma 2.2.0): eine Öffnung = eine Meldung. Sammeln, dann zusammenfassen (1.0.5).
       var openList = [];

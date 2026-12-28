@@ -4723,6 +4723,10 @@
     + '.lps-row + .lps-row::before{content:"";position:absolute;top:0;right:0;height:1px;pointer-events:none;left:var(--casora-pv-divider-inset,0px);background:var(--casora-pv-divider,transparent);}'
     + '@media (hover:hover){.lps-row:hover{background:var(--casora-soft-row-hover,var(--casora-lps-row-hover));}.lps-chip:not(.on):hover,.lps-sg:not(.on):hover{filter:brightness(.98);}}'
     + '.lps-ic{width:var(--casora-soft-icon-size,36px);height:var(--casora-soft-icon-size,36px);flex:none;border-radius:var(--casora-soft-icon-radius,12px);display:grid;place-items:center;background:var(--casora-lps-icon-off);}'
+    + '.lps-al-ic{width:40px;height:40px;border-radius:999px;cursor:pointer;background:rgba(140,115,90,0.14);color:var(--casora-popup-tiles-text-primary,inherit);transition:background .16s ease,transform .12s ease;}'
+    + '.lps-al-ic.al-run{background:rgba(255,159,10,0.22);color:var(--casora-color-orange,#e07a00);}'
+    + '.lps-al-ic:active{transform:scale(.92);}'
+    + '.lps-al-ic ha-icon{--mdc-icon-size:20px;width:20px;height:20px;}'
     + '.lps-ic .lps-g{width:calc(var(--casora-soft-icon-size,36px) * .5);height:calc(var(--casora-soft-icon-size,36px) * .5);color:var(--casora-soft-glyph-off,var(--casora-lps-icon-off-ink));}'
     + '.lps-row.on .lps-ic{background:var(--casora-lps-icon-on);}'
     // DP-17: Symbol auf Gelb dunkel (Weiß hatte 1,96 : 1) – Farbe aus dem Popup-Kopf (Kontrastwahl).
@@ -5212,7 +5216,7 @@
       return lampRow(id, states, room, !cfg.rooms && sc.lights.length === 1 && id === sc.lights[0], lampNames[i]);
     }).join('');
     var rightHtml = '<div class="lps-lbl">' + esc(tr(sc.house ? 'Lampen' : 'Lampen im Raum')) + '</div><div class="lps-rows">'
-      + lampsHtml + '</div>';
+      + lampsHtml + '</div>' + alSectionHtml(lampList.concat(ids), states, h);
     /* Blueprint v2 (rule 8): „Weitere Einstellungen“ last – one lamp: its device page; several: first the choice. */
     var lampIds = (sc.room ? sc.room : ids).filter(function (id) { return states[id] && !Array.isArray((states[id].attributes || {}).entity_id); });
     // A room group without lamps of its own: its group entity (device page of the group).
@@ -5226,6 +5230,40 @@
   // Where a page's scenes come from: a lamp's page takes its room's (owner, 03.11.2026: the same „Szenen“ as the room).
   var sceneScope = function (sc) {
     return sc.lamp && sc.roomRid ? { rid: sc.roomRid, lights: sc.room || sc.lights, name: sc.label || sc.name } : sc;
+  };
+  var alExtraIds = function () {
+    var out = {};
+    var pop = window.casoraPopup && window.casoraPopup.shown;
+    var extra = pop && pop._cfgCurrent && pop._cfgCurrent.extra;
+    var cards = extra && Array.isArray(extra.cards) ? extra.cards : [];
+    cards.forEach(function (c) {
+      if (!c || !Array.isArray(c.entities)) return;
+      c.entities.forEach(function (e) {
+        var id = typeof e === 'string' ? e : (e && typeof e.entity === 'string' ? e.entity : '');
+        if (id) out[id] = 1;
+      });
+    });
+    return out;
+  };
+  var alSectionHtml = function (lightIds, states, h) {
+    var al = window._casoraAdaptive;
+    if (!al || typeof al.rowsForLights !== 'function') return '';
+    var rows = al.rowsForLights(lightIds, h || { states: states });
+    var skip = alExtraIds();
+    rows = rows.filter(function (r) { return !skip[r.id]; });
+    if (!rows.length) return '';
+    return '<div class="lps-lbl" style="margin-top:var(--casora-popup-sec-gap, 20px)">Adaptive Lighting</div>'
+      + '<div class="lps-rows">' + rows.map(function (r) {
+        var active = r.on && !r.paused;
+        var status = !r.on ? 'Av' : (r.paused ? 'Pauset' : 'Aktiv');
+        var pLbl = tr(active ? 'Adaptives Licht pausieren' : 'Adaptives Licht fortsetzen');
+        return '<div class="lps-row' + (r.on ? ' on' : '') + '">'
+          + '<div class="lps-ic lps-al-ic' + (active ? ' al-run' : '') + '" role="button" tabindex="0" aria-label="' + esc(pLbl) + '" title="' + esc(pLbl) + '" data-lps-tap="' + attr({ a: 'al_pause', id: r.id, lights: r.lights, next: !r.paused }) + '">'
+          + '<ha-icon icon="' + (active ? 'mdi:pause' : 'mdi:play') + '"></ha-icon></div>'
+          + '<div class="lps-tx"><b>' + esc(r.name) + '</b><small>' + esc(status) + '</small></div>'
+          + '<div class="lps-sw" role="switch" tabindex="0" aria-label="' + esc(r.fullName || r.name) + '" aria-checked="' + (r.on ? 'true' : 'false') + '" data-lps-tap="' + attr({ a: 'al_sw', id: r.id }) + '"></div>'
+          + '</div>';
+      }).join('') + '</div>';
   };
   var roomV3 = function (cfg, sc, ids, room, states, h) {
     var UI = window._casoraUI;
@@ -5248,15 +5286,16 @@
     var lampsHtml = lampIds0.map(function (id, i) {
       return lampRow(id, states, room, !cfg.rooms && sc.lights.length === 1 && id === sc.lights[0], lampNames0[i]);
     }).join('');
+    var alHtml = alSectionHtml(alone ? ids : lampIds0.concat(ids), states, h);
     // Counting heading (richtlinien §6), the only count of the page (owner, 03.11.2026): „Lampen im Raum · 2 von 4 an“.
     var head = tr(sc.house ? 'Lampen' : 'Lampen im Raum') + (ls.tot > 1 ? ' · ' + headingCount(ls, ' an') : '');
-    var rightHtml = '<div class="lps-lbl">' + esc(head) + '</div><div class="lps-rows">' + lampsHtml + '</div>';
+    var rightHtml = '<div class="lps-lbl">' + esc(head) + '</div><div class="lps-rows">' + lampsHtml + '</div>' + alHtml;
     var lampIds = (sc.room ? sc.room : ids).filter(function (id) { return states[id] && !Array.isArray((states[id].attributes || {}).entity_id); });
     if (!lampIds.length) lampIds = ids.slice(0, 1);
     // Popup v3 is clean (richtlinien §8): UI.settings gives nothing – no gap for it either.
     var setHtml = !sc.house && UI.settings && lampIds.length ? UI.settings(!cfg.rooms && sc.lights.length === 1 ? sc.lights[0] : lampIds) : '';
     if (setHtml) rightHtml += '<div style="height:var(--casora-popup-sec-gap, 24px)"></div>' + setHtml;
-    return V3_CSS + '<div class="lps-cols' + (alone ? ' one' : '') + '"><div class="lps-v3l">' + left + '</div>'
+    return V3_CSS + '<div class="lps-cols' + (alone ? ' one' : '') + '"><div class="lps-v3l">' + left + (alone ? alHtml : '') + '</div>'
       + (alone ? '' : '<div>' + rightHtml + '</div>') + '</div>';
   };
   var houseV3 = function (cfg, states) {
@@ -5280,7 +5319,8 @@
   var houseBody = function (cfg, states, inV3) {
     if (!inV3 && v3On()) return houseV3(cfg, states);
     // v3: the house's count stands here, the only one of the page (owner, 03.11.2026) – lamps, as everywhere.
-    var hs = inV3 ? stat([].concat.apply([], cfg.rooms.map(function (r) { return r.lights || []; })).filter(function (x, i, a) { return a.indexOf(x) === i; }), states) : null;
+    var allHouseLights = [].concat.apply([], cfg.rooms.map(function (r) { return r.lights || []; })).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    var hs = inV3 ? stat(allHouseLights, states) : null;
     var hHead = tr('Räume') + (hs && hs.tot > 1 ? ' · ' + headingCount(hs, ' Lampen an') : '');
     return '<div class="lps-lbl">' + esc(hHead) + '</div><div class="' + (inV3 ? 'lps-rows' : 'lps-grid') + '">'
       + cfg.rooms.map(function (r, i) {
@@ -5292,7 +5332,7 @@
           + '<div class="lps-tx"><b>' + esc(r.name) + '</b><small>' + esc(subline(s, false)) + '</small></div>'
           + '<div class="lps-sw" role="switch" tabindex="0" aria-label="' + esc(r.name) + '" aria-checked="' + (s.on ? 'true' : 'false') + '" data-lps-tap="' + attr(sc) + '"></div>'
           + '</div>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' + alSectionHtml(allHouseLights, states, hassNow());
   };
 
   S.render = function (cfg, part, states, h, el) {
@@ -5327,6 +5367,9 @@
     });
     var pop = window.casoraPopup && window.casoraPopup.shown;
     if (pop && pop._syncHeadSwitch) pop._syncHeadSwitch(h);
+  };
+  window._casoraLightPopupRefresh = function () {
+    if (S.cur && S.cur.gid) S.refresh(S.cur.gid);
   };
 
   /* Hauptschalter im Popup-Kopf (1.3, ersetzt „Alles aus“): Raum bzw. Leuchte an/aus; das ganze Haus
@@ -5455,7 +5498,30 @@
     var h = hassNow(); if (!h || !d || d.a === 'na') return;
     if (window.casoraHaptic) window.casoraHaptic('light');
     window._casoraSuppressDismiss = Date.now() + 600;
-    if (d.a === 'toggle') {
+    if (d.a === 'al_pause') {
+      if (window._casoraAdaptive && typeof window._casoraAdaptive.togglePause === 'function') {
+        window._casoraAdaptive.togglePause(d.id, d.lights, !!d.next, h);
+      }
+      var nextP = !!d.next;
+      el.classList.toggle('al-run', !nextP);
+      var icAl = el.querySelector('ha-icon');
+      if (icAl) { icAl.icon = nextP ? 'mdi:play' : 'mdi:pause'; icAl.setAttribute('icon', nextP ? 'mdi:play' : 'mdi:pause'); }
+      var rowAl = el.closest && el.closest('.lps-row');
+      var smAl = rowAl && rowAl.querySelector('.lps-tx small');
+      if (smAl) smAl.textContent = nextP ? 'Pauset' : 'Aktiv';
+      d.next = !nextP;
+      el.setAttribute('data-lps-tap', JSON.stringify(d));
+      if (S.cur && S.cur.gid) setTimeout(function () { S.refresh(S.cur.gid); }, 250);
+    } else if (d.a === 'al_sw') {
+      if (window._casoraAdaptive && typeof window._casoraAdaptive.toggleSwitch === 'function') {
+        window._casoraAdaptive.toggleSwitch(d.id, h);
+      }
+      var rowSw = el.closest && el.closest('.lps-row');
+      if (rowSw) rowSw.classList.toggle('on');
+      var isNowOn = el.getAttribute('aria-checked') !== 'true';
+      el.setAttribute('aria-checked', isNowOn ? 'true' : 'false');
+      if (S.cur && S.cur.gid) setTimeout(function () { S.refresh(S.cur.gid); }, 250);
+    } else if (d.a === 'toggle') {
       var row = el.closest && el.closest('.lps-row');
       // Rückfrage der Kachel („Vor dem Schalten fragen“) gilt auch hier.
       if (window.casoraAsksFirst && window.casoraAsksFirst(d.id)) {
