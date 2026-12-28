@@ -547,72 +547,188 @@
     if (pendingShadow) schedulePass(250);
   }
 
+  function entityIdOfRow(badge, hostEl, parentHost) {
+    if (badge && badge.stateObj && typeof badge.stateObj.entity_id === 'string') {
+      return badge.stateObj.entity_id;
+    }
+    var cands = [hostEl, parentHost];
+    for (var i = 0; i < cands.length; i++) {
+      var el = cands[i];
+      if (!el) continue;
+      if (el.config && typeof el.config.entity === 'string') return el.config.entity;
+      if (el._config && typeof el._config.entity === 'string') return el._config.entity;
+      if (el.stateObj && typeof el.stateObj.entity_id === 'string') return el.stateObj.entity_id;
+    }
+    return '';
+  }
+
+  function findOpenPopups() {
+    var out = [];
+    var add = function (el) {
+      if (!el || out.indexOf(el) !== -1) return;
+      if (typeof el.hasAttribute === 'function' && !el.hasAttribute('open')) return;
+      if (!el.shadowRoot) return;
+      out.push(el);
+    };
+    var ha = document.querySelector('home-assistant');
+    if (ha && ha.shadowRoot && typeof ha.shadowRoot.querySelectorAll === 'function') {
+      var inHa = ha.shadowRoot.querySelectorAll('casora-popup');
+      for (var i = 0; i < inHa.length; i++) add(inHa[i]);
+    }
+    if (typeof document.querySelectorAll === 'function') {
+      var inDoc = document.querySelectorAll('casora-popup');
+      for (var j = 0; j < inDoc.length; j++) add(inDoc[j]);
+    }
+    if (window.casoraPopup) {
+      add(window.casoraPopup.shown);
+      add(window.casoraPopup._el);
+    }
+    return out;
+  }
+
+  function watchShadow(target, opts, hFn) {
+    if (!target || target._csAlMo || typeof MutationObserver !== 'function') return;
+    target._csAlMo = new MutationObserver(function () {
+      enhancePopupRows(hFn());
+      clearTimeout(api._popWait);
+      api._popWait = setTimeout(function () { enhancePopupRows(hFn()); }, 160);
+    });
+    target._csAlMo.observe(target, opts);
+  }
+
+  function bindPopupOpenHook() {
+    var cp = window.casoraPopup;
+    if (!cp || cp._csAlWrapped || typeof cp.open !== 'function') return;
+    cp._csAlWrapped = true;
+    var origOpen = cp.open.bind(cp);
+    cp.open = function () {
+      var res = origOpen.apply(null, arguments);
+      [50, 180, 420].forEach(function (ms) {
+        setTimeout(function () { enhancePopupRows(hass()); }, ms);
+      });
+      return res;
+    };
+  }
+
   function enhancePopupRows(h) {
-    var pop = document.querySelector('casora-popup');
-    if (!pop || !pop.hasAttribute('open') || !pop.shadowRoot) return;
-    var walkRows = function (root, d) {
-      if (!root || d > 12 || !root.querySelectorAll) return;
-      var rows = root.querySelectorAll('hui-toggle-entity-row, hui-generic-entity-row');
-      for (var i = 0; i < rows.length; i++) {
-        var rEl = rows[i];
-        var eid = rEl.config && rEl.config.entity;
-        var info = rowForSwitch(eid, h);
-        var sr = rEl.shadowRoot;
-        if (!info || !sr) continue;
-        var targetSr = sr;
-        var badge = targetSr.querySelector('state-badge');
-        if (!badge) {
-          var gen = targetSr.querySelector('hui-generic-entity-row');
-          if (gen && gen.shadowRoot) {
-            targetSr = gen.shadowRoot;
-            badge = targetSr.querySelector('state-badge');
+    var curH = h || hass();
+    if (!curH || !curH.states) return;
+    if (typeof fetchWsMap === 'function') fetchWsMap(curH);
+    var pops = findOpenPopups();
+    if (!pops.length) return;
+    var cssText = '.cs-al-row-btn{position:relative;z-index:3;height:32px;border-radius:999px;border:1px solid rgba(140,115,90,0.22);padding:0 10px;margin-inline-end:10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;flex:none;background:rgba(140,115,90,0.12);color:var(--primary-text-color);line-height:0;box-sizing:border-box;transition:background .15s ease,border-color .15s ease,transform .12s ease;}'
+      + '.cs-al-row-btn[data-active="1"]{background:rgba(255,159,10,0.16);border-color:rgba(255,159,10,0.34);}'
+      + '.cs-al-row-btn:active{transform:scale(.94);}'
+      + '.cs-al-row-btn .cs-al-rm{display:inline-flex;width:16px;height:16px;color:var(--casora-color-orange,#e07a00);opacity:.72;}'
+      + '.cs-al-row-btn[data-active="1"] .cs-al-rm{opacity:1;}'
+      + '.cs-al-row-btn ha-icon{--mdc-icon-size:17px;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;}';
+
+    var paintRowBtn = function (btn, info) {
+      btn._csAlInfo = info;
+      var active = info.on && !info.paused;
+      btn.setAttribute('data-active', active ? '1' : '0');
+      var ic = btn.querySelector('ha-icon');
+      var icName = active ? 'mdi:pause' : 'mdi:play';
+      if (ic) { ic.icon = icName; if (ic.setAttribute) ic.setAttribute('icon', icName); }
+      var lbl = tr(active ? 'Adaptives Licht pausieren' : 'Adaptives Licht fortsetzen');
+      btn.setAttribute('aria-label', lbl);
+      btn.title = (info.fullName || info.name) + ' · ' + lbl;
+    };
+
+    var walkRows = function (root, parentHost, d) {
+      if (!root || d > 14 || typeof root.querySelectorAll !== 'function') return;
+      // Directly check if this shadowRoot owns a state-badge inside an entity row.
+      var hostTag = String((root.host && root.host.localName) || (root.host && root.host.tagName) || '').toLowerCase();
+      if (hostTag === 'hui-entities-card' || hostTag === 'hui-toggle-entity-row' || hostTag === 'hui-generic-entity-row') {
+        watchShadow(root, { childList: true, subtree: true }, hass);
+      }
+      var badge = root.querySelector ? root.querySelector('state-badge') : null;
+      if (badge && (hostTag === 'hui-generic-entity-row' || hostTag === 'hui-toggle-entity-row' || !parentHost)) {
+        var eid = entityIdOfRow(badge, root.host, parentHost);
+        var info = rowForSwitch(eid, curH);
+        if (!info && eid && eid.indexOf('switch.adaptive_lighting_') === 0 && !/^switch\.adaptive_lighting_(adapt_|sleep_mode_)/.test(eid)) {
+          var stRaw = curH.states[eid];
+          if (stRaw) {
+            var isOn = stRaw.state === 'on';
+            var mc = Array.isArray(stRaw.attributes && stRaw.attributes.manual_control) ? stRaw.attributes.manual_control : [];
+            info = {
+              id: eid,
+              name: friendlyName(curH.states, eid).replace(/^adaptive lighting:\s*/i, '').trim(),
+              fullName: friendlyName(curH.states, eid),
+              on: isOn,
+              paused: !isOn || mc.length > 0,
+              lights: mc.length ? mc.slice() : [],
+            };
           }
         }
-        if (!badge) continue;
-        var host = badge.parentElement || targetSr;
-        var btn = host.querySelector(':scope > .cs-al-row-btn');
-        if (!btn) {
-          if (!targetSr.querySelector('style.cs-al-row-css')) {
-            var stEl = document.createElement('style');
-            stEl.className = 'cs-al-row-css';
-            stEl.textContent = '.cs-al-row-btn{position:relative;z-index:3;height:32px;border-radius:999px;border:1px solid rgba(140,115,90,0.22);padding:0 10px;margin-inline-end:10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;flex:none;background:rgba(140,115,90,0.12);color:var(--primary-text-color);line-height:0;box-sizing:border-box;transition:background .15s ease,border-color .15s ease,transform .12s ease;}'
-              + '.cs-al-row-btn[data-active="1"]{background:rgba(255,159,10,0.16);border-color:rgba(255,159,10,0.34);}'
-              + '.cs-al-row-btn:active{transform:scale(.94);}'
-              + '.cs-al-row-btn .cs-al-rm{display:inline-flex;width:16px;height:16px;color:var(--casora-color-orange,#e07a00);opacity:.72;}'
-              + '.cs-al-row-btn[data-active="1"] .cs-al-rm{opacity:1;}'
-              + '.cs-al-row-btn ha-icon{--mdc-icon-size:17px;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;}';
-            targetSr.appendChild(stEl);
+        if (info) {
+          var slot = badge.parentElement || root;
+          var btn = slot.querySelector ? slot.querySelector(':scope > .cs-al-row-btn') : null;
+          if (!btn && slot.children) {
+            for (var ci = 0; ci < slot.children.length; ci++) {
+              if (slot.children[ci] && slot.children[ci].classList && slot.children[ci].classList.contains('cs-al-row-btn')) {
+                btn = slot.children[ci];
+                break;
+              }
+            }
           }
-          btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'cs-al-row-btn';
-          btn.innerHTML = '<span class="cs-al-rm">' + AL_SVG + '</span><ha-icon icon="mdi:pause"></ha-icon>';
-          btn.addEventListener('click', function (ev) {
-            ev.stopPropagation();
-            if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
-            ev.preventDefault();
-            var cur = ev.currentTarget && ev.currentTarget._csAlInfo;
-            if (!cur) return;
-            togglePause(cur.id, cur.lights, !cur.paused, hass());
-          }, true);
-          badge.style.display = 'none';
-          host.insertBefore(btn, badge);
+          if (!btn) {
+            if (root.querySelector && !root.querySelector('style.cs-al-row-css')) {
+              var stEl = document.createElement('style');
+              stEl.className = 'cs-al-row-css';
+              stEl.textContent = cssText;
+              root.appendChild(stEl);
+            }
+            btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'cs-al-row-btn';
+            btn.innerHTML = '<span class="cs-al-rm">' + AL_SVG + '</span><ha-icon icon="mdi:pause"></ha-icon>';
+            var swallow = function (ev) {
+              if (ev.stopPropagation) ev.stopPropagation();
+              if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+            };
+            var onTap = function (ev) {
+              swallow(ev);
+              if (ev.preventDefault) ev.preventDefault();
+              var b = ev.currentTarget || btn;
+              var now = Date.now();
+              if (now - (b._csAlTapAt || 0) < 350) return;
+              b._csAlTapAt = now;
+              var cur = b._csAlInfo;
+              if (!cur) return;
+              var nextPaused = !cur.paused;
+              togglePause(cur.id, cur.lights, nextPaused, hass() || curH);
+              var nextInfo = Object.assign({}, cur, { on: !nextPaused ? true : cur.on, paused: nextPaused });
+              paintRowBtn(b, nextInfo);
+            };
+            btn.addEventListener('pointerdown', swallow, true);
+            btn.addEventListener('touchstart', swallow, true);
+            btn.addEventListener('touchend', onTap, true);
+            btn.addEventListener('click', onTap, true);
+            if (badge.style) badge.style.display = 'none';
+            if (slot.insertBefore) slot.insertBefore(btn, badge);
+          }
+          paintRowBtn(btn, info);
         }
-        btn._csAlInfo = info;
-        var active = info.on && !info.paused;
-        btn.setAttribute('data-active', active ? '1' : '0');
-        var ic = btn.querySelector('ha-icon');
-        var icName = active ? 'mdi:pause' : 'mdi:play';
-        if (ic) { ic.icon = icName; ic.setAttribute('icon', icName); }
-        var lbl = tr(active ? 'Adaptives Licht pausieren' : 'Adaptives Licht fortsetzen');
-        btn.setAttribute('aria-label', lbl);
-        btn.title = info.fullName + ' · ' + lbl;
       }
       var all = root.querySelectorAll('*');
-      for (var j = 0; j < all.length; j++) if (all[j].shadowRoot) walkRows(all[j].shadowRoot, d + 1);
+      for (var j = 0; j < all.length; j++) {
+        var child = all[j];
+        if (child && child.shadowRoot) {
+          walkRows(child.shadowRoot, root.host || parentHost, d + 1);
+        }
+      }
     };
-    walkRows(pop.shadowRoot, 0);
+
+    for (var p = 0; p < pops.length; p++) {
+      var pop = pops[p];
+      watchShadow(pop, { attributes: true, attributeFilter: ['open'] }, hass);
+      watchShadow(pop.shadowRoot, { childList: true, subtree: true }, hass);
+      walkRows(pop.shadowRoot, null, 0);
+    }
   }
+
+  api._enhancePopupRows = enhancePopupRows;
 
   function schedulePass(ms) {
     clearTimeout(api._wait);
@@ -643,10 +759,14 @@
 
   function arm() {
     observeDom();
+    bindPopupOpenHook();
     listen();
     pass();
   }
   window.addEventListener('location-changed', function () { schedulePass(120); setTimeout(arm, 450); });
   window.addEventListener('popstate', function () { schedulePass(120); });
+  window.addEventListener('hass-action', function () {
+    [50, 180, 420].forEach(function (ms) { setTimeout(function () { enhancePopupRows(hass()); }, ms); });
+  }, true);
   [300, 900, 2200].forEach(function (ms) { setTimeout(arm, ms); });
 })();

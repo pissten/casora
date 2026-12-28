@@ -68,3 +68,117 @@ assert.equal(A.plan(badIds, map).switches[0].id, 'switch.al_bad', 'group tile ma
 
 assert.ok(read('../../custom_components/casora/scripts/casora-local.js').includes("'49-adaptive-lighting'"), 'module in MODULES');
 assert.ok(!read('../../custom_components/casora/scripts/local/49-adaptive-lighting.js').includes('setInterval'), 'no dashboard scan on a timer');
+
+// Simulate real HA DOM: home-assistant.shadowRoot -> casora-popup[open].shadowRoot
+// -> hui-entities-card.shadowRoot -> hui-toggle-entity-row.shadowRoot -> hui-generic-entity-row.shadowRoot -> state-badge
+// (with document.querySelector('casora-popup') === null!)
+{
+  const calls = [];
+  const makeEl = (tag, attrs = {}) => {
+    const listeners = {};
+    const el = {
+      tagName: tag.toUpperCase(),
+      localName: tag.toLowerCase(),
+      className: '',
+      style: {},
+      children: [],
+      attributes: { ...attrs },
+      parentElement: null,
+      shadowRoot: null,
+      _inner: '',
+      classList: {
+        contains: (c) => el.className.split(/\s+/).includes(c),
+      },
+      hasAttribute: (k) => Object.prototype.hasOwnProperty.call(el.attributes, k),
+      setAttribute: (k, v) => { el.attributes[k] = String(v); },
+      getAttribute: (k) => el.attributes[k],
+      appendChild: (ch) => { ch.parentElement = el; el.children.push(ch); return ch; },
+      insertBefore: (ch, ref) => {
+        ch.parentElement = el;
+        const idx = el.children.indexOf(ref);
+        if (idx >= 0) el.children.splice(idx, 0, ch);
+        else el.children.push(ch);
+        return ch;
+      },
+      addEventListener: (ev, fn) => { (listeners[ev] || (listeners[ev] = [])).push(fn); },
+      dispatch: (ev, extra = {}) => {
+        const event = { currentTarget: el, stopPropagation() {}, stopImmediatePropagation() {}, preventDefault() {}, ...extra };
+        (listeners[ev] || []).forEach((fn) => fn(event));
+      },
+      set innerHTML(v) {
+        el._inner = v;
+        if (v.includes('ha-icon')) {
+          el._icon = makeEl('ha-icon', { icon: 'mdi:pause' });
+        }
+      },
+      querySelector: (sel) => {
+        if (sel === 'state-badge') return el.children.find((c) => c.localName === 'state-badge') || null;
+        if (sel === 'ha-icon') return el._icon || null;
+        if (sel === 'style.cs-al-row-css') return el.children.find((c) => c.localName === 'style' && c.className === 'cs-al-row-css') || null;
+        if (sel === ':scope > .cs-al-row-btn') return el.children.find((c) => c.classList.contains('cs-al-row-btn')) || null;
+        return null;
+      },
+      querySelectorAll: () => el.children,
+    };
+    return el;
+  };
+  const makeRoot = (host, kids = []) => {
+    const r = makeEl('#shadow');
+    r.host = host;
+    host.shadowRoot = r;
+    kids.forEach((k) => r.appendChild(k));
+    return r;
+  };
+
+  const badge = makeEl('state-badge');
+  badge.stateObj = { entity_id: 'switch.al_stue' };
+  const genRow = makeEl('hui-generic-entity-row');
+  const genRoot = makeRoot(genRow, [badge]);
+  const togRow = makeEl('hui-toggle-entity-row');
+  togRow._config = { entity: 'switch.al_stue' };
+  makeRoot(togRow, [genRow]);
+  const entCard = makeEl('hui-entities-card');
+  makeRoot(entCard, [togRow]);
+  const pop = makeEl('casora-popup', { open: '' });
+  makeRoot(pop, [entCard]);
+  const ha = makeEl('home-assistant');
+  ha.hass = {
+    states,
+    entities,
+    callService: (d, s, data) => calls.push({ d, s, data }),
+  };
+  makeRoot(ha, [pop]);
+
+  const win2 = {
+    document: {
+      nodeType: 9,
+      querySelector: (sel) => (sel === 'home-assistant' ? ha : null), // casora-popup NOT in document!
+      querySelectorAll: () => [],
+      createElement: (tag) => makeEl(tag),
+      addEventListener: () => {},
+    },
+    addEventListener: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    console,
+  };
+  const box2 = { window: win2, document: win2.document, setTimeout: win2.setTimeout, clearTimeout: win2.clearTimeout, console };
+  vm.createContext(box2);
+  vm.runInContext(read('../../custom_components/casora/scripts/local/49-adaptive-lighting.js'), box2);
+  win2._casoraAdaptive._wsMap = wsMap;
+  win2._casoraAdaptive._enhancePopupRows(ha.hass);
+
+  assert.equal(badge.style.display, 'none', 'state-badge hidden when replaced by AL pill');
+  const btn = genRoot.children.find((c) => c.className === 'cs-al-row-btn');
+  assert.ok(btn, 'AL play/pause pill injected inside home-assistant.shadowRoot casora-popup');
+  assert.equal(btn.getAttribute('data-active'), '0', 'off switch starts paused (data-active=0)');
+
+  btn.dispatch('click');
+  assert.equal(calls.length, 2, 'resuming off switch calls turn_on + set_manual_control');
+  assert.equal(calls[0].d, 'switch');
+  assert.equal(calls[0].s, 'turn_on');
+  assert.equal(calls[1].d, 'adaptive_lighting');
+  assert.equal(calls[1].s, 'set_manual_control');
+  assert.equal(calls[1].data.manual_control, false);
+  assert.equal(btn.getAttribute('data-active'), '1', 'optimistically flipped to active');
+}
