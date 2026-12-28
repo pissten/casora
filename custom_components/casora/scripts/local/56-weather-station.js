@@ -379,12 +379,7 @@
       if (chart.parentNode !== slot) slot.appendChild(chart);
     }, 0);
   };
-  var clock = function (t, hass) {
-    var C = window.casoraChart, tz = window.casoraTimeZone ? window.casoraTimeZone(hass) : undefined;
-    if (C && C.hm) return C.hm(t, window.casoraUse12 ? window.casoraUse12(hass) : undefined, tz);
-    var p = window.casoraWall(t, hass);
-    return (p.hour < 10 ? '0' : '') + p.hour + ':' + (p.minute < 10 ? '0' : '') + p.minute;
-  };
+  var clock = function (t, hass) { return window.casoraClockAt(t, hass); };
   // Labels under the columns: every sixth hour of the clock, the first column's own time when there is room, „Jetzt“.
   W.rainTicks = function (starts, hass) {
     var n = starts.length, out = [];
@@ -455,7 +450,7 @@
     add(m.solar, 'mdi:weather-sunset-up', yellow, 'Sonne', function (v) { return nf(v, 0, 0) + ' ' + m.solar.unit; },
       day.solar && day.solar.hi > 0 ? T('Höchstwert heute') + ' ' + nf(day.solar.hi, 0, 0) : null);
     (m.roles.batteries || []).forEach(function (id) {
-      var st = hass.states[id], n = usable(st) ? numOf(st.state) : null, low = id.indexOf('binary_sensor.') === 0 ? !!st && st.state === 'on' : n != null && n <= 20;
+      var st = hass.states[id], n = usable(st) ? numOf(st.state) : null, low = id.indexOf('binary_sensor.') === 0 ? !!st && st.state === 'on' : n != null && window.casoraBattery.level(n) !== 'ok';
       if (low) rows.push({ entity: id, icon: 'mdi:battery-alert-variant-outline', iconTone: 'warn', label: T('Batterie'), value: n != null ? nf(n, 0, 0) + ' %' : T('Schwach'), valueTone: 'warn' });
     });
     return rows;

@@ -15,7 +15,7 @@
   var ROW = 'var(--casora-soft-row-fill, rgba(140,115,90,0.07))';
   var CTL = 'var(--casora-soft-control-fill, rgba(140,115,90,0.10))';
 
-  // ── Media (casora_media, casora_now_playing_chip/_primary) ─────────────────
+  // ── Media (casora_media) ─────────────────
   // Extra rules after the media popup's own <style> (soft only):
   // label, large round cover corner, round progress and volume bars,
   // sand circles for the buttons, play button in colour, sources as sand pills.
@@ -43,12 +43,12 @@
   };
   // One accent from the cover for the whole player (owner 01.11.2026): the dial's ring (--casora-popup-accent on the
   // stage), the progress fill, its knob's glow and the play button (--hm-acc). Before, only the play button took the
-  // cover's colour and ring and bar kept the fixed media pink. The play icon stays white while it keeps 3 : 1 on the
+  // cover's colour and ring and bar kept the fixed media pink. The play icon (and an "on" shuffle/repeat key's) stays white while it keeps 3 : 1 on the
   // colour (WCAG non-text contrast: relative luminance up to 0.3), else it turns dark.
   var tintRule = function (col) {
     if (!col) return '';
     return '.hui-stage{--casora-popup-accent:' + col + ';}.hm-wrap{--hm-acc:' + col + ';}'
-      + (lumOf(col) > 0.3 ? '.hm-b.lg > div{background-color:var(--casora-popup-ui-on-ink, #000) !important;}' : '');
+      + (lumOf(col) > 0.3 ? '.hm-b.mode.on{color:var(--casora-popup-ui-on-ink, #000) !important;}.hm-b.lg > div{background-color:var(--casora-popup-ui-on-ink, #000) !important;}' : '');
   };
   // While the cover is still being read: a placeholder <style> that is filled in once the colour is known.
   var tintWait = function (url) {
@@ -269,9 +269,9 @@
   AL.since = function (iso, now) {
     var t = iso ? new Date(iso) : null;
     if (!t || isNaN(t.getTime())) return '';
-    var n = now || new Date(), loc = window.casoraLocale ? window.casoraLocale() : 'de-DE', timeZone = window.casoraTimeZone();
+    var n = now || new Date();
     var same = window.casoraDayKey(t) === window.casoraDayKey(n);
-    return 'Seit ' + (same ? t.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', timeZone: timeZone })
+    return 'Seit ' + (same ? window.casoraClockAt(t)
       : window.casoraShortDate(t));
   };
   AL.line = function (ent, states) {
@@ -493,8 +493,7 @@
     // „vor 41 Min.“ instead of „41m“; a motion sensor as the source: „Bewegung vor 2 Min.“
     age: function (ms, motion) {
       if (!isFinite(ms) || ms < 0) return '';
-      var m = Math.floor(ms / 60000);
-      var t = m < 1 ? 'gerade eben' : m < 60 ? 'vor ' + m + ' Min.' : m < 1440 ? 'vor ' + Math.floor(m / 60) + ' Std.' : 'vor ' + (window.casoraDaysAgo ? window.casoraDaysAgo(m) : Math.floor(m / 1440)) + ' T.';
+      var t = window.casoraAgo(Date.now() - ms, true);
       return motion ? 'Bewegung ' + t : t;
     },
     // Back to the overview – a visible arrow over the live picture.

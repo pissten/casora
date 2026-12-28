@@ -568,6 +568,9 @@
     "Zieltemperatur alle Räume": "Température cible, toutes les pièces",
     "Zu viel Dünger": "Trop d'engrais",
     "Zuletzt aktualisiert": "Dernière mise à jour",
+    "Zuletzt eingeschaltet": "Dernier allumage",
+    "Zuletzt ausgeschaltet": "Dernière extinction",
+    "Zuletzt geändert": "Dernière modification",
     "Zuletzt gedruckt": "Dernière impression",
     "Zum Öffnen tippen": "Touche pour ouvrir",
     "Zurücksetzen": "Réinitialiser",
@@ -917,6 +920,12 @@
     "Sonnig": "Ensoleillé",
     "Speiseplan": "Menu de la semaine",
     "Starker": "Fort",
+    "Geringer Download": "Réception faible",
+    "Geringer Upload": "Envoi faible",
+    "Aktiver Download": "Réception active",
+    "Aktiver Upload": "Envoi actif",
+    "Starker Download": "Réception forte",
+    "Starker Upload": "Envoi fort",
     "Starkregen": "Forte pluie",
     "Startet": "Démarre",
     "Statistik": "Statistiques",
@@ -1621,6 +1630,10 @@
     "1 neues Update gefunden": "1 nouvelle mise à jour trouvée",
     "Suche fehlgeschlagen": "Recherche échouée",
     "Vorheriger Titel": "Titre précédent",
+    "Zufallswiedergabe": "Lecture aléatoire",
+    "Wiederholen: aus": "Répéter : désactivé",
+    "Wiederholen: alle": "Répéter : tout",
+    "Wiederholen: ein Titel": "Répéter : un titre",
     "Nächster Titel": "Titre suivant",
     "Klappen": "Trappes",
     "Kraftstoff": "Carburant",
@@ -1671,7 +1684,7 @@
     "Fährt zur Station": "Retour à la station",
     "Mäht außerhalb des Zeitplans": "Tond hors planning",
     "Verlässt die Station": "Quitte la station",
-    "Parkt bis zum nächsten Zeitplan": "Stationné jusqu'au prochain planning",
+    "Parkt bis zum nächsten Zeitplan": "Garé jusqu'au planning",
     "Parkt bis auf Weiteres": "Stationné jusqu'à nouvel ordre",
     "Parkt, Rasen wächst langsam": "Stationné, l'herbe pousse lentement",
     "Parkt wegen Frost": "Stationné à cause du gel",
@@ -2985,6 +2998,7 @@
     "Dashboard": "Tableau de bord",
     "Bildschirmschoner starten": "Lancer l’économiseur d’écran",
     "Zusammen abspielen": "Lire ensemble",
+    "Hierher": "Déplacer ici",
     "Person erkannt": "Personne détectée",
     "Heute keine Bewegung": "Aucun mouvement aujourd'hui",
     "Heute · 1 Ereignis": "Aujourd'hui · 1 événement",
@@ -3200,6 +3214,11 @@
     "Erschütterung": "Vibration",
     "Erschütterung erkannt": "Vibration détectée",
     "Manipulation": "Sabotage",
+    "Song": "Titre",
+    "Album": "Album",
+    "Künstler": "Artiste",
+    "Playlist": "Playlist",
+    "Podcast": "Podcast",
     "Tage": "jours",
     "neue Folgen": "nouveaux épisodes",
     "1 neu": "1 nouveau",
@@ -3329,11 +3348,11 @@
       "Prochain départ {1}"
     ],
     [
-      "^heute (\\d{1,2}:\\d\\d)$",
+      "^heute (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "aujourd’hui {1}"
     ],
     [
-      "^morgen (\\d{1,2}:\\d\\d)$",
+      "^morgen (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "demain {1}"
     ],
     [
@@ -4061,6 +4080,10 @@
       "{1} h"
     ],
     [
+      "^(\\d+:\\d\\d) Std\\.$",
+      "{1} h"
+    ],
+    [
       "^vor (\\d+) s$",
       "il y a {1} s"
     ],
@@ -4109,7 +4132,7 @@
       "à {1} h"
     ],
     [
-      "^gestern (\\d{1,2}:\\d{2})$",
+      "^gestern (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
       "hier {1}"
     ],
     [
@@ -5185,11 +5208,11 @@
       "{1} hors ligne"
     ],
     [
-      "^seit (\\d{1,2}:\\d{2})$",
+      "^seit (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
       "depuis {1}"
     ],
     [
-      "^seit gestern (\\d{1,2}:\\d{2})$",
+      "^seit gestern (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
       "depuis hier {1}"
     ],
     [
@@ -5205,11 +5228,11 @@
       "Message à {1}"
     ],
     [
-      "^gestern (\\d{1,2}:\\d{2}) – (\\d{1,2}:\\d{2})$",
+      "^gestern (\\d{1,2}:\\d{2}(?: [AP]M)?) – (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
       "hier {1} – {2}"
     ],
     [
-      "^bis (\\d{1,2}:\\d\\d)$",
+      "^bis (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "jusqu'à {1}"
     ],
     [
@@ -5281,7 +5304,7 @@
       "{1}, {2}"
     ],
     [
-      "^(\\d{1,2}:\\d{2}) \\((.+)\\)$",
+      "^(\\d{1,2}:\\d{2}(?: [AP]M)?) \\((.+)\\)$",
       "{1} ({2})"
     ],
     [
@@ -5417,11 +5440,11 @@
       "Consigne {1}"
     ],
     [
-      "^Zeitplan pausiert bis (\\d{1,2}:\\d\\d)$",
+      "^Zeitplan pausiert bis (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "Programme en pause jusqu'à {1}"
     ],
     [
-      "^Boost bis (\\d{1,2}:\\d\\d)$",
+      "^Boost bis (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "Boost jusqu'à {1}"
     ],
     [
@@ -5433,15 +5456,15 @@
       "Ventilation {1}"
     ],
     [
-      "^(.+) morgen ab (\\d{1,2}:\\d\\d)$",
+      "^(.+) morgen ab (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "{1} demain dès {2}"
     ],
     [
-      "^(.+) am (Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) ab (\\d{1,2}:\\d\\d)$",
+      "^(.+) am (Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) ab (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "{1} {2} dès {3}"
     ],
     [
-      "^(.+) ab (\\d{1,2}:\\d\\d)$",
+      "^(.+) ab (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "{1} dès {2}"
     ],
     [
@@ -5539,6 +5562,10 @@
     [
       "^Regen ab (\\d+) Uhr$",
       "Pluie dès {1} h"
+    ],
+    [
+      "^Regen ab (\\d{1,2} [AP]M)$",
+      "Pluie dès {1}"
     ],
     [
       "^(.+) frei$",
@@ -5733,7 +5760,7 @@
       "Encore {1} min avant le lever du soleil"
     ],
     [
-      "^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) (\\d{1,2}:\\d\\d)$",
+      "^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "{1} {2}"
     ],
     [

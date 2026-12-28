@@ -50,9 +50,8 @@
   };
 
   // ── Zeit ──────────────────────────────────────────────────────────────────
-  var two = function (n) { return (n < 10 ? '0' : '') + n; };
   // Clock time in the Display zone (casora-time.js).
-  var hm = function (ms) { var w = window.casoraWall(ms); return two(w.hour) + ':' + two(w.minute); };
+  var hm = function (ms) { return window.casoraClockAt(ms); };
   var dayStart = function (ms) { return window.casoraDayStart(ms); };
   // „19:18“ heute, „gestern 19:18“, sonst „Mo 19:18“, in the Display zone (casora-time.js), like the visit list.
   P.when = function (ms, now) {
@@ -71,14 +70,7 @@
     return d + (d === 1 ? ' Tag' : ' Tage');
   };
   // „vor 2 Min.“
-  P.ago = function (ms, now) {
-    var m = (window.casoraAgoMin ? window.casoraAgoMin((now || Date.now()) - ms) : Math.round(((now || Date.now()) - ms) / 60000));
-    if (m < 1) return 'gerade eben';
-    if (m < 60) return 'vor ' + m + ' Min.';
-    var h = Math.round(m / 60);
-    if (h < 24) return 'vor ' + h + ' Std.';
-    return 'vor ' + Math.round(h / 24) + ' T.';
-  };
+  P.ago = function (ms) { return window.casoraAgo(ms, true); };
   P.km = function (m) {
     if (m == null) return null;
     if (m < 1000) return Math.round(m / 10) * 10 + ' m';
@@ -246,7 +238,9 @@
     // Kartenkacheln da sind – und sichtbar für den Kopfabstand des Rahmens (_fitHeadGap misst den ersten
     // sichtbaren Inhalt; ohne Grund nahm er „Handy“ darunter und schob alles 80 px hoch).
     var mapStyle = [{ 'border-radius': 'var(--casora-popup-row-radius, 26px)' }, { overflow: 'hidden' }, { 'isolation': 'isolate' },
-      { background: 'var(--casora-soft-row-fill, rgba(140,115,90,0.07))' }];
+      { background: 'var(--casora-soft-row-fill, rgba(140,115,90,0.07))' },
+      // HA paints the person marker's round ground with this; the popup sets it to transparent.
+      { '--card-background-color': 'var(--primary-background-color, #fff)' }];
     // Popup v3 (richtlinien §4 S7, §8): place, since and distance as the status stage, the map under it on the left;
     // the phone keeps only its actions, „Nach Hause“ lives in the stage's facts; the history stays on the right.
     if (UI.v3 && UI.v3() && UI.stage) {
@@ -272,7 +266,7 @@
     if (!list) body = note('Wird geladen …');
     else if (!list.length) body = note('Keine Änderung in den letzten drei Tagen');
     else {
-      var items = list.slice(0, 8), today = dayStart(now);
+      var items = list.slice(0, 8), today = dayStart(now), timeCol = window.casoraTimeColumn();
       body = items.map(function (s, i) {
         var d = dayStart(s.start), prev = items[i - 1], first = d !== today && (!prev || dayStart(prev.start) !== d);
         var dd = Math.round((today - d) / 86400000);
@@ -280,7 +274,7 @@
         var open = s.end == null, last = i === items.length - 1;
         // Teile einzeln, damit die Übersetzung sie erkennt („bis 16:42“, „8 Std. 21 Min.“).
         var info = '<span>' + esc(open ? T('jetzt hier') : T('bis ' + hm(s.end))) + '</span> · <span>' + esc(T(P.dur((s.end || now) - s.start))) + '</span>';
-        return '<div class="cpe-ev" style="display:grid;grid-template-columns:minmax(46px,max-content) 22px minmax(0,1fr);align-items:start;column-gap:8px;position:relative;padding:9px 0;">'
+        return '<div class="cpe-ev" style="display:grid;grid-template-columns:minmax(' + Number(timeCol) + 'px,max-content) 22px minmax(0,1fr);align-items:start;column-gap:8px;position:relative;padding:9px 0;">'
           + '<div style="font-size:13px;font-weight:600;color:' + sub + ';font-variant-numeric:tabular-nums;padding-top:2px;white-space:nowrap;">'
           + (day ? '<div style="font-size:11.5px;font-weight:700;margin:-1px 0 1px;">' + esc(day) + '</div>' : '') + esc(hm(s.start)) + '</div>'
           + '<div style="position:relative;height:100%;display:flex;justify-content:center;">'
@@ -338,7 +332,7 @@
       var how = ta.source_type === 'gps' ? (ta.gps_accuracy != null ? 'GPS · auf ' + Math.round(ta.gps_accuracy) + ' m genau' : 'Standort per GPS')
         : ta.source_type === 'router' ? 'über das WLAN' : ta.source_type === 'bluetooth' || ta.source_type === 'bluetooth_le' ? 'über Bluetooth' : '';
       rows.push({ entity: ph.tracker, icon: 'mdi:cellphone', iconTone: 'var(--casora-color-blue, #5B8FC9)', label: ph.name, sub: how || null,
-        value: seen ? P.ago(seen, now) : null });
+        value: seen ? P.ago(seen) : null });
       var bat = ph.battery && S[ph.battery];
       if (bat && num(bat.state) != null) {
         var lvl = num(bat.state), chg = ph.charging && S[ph.charging] ? String(S[ph.charging].state) : '';

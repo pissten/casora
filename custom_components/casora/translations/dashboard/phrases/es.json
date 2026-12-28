@@ -568,6 +568,9 @@
     "Zieltemperatur alle Räume": "Temperatura objetivo, todas las habitaciones",
     "Zu viel Dünger": "Demasiado abono",
     "Zuletzt aktualisiert": "Última actualización",
+    "Zuletzt eingeschaltet": "Último encendido",
+    "Zuletzt ausgeschaltet": "Último apagado",
+    "Zuletzt geändert": "Último cambio",
     "Zuletzt gedruckt": "Última impresión",
     "Zum Öffnen tippen": "Toca para abrir",
     "Zurücksetzen": "Restablecer",
@@ -917,6 +920,12 @@
     "Sonnig": "Soleado",
     "Speiseplan": "Menú semanal",
     "Starker": "Fuerte",
+    "Geringer Download": "Bajada ligera",
+    "Geringer Upload": "Subida ligera",
+    "Aktiver Download": "Bajada activa",
+    "Aktiver Upload": "Subida activa",
+    "Starker Download": "Bajada intensa",
+    "Starker Upload": "Subida intensa",
     "Starkregen": "Lluvia intensa",
     "Startet": "Iniciando",
     "Statistik": "Estadísticas",
@@ -1629,6 +1638,10 @@
     "1 neues Update gefunden": "1 actualización nueva encontrada",
     "Suche fehlgeschlagen": "La búsqueda falló",
     "Vorheriger Titel": "Pista anterior",
+    "Zufallswiedergabe": "Reproducción aleatoria",
+    "Wiederholen: aus": "Repetir: desactivado",
+    "Wiederholen: alle": "Repetir: todo",
+    "Wiederholen: ein Titel": "Repetir: una canción",
     "Nächster Titel": "Pista siguiente",
     "Klappen": "Portones",
     "Kraftstoff": "Combustible",
@@ -2985,6 +2998,7 @@
     "Dashboard": "Panel",
     "Bildschirmschoner starten": "Iniciar salvapantallas",
     "Zusammen abspielen": "Reproducir juntos",
+    "Hierher": "Mover aquí",
     "Person erkannt": "Persona detectada",
     "Heute keine Bewegung": "Hoy sin movimiento",
     "Heute · 1 Ereignis": "Hoy · 1 evento",
@@ -3200,6 +3214,11 @@
     "Erschütterung": "Vibración",
     "Erschütterung erkannt": "Vibración detectada",
     "Manipulation": "Manipulación",
+    "Song": "Canción",
+    "Album": "Álbum",
+    "Künstler": "Artista",
+    "Playlist": "Lista de reproducción",
+    "Podcast": "Pódcast",
     "Tage": "días",
     "neue Folgen": "episodios nuevos",
     "1 neu": "1 nuevo",
@@ -3329,11 +3348,11 @@
       "Próximo inicio {1}"
     ],
     [
-      "^heute (\\d{1,2}:\\d\\d)$",
+      "^heute (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "hoy {1}"
     ],
     [
-      "^morgen (\\d{1,2}:\\d\\d)$",
+      "^morgen (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "mañana {1}"
     ],
     [
@@ -4061,6 +4080,10 @@
       "{1} h"
     ],
     [
+      "^(\\d+:\\d\\d) Std\\.$",
+      "{1} h"
+    ],
+    [
       "^vor (\\d+) s$",
       "hace {1} s"
     ],
@@ -4109,7 +4132,7 @@
       "a las {1}:00"
     ],
     [
-      "^gestern (\\d{1,2}:\\d{2})$",
+      "^gestern (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
       "ayer {1}"
     ],
     [
@@ -5185,11 +5208,11 @@
       "{1} sin conexión"
     ],
     [
-      "^seit (\\d{1,2}:\\d{2})$",
+      "^seit (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
       "desde las {1}"
     ],
     [
-      "^seit gestern (\\d{1,2}:\\d{2})$",
+      "^seit gestern (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
       "desde ayer a las {1}"
     ],
     [
@@ -5205,11 +5228,11 @@
       "Mensaje para {1}"
     ],
     [
-      "^gestern (\\d{1,2}:\\d{2}) – (\\d{1,2}:\\d{2})$",
+      "^gestern (\\d{1,2}:\\d{2}(?: [AP]M)?) – (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
       "ayer {1} – {2}"
     ],
     [
-      "^bis (\\d{1,2}:\\d\\d)$",
+      "^bis (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "hasta las {1}"
     ],
     [
@@ -5281,7 +5304,7 @@
       "{1}, {2}"
     ],
     [
-      "^(\\d{1,2}:\\d{2}) \\((.+)\\)$",
+      "^(\\d{1,2}:\\d{2}(?: [AP]M)?) \\((.+)\\)$",
       "{1} ({2})"
     ],
     [
@@ -5417,11 +5440,11 @@
       "Consigna {1}"
     ],
     [
-      "^Zeitplan pausiert bis (\\d{1,2}:\\d\\d)$",
+      "^Zeitplan pausiert bis (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "Horario en pausa hasta las {1}"
     ],
     [
-      "^Boost bis (\\d{1,2}:\\d\\d)$",
+      "^Boost bis (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "Boost hasta las {1}"
     ],
     [
@@ -5433,15 +5456,15 @@
       "Ventilador {1}"
     ],
     [
-      "^(.+) morgen ab (\\d{1,2}:\\d\\d)$",
+      "^(.+) morgen ab (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "{1} mañana desde las {2}"
     ],
     [
-      "^(.+) am (Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) ab (\\d{1,2}:\\d\\d)$",
+      "^(.+) am (Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) ab (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "{1} el {2} desde las {3}"
     ],
     [
-      "^(.+) ab (\\d{1,2}:\\d\\d)$",
+      "^(.+) ab (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "{1} desde las {2}"
     ],
     [
@@ -5539,6 +5562,10 @@
     [
       "^Regen ab (\\d+) Uhr$",
       "Lluvia desde las {1}:00"
+    ],
+    [
+      "^Regen ab (\\d{1,2} [AP]M)$",
+      "Lluvia desde las {1}"
     ],
     [
       "^(.+) frei$",
@@ -5733,7 +5760,7 @@
       "Quedan {1} min para el amanecer"
     ],
     [
-      "^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) (\\d{1,2}:\\d\\d)$",
+      "^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "{1} {2}"
     ],
     [

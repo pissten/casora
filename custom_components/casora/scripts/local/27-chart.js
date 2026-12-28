@@ -48,10 +48,9 @@
   var esc = window.casoraEsc || function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var T = function (x) { return window.casoraTr ? window.casoraTr(x) : x; };
   var loc = function () { return window.casoraLocale ? window.casoraLocale() : 'de-DE'; };
-  var two = function (n) { return (n < 10 ? '0' : '') + n; };
   // Hours, days and months here are the buckets of Home Assistant's statistics: the Home zone. Their names are read off the
   // same wall clock, written as a UTC date (utcOf).
-  var hm = function (w) { return two(w.hour) + ':' + two(w.minute); };
+  var hm = function (w) { return window.casoraWallText(w.hour, w.minute); };
   var utcOf = function (w) { return new Date(Date.UTC(w.year, w.month - 1, w.day)); };
   var dayStart = function (ms, n) { return window.casoraHomeDayStart(ms, undefined, n); };
   var monthStart = function (ms, back) {
@@ -259,7 +258,8 @@
     var now = Date.now(), per = PERIOD[span];
     // Day buckets start at Home Assistant's midnight, month buckets on the 1st: the range begins there too, so the first
     // bucket is whole – the year is this month plus the eleven before it.
-    var from = per === 'month' ? monthStart(now, 11) : per === 'day' ? dayStart(now, -Math.round(MS[span] / 864e5)) : now - MS[span];
+    // Days: a counter starts at its first bar (today counts as one), a reading covers the full 7 × 24 hours.
+    var from = per === 'month' ? monthStart(now, 11) : per === 'day' ? dayStart(now, (kind === 'total' ? 1 : 0) - Math.round(MS[span] / 864e5)) : now - MS[span];
     var msg = { type: 'recorder/statistics_during_period', start_time: new Date(from).toISOString(),
       statistic_ids: [id], period: per, types: kind === 'total' ? ['change'] : ['mean', 'min', 'max'] };
     var units = M.units(st);

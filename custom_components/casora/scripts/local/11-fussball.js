@@ -21,16 +21,17 @@
   var diffDays = function (d, now) { return Math.round((window.casoraDayStart(d) - window.casoraDayStart(now || new Date())) / 86400000); };
   var homeDays = function (d, now) { return Math.round((window.casoraHomeDayStart(d) - window.casoraHomeDayStart(now)) / 86400000); };
   var wdOf = function (d) { var w = window.casoraWall(d); return DAYS[new Date(Date.UTC(w.year, w.month - 1, w.day)).getUTCDay()]; };
-  var two = function (n) { return String(n).padStart(2, '0'); };
-  /* T17 (test 2): the time in the UI's format, like the clock ("7:30 PM" in English, "19:30" in German). */
-  var hm = function (d) {
-    var loc = window.casoraLocale ? window.casoraLocale() : 'de-DE';
-    var w = window.casoraWall(d), plain = two(w.hour) + ':' + two(w.minute);
-    if (/^de/i.test(loc)) return plain;
-    try { return d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit', timeZone: window.casoraTimeZone() }); } catch (e) { return plain; }
+  var dm = function (d) { return window.casoraDayMonth(d, undefined, { pad: true }); };
+  var dmy = function (d) { return window.casoraDayMonth(d, undefined, { pad: true, year: true }); };
+  // The weekday before a date. The translator knows "So 11.10." and "So 11 oct" as a whole, so a date that starts with a
+  // digit keeps the German weekday (translated here, it would be translated twice: Slovak "So" reads as German Sunday).
+  // It does not know "So Oct 11": there the weekday is translated here.
+  var wdDate = function (d) {
+    var wd = wdOf(d), date = dm(d);
+    return (/^\d/.test(date) || !window.casoraTr ? wd : window.casoraTr(wd)) + ' ' + date;
   };
-  var dm = function (d) { var w = window.casoraWall(d); return two(w.day) + '.' + two(w.month) + '.'; };
-  var dmy = function (d) { return dm(d) + String(window.casoraWall(d).year).slice(-2); };
+  /* T17 (test 2): the time in the UI's format, like the clock ("7:30 PM" in English, "19:30" in German). */
+  var hm = function (d) { return window.casoraClockAt(d, undefined, !/^de/i.test(window.casoraLocale ? window.casoraLocale() : 'de-DE')); };
 
   /* Team Tracker liefert ESPN-Namen auf Englisch. Bei deutscher Oberfläche Länder und Wettbewerbe auf
      Deutsch; sonst bleiben die ESPN-Namen (gekürzt). Datenlisten, kein UI-Text: Name=Name, durch | getrennt. */
@@ -153,12 +154,12 @@
     if (!d) return '';
     return window.casoraDayWord(d, { now: now, back: 7,
       weekday: function (x) { return wdOf(x); },
-      date: function (x) { return wdOf(x) + ' ' + dm(x); } });
+      date: wdDate });
   };
   /* Popup: immer mit Datum („So 11.10.“), nur heute/morgen als Wort. */
   K.day = function (d, now) {
     if (!d) return '';
-    return window.casoraDayWord(d, { now: now, date: function (x) { return wdOf(x) + ' ' + dm(x); } });
+    return window.casoraDayWord(d, { now: now, date: wdDate });
   };
   K.until = function (d, now) {
     if (!d) return '';
@@ -524,6 +525,8 @@
     });
     K.fitSoon();
   };
+  /* „Spiel“ als Fußballspiel: eigener Schlüssel, weil die Phrase „Spiel“ das Videospiel der Gaming-Kachel ist. */
+  var matchWord = function () { return window._casoraT ? window._casoraT('football.match', 'Match') : 'Spiel'; };
   var UIT = function () { return (window._casoraUI && window._casoraUI.tokens) || { ink: '#fff', ink2: 'rgba(255,255,255,0.56)', ink3: 'rgba(255,255,255,0.42)', font: 'system-ui' }; };
   var SOFT = function () { return !!(window._casoraHH && window._casoraHH.on()); };
   var head = function (t, right, inner) {
@@ -674,7 +677,7 @@
     if (k === 'match') {
       if (i.phase === 'BYE' || i.phase === 'NONE' || !i.date) return CSS() + '<div class="cfb"><div class="cfb-e">Nächstes Spiel noch nicht angesetzt</div></div>';
       /* Wettbewerb als eigener Textteil, damit „Nächstes Spiel“ für sich übersetzt wird. */
-      var lbl = esc({ PRE: 'Nächstes Spiel', IN: 'Live', POST: 'Letztes Spiel', OFF: 'Spiel' }[i.phase]) + (K.leagueOf(i, d) ? '<span> · ' + esc(K.leagueOf(i, d)) + '</span>' : '');
+      var lbl = esc({ PRE: 'Nächstes Spiel', IN: 'Live', POST: 'Letztes Spiel', OFF: matchWord() }[i.phase]) + (K.leagueOf(i, d) ? '<span> · ' + esc(K.leagueOf(i, d)) + '</span>' : '');
       var ha = homeAway(i), big, sub;
       if (i.phase === 'PRE') {
         big = i.tbd ? K.day(i.date) : hm(i.date);
@@ -725,7 +728,7 @@
       if (!f.length) return CSS() + '<div class="cfb">' + head('Form') + '<div class="cfb-e">Keine Spiele gefunden</div></div>';
       var ab2 = K.abbr();
       return CSS() + '<div class="cfb">' + head('Form' + tally(f)) + '<div class="cfb-fl">'
-        + '<div class="cfb-f h"><span></span><span></span><span>Spiel</span><span class="s">Ergebnis</span></div>'
+        + '<div class="cfb-f h"><span></span><span></span><span>' + esc(matchWord()) + '</span><span class="s">Ergebnis</span></div>'
         + f.map(function (x) {
           return '<div class="cfb-f"><span class="cfb-res ' + esc(x.res) + '" data-no-i18n>' + (ab2[x.res] || '–') + '</span>'
             + mini(x.logo)

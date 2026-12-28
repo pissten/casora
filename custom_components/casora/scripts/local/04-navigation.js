@@ -13,7 +13,6 @@
   // Eigene Ausschlüsse: CASORA_SETTINGS.scenes.exclude (Studio → „Persönliches“, früher einstellungen.js).
   var SCENE_EXCLUDE = (((window.CASORA_SETTINGS || {}).scenes || {}).exclude || []).slice();
   var RESTORE = /(^|_)restore(_|$)/;
-  window.casoraSceneExclude = SCENE_EXCLUDE;
   // The loader may start on the remembered settings and get newer ones later (casora-local.js): same array, new content.
   window.addEventListener('casora-settings-changed', function () {
     var now = (((window.CASORA_SETTINGS || {}).scenes || {}).exclude || []);
@@ -134,7 +133,6 @@
   var INLINE = {
     rooms: svgUri('<rect x="3" y="3" width="18" height="18" rx="4.2"/><path d="M12.6 3v8.4M3 11.4h18M9.2 11.4V21"/>'),
   };
-  window.casoraNavGlyph = function (name) { return INLINE[name] || null; };
   /* Seitenverhältnis (viewBox B/H) je SVG: gleiche optische Größe statt "contain" (Bett ist breit, Kühlschrank hoch). */
   var SF_RATIO = { 'living-room': 1.147, kitchen: 0.627, desktop: 1.144, bedroom: 1.518, bathroom: 1.048,
     'door-open': 0.716, 'laundry-room': 1.051, plant: 1.154 };
@@ -213,7 +211,7 @@
       + '.hmn-bar.hmn-ic .hmn-btn.on{width:auto;min-width:58px;padding:0 18px 0 6px;'
       +   'background:var(--casora-entity-background-active, var(--casora-mnav-pill, #FFFDF9));color:var(--casora-entity-name-active, var(--casora-mnav-pill-ink, #2E2721));'
       +   'box-shadow:var(--button-card-box-shadow-active-mobile, none);}'
-      + '.hmn-bar.hmn-ic .hmn-btn.on .hmn-bic{background:var(--primary-color, #B67A50);color:var(--casora-on-primary, #fff);}'
+      + '.hmn-bar.hmn-ic .hmn-btn.on .hmn-bic{background:var(--casora-primary-disc, var(--primary-color, #B67A50));color:var(--casora-on-primary, #fff);}'
       + '.hmn-bar.hmn-ic .hmn-btn.on>span:not(.hmn-bic){display:block;font-size:var(--casora-fs-row, 15px);font-weight:600;padding:0;letter-spacing:-0.01em;max-width:150px;}'
       + '.hmn-bar.hmn-ic .hmn-btn:not(.on):active{background:var(--casora-mnav-press-fill, rgba(255,255,255,0.20));}'
       /* 1.3 Tokens: Druck wie alle Tasten (nur Casora/Nebel – Klasse hmn-ic). */
@@ -248,7 +246,7 @@
       + '.hmn-bar.hmn-act.hmn-ic .hmn-btn{position:relative;z-index:1;}'
       + '.hmn-bar.hmn-act.hmn-ic .hmn-btn .hmn-bic{background:transparent;}'
       + '.hmn-bar.hmn-act.hmn-ic .hmn-btn.on{background:transparent;box-shadow:none;}'
-      + '.hmn-bar.hmn-act.hmn-ic .hmn-btn.on .hmn-bic{background:var(--primary-color, #B67A50);color:var(--casora-on-primary, #fff);}'
+      + '.hmn-bar.hmn-act.hmn-ic .hmn-btn.on .hmn-bic{background:var(--casora-primary-disc, var(--primary-color, #B67A50));color:var(--casora-on-primary, #fff);}'
       + '.hmn-bar.hmn-act.hmn-ic .hmn-sep{display:none;}'
       + '.hmn-bar.hmn-act.hmn-ic .hmn-dock{--casora-mchrome-btn-fill:transparent;margin-left:2px;}'
       /* Narrow phones: three tools only fit with less room beside the bar. */
@@ -298,7 +296,7 @@
       + '.hmn-sheet .hmn-item .hmn-sic ha-icon{--mdc-icon-size:20px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;line-height:0;color:inherit;}'
       + '.hmn-sheet .hmn-item .hmn-sic .hmn-svg{width:20px;height:20px;display:block;background:currentColor;-webkit-mask:var(--hmn-svg) center/contain no-repeat;mask:var(--hmn-svg) center/contain no-repeat;}'
       /* Same ink on the theme colour as the active button in the bar. */
-      + '.hmn-row.on .hmn-sic{background:var(--hmn-tone, var(--primary-color, #B67A50));color:var(--casora-msheet-on-ink, var(--casora-on-primary, #fff));}'
+      + '.hmn-row.on .hmn-sic{background:var(--hmn-tone, var(--casora-primary-disc, var(--primary-color, #B67A50)));color:var(--casora-msheet-on-ink, var(--casora-on-primary, #fff));}'
       /* dk-17 (1.3): Szenen immer in ihrer Studio-Farbe wie das Szenen-Badge; P-V8: die laufende Szene zusätzlich
          mit leicht in ihrer Farbe getönter Zeile. */
       + '.hmn-row.hmn-tone .hmn-sic{background:var(--hmn-tone);color:var(--casora-msheet-on-ink, #fff);}'
@@ -375,7 +373,7 @@
           // Already 8px inline: setting it again changes nothing. Skips a forced style recalculation on every
           // style change of <html> (popups lock the page scroll there on each open).
           if (root.style.getPropertyValue('--casora-mhead-reserve').trim() === '8px') return;
-          if (getComputedStyle(root).getPropertyValue('--casora-mhead-reserve').trim() !== '8px') root.style.setProperty('--casora-mhead-reserve', '8px');
+          if (getComputedStyle(root).getPropertyValue('--casora-mhead-reserve').trim() !== '8px') root.style.setProperty('--casora-mhead-reserve', '8px', 'important');
         });
         window._hmnResvObs.observe(root, { attributes: true, attributeFilter: ['style'] });
       }
@@ -558,8 +556,13 @@
       if (window._hmnOwner && window._hmnOwner !== this && window._hmnOwner.isConnected) return;
       this._takeOver();
       // Casora/Nebel setzen 8px schon im Design; ohne Leisten-Kapsel braucht der Kopf oben wieder Platz (52).
-      if (dockedAny) root.style.setProperty('--casora-mhead-reserve', '8px');
-      else if (soft) root.style.setProperty('--casora-mhead-reserve', '52px');
+      // 8px is !important: WebKit (iPhone Safari) ignores a plain write over filter-overlay's inline 52px !important.
+      if (dockedAny) root.style.setProperty('--casora-mhead-reserve', '8px', 'important');
+      else if (soft) {
+        // Drops our own 8px first, WebKit would keep it (see above).
+        if (root.style.getPropertyValue('--casora-mhead-reserve').trim() === '8px') root.style.removeProperty('--casora-mhead-reserve');
+        root.style.setProperty('--casora-mhead-reserve', '52px');
+      }
       else root.style.removeProperty('--casora-mhead-reserve');
     }
     /* Pfad statt mdi: → SF-Symbol-SVG aus /casora_assets/icons per mask-image (ha-icon hat unberechenbare Innenmaße). */
@@ -605,8 +608,7 @@
         return window.casoraGroupRoomItems ? window.casoraGroupRoomItems(h, rs) : rs;
       }
       /* Szenen: nur die Szenen aus window.casoraNavScenes (gemeinsame Liste oben), ohne "Alle Szenen" (24.09.2026). */
-      var ago = function (ts) { var q = Date.parse(ts); if (isNaN(q)) return ''; var m = (window.casoraAgoMin ? window.casoraAgoMin(Date.now() - q) : Math.max(0, Math.round((Date.now() - q) / 60000)));
-        return m < 1 ? 'gerade eben' : m < 60 ? 'vor ' + m + ' Min.' : m < 1440 ? 'vor ' + Math.round(m / 60) + ' Std.' : 'vor ' + (window.casoraDaysAgo ? window.casoraDaysAgo(m) : Math.round(m / 1440)) + ' T.'; };
+      var ago = function (ts) { var q = Date.parse(ts); return isNaN(q) ? '' : window.casoraAgo(q, true); };
       var list = [];
       /* Auswahl der Szenen-Badge (Desktop/Tablet), 1.0.5: das Studio schreibt sie beim Speichern an
          die Leiste; ältere Handy-Dashboards ohne sie lesen sie aus dem Desktop-Dashboard (_deskScenes). */
@@ -783,13 +785,7 @@
       /* Zuletzt aktiv inkl. Status-Schalter der Szene (#11), ohne neuen Szenen-Kern wie bisher. */
       var t = SC && SC.lastActive ? (SC.lastActive(id, S) || NaN) : Date.parse(st && st.state), tr = window.casoraTr || function (x) { return x; };
       if (!isFinite(t)) return tr('noch nie');
-      var m = (window.casoraAgoMin ? window.casoraAgoMin(Date.now() - t) : Math.round((Date.now() - t) / 60000));
-      if (m < 1) return tr('gerade eben');
-      if (m < 60) return tr('vor ' + m + ' Min.');
-      var h = Math.round(m / 60);
-      var d = Math.round((window.casoraDayStart(Date.now()) - window.casoraDayStart(t)) / 86400000);
-      if (h < 24 || d < 1) return tr('vor ' + h + ' Std.');
-      return tr(d === 1 ? 'gestern' : 'vor ' + d + ' Tagen');
+      return tr(window.casoraAgo(t));
     }
     /* Kreisfarbe einer Szene im Blatt: die Studio-Farbe wie überall am Desktop (Szenen-Badge, -Kacheln, -Reihe):
        eigene Farbe aus dem Studio, sonst die Standard-Szenenfarbe (--casora-scene-badge-color, im Casora-Design

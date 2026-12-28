@@ -168,21 +168,22 @@
   var SKIP_TPL = /^(casora_badge_|casora_room$|casora_scene_|casora_menu_|casora_assist_|casora_notifications_|casora_settings_|casora_time$|casora_weather$|casora_mobile_|casora_now_playing)/;
 
   var CSS = [
-    '.cs-al{position:absolute;z-index:6;display:inline-flex;align-items:center;gap:4px;',
-    'padding:3px 6px 3px 7px;border-radius:999px;pointer-events:auto;cursor:pointer;user-select:none;-webkit-user-select:none;',
+    '.cs-al{position:absolute;z-index:6;display:inline-flex;align-items:center;gap:5px;',
+    'min-height:30px;padding:5px 9px;border-radius:999px;pointer-events:auto;cursor:pointer;user-select:none;-webkit-user-select:none;',
     'background:color-mix(in srgb, var(--casora-entity-name, currentColor) 10%, transparent);',
     'border:1px solid color-mix(in srgb, var(--casora-entity-name, currentColor) 12%, transparent);',
     'color:var(--casora-entity-name, var(--primary-text-color));line-height:0;',
     'transition:background .16s ease, transform .12s ease, opacity .16s ease;}',
+    '.cs-al::after{content:\'\';position:absolute;inset:-7px;}',
     '.cs-al:active{transform:scale(.94);}',
     '.cs-al[data-paused="0"]{background:rgba(255,159,10,.18);border-color:rgba(255,159,10,.30);}',
     '.cs-al[data-paused="0"] .cs-al-mark{color:var(--casora-color-orange, #e07a00);opacity:1;}',
-    '.cs-al.cs-al-slot{top:calc(var(--casora-icon-center-y, 38px) - 13px);',
+    '.cs-al.cs-al-slot{top:calc(var(--casora-icon-center-y, 38px) - 15px);',
     'right:var(--casora-entity-inner-pad-current, var(--casora-entity-inner-pad-desktop, 20px));}',
-    '.cs-al-mark{--mdc-icon-size:14px;width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;opacity:.75;}',
-    '.cs-al-go{border:0;padding:0;margin:0;width:18px;height:18px;border-radius:999px;background:transparent;',
+    '.cs-al-mark{--mdc-icon-size:16px;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;opacity:.75;}',
+    '.cs-al-go{border:0;padding:0;margin:0;width:22px;height:22px;border-radius:999px;background:transparent;',
     'display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:inherit;}',
-    '.cs-al-go ha-icon{--mdc-icon-size:15px;width:15px;height:15px;display:inline-flex;align-items:center;justify-content:center;}',
+    '.cs-al-go ha-icon{--mdc-icon-size:17px;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;}',
     '@media (max-width:767px),(max-height:500px),(max-height:600px) and (hover:hover){',
     'ha-card:has(>.cs-al) #name{margin-inline-end:56px;}}',
   ].join('');
@@ -305,7 +306,7 @@
       if (!row) return;
       block(ev);
       var t = ev.changedTouches && ev.changedTouches[0];
-      if (tp0 && t && (Math.abs(t.clientX - tp0.x) > 12 || Math.abs(t.clientY - tp0.y) > 12)) {
+      if (tp0 && t && (Math.abs(t.clientX - tp0.x) > 24 || Math.abs(t.clientY - tp0.y) > 24)) {
         tp0 = null;
         return;
       }
@@ -318,7 +319,7 @@
       block(ev);
       // A mouse click after a handled touchend: already toggled.
       if (Date.now() - (row._csTapAt || 0) < 450) return;
-      if (tp0 && (Math.abs(ev.clientX - tp0.x) > 12 || Math.abs(ev.clientY - tp0.y) > 12)) {
+      if (tp0 && (Math.abs(ev.clientX - tp0.x) > 24 || Math.abs(ev.clientY - tp0.y) > 24)) {
         tp0 = null;
         return;
       }

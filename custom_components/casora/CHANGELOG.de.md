@@ -4,7 +4,112 @@ Casora ist aus [Hemma](https://github.com/willsanderson/Hemma) 2.1.2 (MIT) entst
 dem 26.09.2026 eigenständig weiterentwickelt. Hemmas frühere Einträge stehen in der Git-Historie.
 Die englische Fassung steht in [CHANGELOG.md](CHANGELOG.md).
 
+## 26.12.46 – 26.12.2026
+
+### Verbessert
+- **Mediathek (#481):** Tippst du in einem Album oder einer Playlist auf ein Lied, spielt die Musik von dort bis zum Ende weiter (Music Assistant, ab Home Assistant 2026.11). Danke an @ejetzass.
+- **Mediathek (#480):** Bei Suchergebnissen steht jetzt dabei, ob es ein Song, Album, Künstler, eine Playlist oder ein Podcast ist. Danke an @ejetzass.
+- **12 oder 24 Stunden (#476):** Auch die übrigen Uhrzeiten im Dashboard richten sich nach dem Zeitformat in deinem Home-Assistant-Profil. Danke an @ejetzass.
+
+### Behoben
+- **„Seit …“ (#477):** Nach 36 Stunden steht dort „seit 1 Tag“ statt „seit 2 Tagen“, und das Netzwerk-Popup zeigt in der ersten Stunde Minuten statt 0 Stunden. Danke an @ejetzass.
+- **Studio (#478):** „Zuletzt geprüft“ und die Szenen-Vorschau zählen Stunden und Tage wie das Dashboard. Danke an @ejetzass.
+
+## 26.12.45 – 26.12.2026
+
+### Verbessert
+- **Seitenaufbau (#472):** Die Kacheln erscheinen beim Laden, sobald sie fertig und sortiert sind. Am Handy wartet die Seite dabei auf „Aktuelle Wiedergabe“, damit darunter nichts mehr nach unten springt. Danke an @ejetzass.
+- **Aktuelle Wiedergabe (#470):** Ein Lautsprecher, der über Sonos und über Music Assistant in Home Assistant ist, erscheint nur noch einmal, auch im Medien-Badge. Danke an @ejetzass.
+
+### Behoben
+- **Mäher-Popup (#474):** Vier Texte am Rad sind am Handy auf Französisch, Italienisch, Norwegisch und Slowakisch nicht mehr abgeschnitten. Danke an @ejetzass.
+
+## 26.12.44 – 26.12.2026
+
+### Neu
+- **Details auf laufenden Kacheln (#425):** Waschmaschine, Trockner und Geschirrspüler zeigen Status, Programm, Restzeit und Ende jetzt im Wechsel in einer Zeile, auch auf kleinen Handy-Kacheln. Unter Studio › Einstellungen › Bedienen kannst du stattdessen mehrere Zeilen oder nur den Status wählen, für das ganze Dashboard oder je Kachel.
+- **Musik auf einen anderen Lautsprecher (#464):** „Hierher“ im Player-Popup schickt die laufende Musik an einen anderen Lautsprecher (Music Assistant). Danke an @ejetzass.
+- **Raumwechsel animieren (#455):** Neuer Schalter im Studio unter Bedienen. Ausgeschaltet ist der Raum sofort da. Danke an @ejetzass.
+
+### Verbessert
+- **Erstes Laden (#460):** Wer Casora nicht auf Deutsch nutzt, sieht beim Laden keine deutschen Texte mehr aufblitzen. Danke an @ejetzass.
+- **Schnellerer Seitenaufbau (#467):** Casora kopiert die Kartenvorlagen nicht mehr für jede Karte neu. Danke an @ejetzass.
+- **Mediathek (#463):** Beim Zurückgehen bleiben Suche, Ergebnisse und Position in der Liste erhalten. Danke an @ejetzass.
+- **Zeitangaben (#466):** „vor 5 Min.“, „gestern“ und Ähnliches folgen überall denselben Regeln. Danke an @ejetzass.
+
+### Behoben
+- **Geschirrspüler:** Bei „Pausiert“ oder „Eingriff nötig“ steht genau das auf der Kachel, nicht mehr die Phase, in der er stehen blieb.
+- **Thermostat-Rad (#461):** Mit großer Schrift am Android-Handy ist „Zieltemperatur“ in anderen Sprachen nicht mehr abgeschnitten.
+- **Läuft gerade (#469):** In Designs ohne den Casora-Look öffnet ein Tipp auf die einzige oder letzte Karte am Handy wieder ihr Popup. Spiele und Discord öffnen am Handy und im Wellen-Menü jetzt das Spiele-Popup statt eines Players mit „Lautstärke 0 %“. Danke an @ejetzass.
+- **Mäher-Popup (#468):** Der nächste Start steht nicht mehr abgeschnitten im Rad, sondern nur noch vollständig in der Zeile darunter. Danke an @ejetzass.
+- **Haustier-Popup (#450):** Der Marker auf der Karte hat wieder seinen runden Hintergrund. Danke an @ejetzass.
+- **Gaming-Kachel (#465):** Auf Slowakisch und Norwegisch steht dort jetzt das richtige Wort für ein Videospiel. Danke an @ejetzass.
+
+## 26.12.43 – 25.12.2026
+
+### Neu
+- **Player-Popup (#440):** Tasten für Zufall und Wiederholen, bei Playern, die das können. Eine aktive Taste ist farbig gefüllt. Danke an @ejetzass.
+
+### Behoben
+- **Läuft gerade (#462):** Ein Tipp auf einen Player öffnet überall dessen eigenes Popup, mit Mediathek. Auf Home kam bisher die Medienliste, am Handy und im Wiedergabe-Menü ein Popup ohne Mediathek. Danke an @ejetzass.
+
+## 26.12.42 – 25.12.2026
+
+### Verbessert
+- **Agenda-Kachel (#454):** Eine schmale Kachel zeigt die ganze Startzeit, statt sie abzuschneiden. Danke an @ejetzass.
+- **Zeitangaben (#441)** im Personen- und Kamera-Popup und in sieben Kacheln zählen wie die Glocke: gerundete Stunden und Kalendertage. Danke an @ejetzass.
+- **Uhrzeiten im Studio (#452)** folgen der 12- oder 24-Stunden-Einstellung deines Profils. Danke an @ejetzass.
+- **Mediathek (#437):** Während einer Suche steht dort „Wird geladen …“, und sie sagt, wenn die Mediathek nicht antwortet. Danke an @ejetzass.
+- **Unter der Haube:** aufgeräumt und Tests zuverlässiger gemacht (#443, #444, #445, #453, #457, #458). Danke an @ejetzass.
+
+### Behoben
+- **Fahrenheit (#461):** Das Thermostat-Popup zeigte °C, obwohl Home Assistant auf Fahrenheit steht. Auch Grenzen, Schrittweite und Starttemperatur eines Thermostats, das keine meldet, passen jetzt zu Fahrenheit, und die Aquarium-Kachel zeigt die Einheit ihrer Sensoren. Danke an @domemshur.
+- **Handy (#459):** Kein leerer Streifen mehr über dem Titel auf dem iPhone, wenn die untere Leiste spät lädt. Danke an @ejetzass.
+- **Personen-Popup (#442):** Die Markierung auf der Karte hat wieder ihren runden Hintergrund. Danke an @ejetzass.
+- **Einheiten:** Die Energie-Kachel liest Milliwatt (#448), das Wetter auf dem Raumfoto liest Wind in Beaufort (#447). Danke an @ejetzass.
+- **Diagramme (#446):** An den Tagen der Zeitumstellung ist jeder Balken der 24-Stunden-Ansicht eine echte Stunde. Danke an @ejetzass.
+- **Anordnung (#451):** Karten bleiben an ihrem Platz, wenn sich die Liste nicht geändert hat. Danke an @ejetzass.
+- **Übersetzungen:** Keine deutschen Wörter mehr im Schalter- und Netzwerk-Popup (#456) und auf der Haustier-Kachel (#439), im Fußball-Popup steht „Match“ statt „Game“ (#438), und die Studio-Vorschau nutzt dieselben Wörter wie das Dashboard (#449). Danke an @ejetzass.
+
+## 26.12.41 – 23.12.2026
+
+**Frohe Feiertage!** Danke für ein großartiges Jahr, für jedes Issue, jede Idee und jeden Pull Request. Im neuen Jahr geht es richtig los, mit vielen neuen Ideen. Wir wünschen dir schöne Feiertage und einen guten Rutsch ins neue Jahr!
+
+![Frohe Feiertage von Casora](https://raw.githubusercontent.com/SH1FT-W/casora/main/docs/images/news-26.12.36-holidays.webp)
+
+### Neu
+- **Waschmaschine, Trockner und Geschirrspüler (#425):** Läuft ein Programm, zeigt die Kachel auch Programm, Phase, Restzeit und wann es fertig ist. Im Ruhezustand bleibt sie so ruhig wie bisher. Danke an @andreasgoetzke.
+- **Großes Kamerabild (#399):** Zoomen mit zwei Fingern oder dem Mausrad, Verschieben durch Ziehen. Doppeltippen oder Doppelklick wechselt zwischen nah und dem ganzen Bild. Danke an @carsten862.
+
+### Verbessert
+- **Kurze Datumsangaben in der Sprache des Dashboards (#435)** in der To-do-Liste, der Begrüßungszeile und beim Fußball. Danke an @ejetzass.
+- **Schwacher Akku (#434):** Mähroboter, Klingel, Haustier und Wetterstation richten sich nach der Grenze aus dem Studio. Danke an @ejetzass.
+- **Bildschirmschoner:** Ein Kalender hat überall dieselbe Farbe (#432), und in der Tageslinie wächst eine Platte in den freien Platz rechts, so wird weniger Text abgeschnitten (#431). Danke an @ejetzass.
+- **Müll-Prüfung, Müll-Kachel und Essensplan (#428)** folgen den Live-Kalenderdaten von Home Assistant. Danke an @ejetzass.
+
+### Behoben
+- **Klingel (#399):** Eine Kamera namens „Doorbell“ meldet bei bloßer Bewegung nicht mehr „Hat geklingelt“, weder auf der Kachel noch im Badge oder in der Glocke. Danke an @carsten862.
+- **Kamera-Popup (#399):** Die große Ansicht zeigt das ganze Bild, statt es oben und unten abzuschneiden. Auch ein Klick auf das Bild der Klingel öffnet es groß, und am Handy führt ein Tipp aufs Bild nicht mehr zurück zur Übersicht.
+- **Netzwerk (#426):** Sensoren in kB/s, MB/s oder anderen Einheiten werden umgerechnet. Kachel, Popup und Verlauf zeigen jetzt alle Mbit/s. Danke an @carsten862.
+- **Glocke (#427):** Eine einzelne Kamera-Erkennung lässt sich antippen, und „3 Akkus schwach“ öffnet die Batterie-Übersicht auch ohne Batterie-Kachel auf dem Dashboard. Danke an @carsten862.
+- **Energiefluss (#429):** Die Linien bewegen sich auch bei 5 Watt und weniger. Danke an @carsten862.
+- **Verlauf (#430):** 7 und 30 Tage eines Zählers ergeben genau die Summe der Tage in den Balken. Danke an @ejetzass.
+- **Pollenwarnung (#433):** Sortiert werden nur noch die Pollensensoren. Danke an @ejetzass.
+
+## 26.12.40 – 23.12.2026
+
+**Frohe Feiertage!** Danke für ein großartiges Jahr, für jedes Issue, jede Idee und jeden Pull Request. Im neuen Jahr geht es richtig los, mit vielen neuen Ideen. Wir wünschen dir schöne Feiertage und einen guten Rutsch ins neue Jahr!
+
+![Frohe Feiertage von Casora](https://raw.githubusercontent.com/SH1FT-W/casora/main/docs/images/news-26.12.36-holidays.webp)
+
+### Behoben
+- **Handy-Leiste und Raumleiste im Dunkeln:** Das Symbol der Seite, auf der du bist (Zuhause, der offene Raum), ist wieder weiß wie alle anderen. Seit 26.12.38 war es schwarz. Das gilt für alle Casora-Designs; bei Salbei, Marine, Dämmerung und Farbe ist der Kreis dahinter etwas kräftiger, damit das Weiß gut zu sehen ist.
+
 ## 26.12.39 – 23.12.2026
+
+**Frohe Feiertage!** Danke für ein großartiges Jahr, für jedes Issue, jede Idee und jeden Pull Request. Für dieses Update haben wir Casora so benutzt wie ihr: am Handy, am Wandtablet, nur mit der Tastatur und im Studio zum ersten Mal. Das meiste hier kommt daher. Im neuen Jahr geht es richtig los, mit vielen neuen Ideen. Wir wünschen dir schöne Feiertage und einen guten Rutsch ins neue Jahr!
+
+![Frohe Feiertage von Casora](https://raw.githubusercontent.com/SH1FT-W/casora/main/docs/images/news-26.12.36-holidays.webp)
 
 ### Verbessert
 - **Bildschirmschoner, alle dreizehn durchgesehen** auf liegenden und stehenden Tablets, bei Tag und Nacht, in mehreren Sprachen:

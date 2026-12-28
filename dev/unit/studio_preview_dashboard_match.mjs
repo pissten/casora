@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { phrases } from './lib/i18n_phrases.mjs';
 import { loadLightCount } from './lib/light_popup_env.mjs';
+import { loadSaverClock } from './lib/core_clock.mjs';
 
 const read = (p) => fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const noop = () => {};
@@ -160,6 +161,8 @@ assert.deepEqual(P._phoneRoomSceneList.call(fake, 'Shed', [bc('casora_light', 'l
 
 // Badges: scenes badge with the palette in the scene badge colour, never dimmed; light and scene texts in the
 // dashboard's German words for the dashboard translation.
+// The Studio loads the time script before its first draw; the scenes badge counts with it.
+loadSaverClock(window);
 const model = (V) => P._miniModel.call({ _hass: hass, _state: { compact: { rooms: [] } }, _sceneCatalog: () => [] },
   { name: 'Living room', path: 'living', variables: V }, { place: 'room' });
 const sc = model({ show_scenes: true, scene_entities: ['scene.cosy'] }).find((b) => b.id === 'scenes');
@@ -209,5 +212,40 @@ assert.equal(li && li.dash, '1 an', 'lights badge: the dashboard tally words');
   window.casoraLightTally = tally0;
   assert.equal(nb.text, '1 on', 'no shared count yet: the lights it lists');
   assert.equal(nb.dim, false, 'no shared count yet: not dimmed');
+}
+// A person who is away for longer: the preview's badge says the dashboard's words in every language (the Studio's
+// translator on the preview's English text, the dashboard's on the badge template's German one).
+{
+  const phass = { ...hass, states: { 'person.kim': st('person.kim', 'extended_away') } };
+  const text = P._miniModel.call({ _hass: phass, _state: { compact: { rooms: [] } }, _sceneCatalog: () => [] },
+    { name: 'Living room', path: 'living', variables: { show_people: true, presence_entity_1: 'person.kim' } },
+    { place: 'room' }).find((b) => b.id === 'people:0').text;
+  const studioTr = async (language) => {
+    const win = {};
+    const C = class { set hass(h) {} get hass() { return null; } };
+    const fetchTable = async (url) => ({ ok: true, json: async () => JSON.parse(read('custom_components/casora/panel' + new URL(url).pathname.replace('/casora_panel', ''))) });
+    new Function('window', 'document', 'customElements', 'fetch', 'location', 'navigator', 'setTimeout',
+      fix(read('custom_components/casora/panel/casora-panel-i18n.js')))(win, { querySelector: () => null },
+      { whenDefined: () => Promise.resolve(), get: () => C }, fetchTable, { href: 'http://x/' }, { language: 'en' }, () => 0);
+    await new Promise((r) => setImmediate(r));
+    const panel = Object.assign(new C(), { style: {} });
+    panel.hass = { locale: { language } };
+    await win.casoraI18n.ready();
+    return win.casoraI18n.t;
+  };
+  const studio = {}, dashboard = {};
+  for (const lang of Object.keys(phrases()).concat('de')) {
+    const dashTr = (() => {
+      const win = { __casoraI18nPhrases: phrases() };
+      const doc = { querySelector: (q) => (q === 'home-assistant' ? { hass: { locale: { language: lang } } } : null), addEventListener() {} };
+      new Function('window', 'document', 'customElements', 'MutationObserver', read('custom_components/casora/scripts/casora-i18n.js'))(
+        win, doc, { whenDefined: () => new Promise(noop), get: () => null }, class { observe() {} });
+      return win.casoraTr;
+    })();
+    studio[lang] = (await studioTr(lang))(text);
+    dashboard[lang] = dashTr('Länger abwesend');
+  }
+  assert.equal(dashboard.en, 'Away for a while', 'the dashboard translation is loaded');
+  assert.deepEqual(studio, dashboard, 'away for longer: same words in the Studio preview as on the dashboard');
 }
 console.log('ok preview: icons, blinds words, offline rim, crest, room scenes and badges as on the dashboard');

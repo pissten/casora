@@ -568,6 +568,9 @@
     "Zieltemperatur alle Räume": "Cieľová teplota, všetky miestnosti",
     "Zu viel Dünger": "Priveľa hnojiva",
     "Zuletzt aktualisiert": "Naposledy aktualizované",
+    "Zuletzt eingeschaltet": "Naposledy zapnuté",
+    "Zuletzt ausgeschaltet": "Naposledy vypnuté",
+    "Zuletzt geändert": "Naposledy zmenené",
     "Zuletzt gedruckt": "Naposledy tlačené",
     "Zum Öffnen tippen": "Klepni na otvorenie",
     "Zurücksetzen": "Resetovať",
@@ -917,6 +920,12 @@
     "Sonnig": "Slnečno",
     "Speiseplan": "Jedálniček",
     "Starker": "Silné",
+    "Geringer Download": "Slabé sťahovanie",
+    "Geringer Upload": "Slabé odosielanie",
+    "Aktiver Download": "Aktívne sťahovanie",
+    "Aktiver Upload": "Aktívne odosielanie",
+    "Starker Download": "Silné sťahovanie",
+    "Starker Upload": "Silné odosielanie",
     "Starkregen": "Silný dážď",
     "Startet": "Spúšťa sa",
     "Statistik": "Štatistika",
@@ -1334,7 +1343,7 @@
     "Jalousie": "Žalúzia",
     "E-Bike": "E-bike",
     "Ventilator": "Ventilátor",
-    "Spiel": "Zápas",
+    "Spiel": "Hra",
     "Luftbefeuchter": "Zvlhčovač",
     "Anwesenheit": "Prítomnosť",
     "Schalter": "Vypínač",
@@ -1621,6 +1630,10 @@
     "1 neues Update gefunden": "Našla sa 1 nová aktualizácia",
     "Suche fehlgeschlagen": "Kontrola zlyhala",
     "Vorheriger Titel": "Predchádzajúca skladba",
+    "Zufallswiedergabe": "Náhodné prehrávanie",
+    "Wiederholen: aus": "Opakovať: vypnuté",
+    "Wiederholen: alle": "Opakovať: všetko",
+    "Wiederholen: ein Titel": "Opakovať: jednu skladbu",
     "Nächster Titel": "Ďalšia skladba",
     "Klappen": "Kapoty",
     "Kraftstoff": "Palivo",
@@ -1717,7 +1730,7 @@
     "Alarm: außerhalb des Bereichs": "Alarm: mimo plochy",
     "Zur Station": "Do stanice",
     "Mähen": "Kosiť",
-    "Parken": "Zaparkovať",
+    "Parken": "Parkovať",
     "Pause": "Pauza",
     "Betriebsstunden": "Prevádzkové hodiny",
     "In den letzten 7 Tagen nicht gemäht": "Za posledných 7 dní nekosila",
@@ -2627,8 +2640,8 @@
     "Saugen und Wischen": "Vysávať a mopovať",
     "Suchen": "Hľadať",
     "Tankstand": "Stav paliva",
-    "Gerade kein Spiel": "Momentálne žiadny zápas",
-    "Kein Spiel": "Žiadny zápas",
+    "Gerade kein Spiel": "Momentálne žiadna hra",
+    "Kein Spiel": "Žiadna hra",
     "Gruppen": "Skupiny",
     "Heute an": "Dnes zap.",
     "Heute aus": "Dnes vyp.",
@@ -2985,6 +2998,7 @@
     "Dashboard": "Dashboard",
     "Bildschirmschoner starten": "Spustiť šetrič obrazovky",
     "Zusammen abspielen": "Hrať spolu",
+    "Hierher": "Presunúť sem",
     "Person erkannt": "Zistená osoba",
     "Heute keine Bewegung": "Dnes žiadny pohyb",
     "Heute · 1 Ereignis": "Dnes · 1 udalosť",
@@ -3200,6 +3214,11 @@
     "Erschütterung": "Vibrácie",
     "Erschütterung erkannt": "Zistené vibrácie",
     "Manipulation": "Manipulácia",
+    "Song": "Skladba",
+    "Album": "Album",
+    "Künstler": "Interpret",
+    "Playlist": "Playlist",
+    "Podcast": "Podcast",
     "Tage": "dní",
     "neue Folgen": "nové epizódy",
     "1 neu": "1 nové",
@@ -3329,11 +3348,11 @@
       "Ďalší štart {1}"
     ],
     [
-      "^heute (\\d{1,2}:\\d\\d)$",
+      "^heute (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "dnes {1}"
     ],
     [
-      "^morgen (\\d{1,2}:\\d\\d)$",
+      "^morgen (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "zajtra {1}"
     ],
     [
@@ -4061,6 +4080,10 @@
       "{1} h"
     ],
     [
+      "^(\\d+:\\d\\d) Std\\.$",
+      "{1} h"
+    ],
+    [
       "^vor (\\d+) s$",
       "pred {1} s"
     ],
@@ -4109,7 +4132,7 @@
       "o {1}:00"
     ],
     [
-      "^gestern (\\d{1,2}:\\d{2})$",
+      "^gestern (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
       "včera {1}"
     ],
     [
@@ -5185,11 +5208,11 @@
       "{1} offline"
     ],
     [
-      "^seit (\\d{1,2}:\\d{2})$",
+      "^seit (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
       "od {1}"
     ],
     [
-      "^seit gestern (\\d{1,2}:\\d{2})$",
+      "^seit gestern (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
       "od včera {1}"
     ],
     [
@@ -5205,11 +5228,11 @@
       "Správa pre {1}"
     ],
     [
-      "^gestern (\\d{1,2}:\\d{2}) – (\\d{1,2}:\\d{2})$",
+      "^gestern (\\d{1,2}:\\d{2}(?: [AP]M)?) – (\\d{1,2}:\\d{2}(?: [AP]M)?)$",
       "včera {1} – {2}"
     ],
     [
-      "^bis (\\d{1,2}:\\d\\d)$",
+      "^bis (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "do {1}"
     ],
     [
@@ -5281,7 +5304,7 @@
       "{1}, {2}"
     ],
     [
-      "^(\\d{1,2}:\\d{2}) \\((.+)\\)$",
+      "^(\\d{1,2}:\\d{2}(?: [AP]M)?) \\((.+)\\)$",
       "{1} ({2})"
     ],
     [
@@ -5417,11 +5440,11 @@
       "Nastavená hodnota {1}"
     ],
     [
-      "^Zeitplan pausiert bis (\\d{1,2}:\\d\\d)$",
+      "^Zeitplan pausiert bis (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "Rozvrh pozastavený do {1}"
     ],
     [
-      "^Boost bis (\\d{1,2}:\\d\\d)$",
+      "^Boost bis (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "Boost do {1}"
     ],
     [
@@ -5433,15 +5456,15 @@
       "Ventilátor {1}"
     ],
     [
-      "^(.+) morgen ab (\\d{1,2}:\\d\\d)$",
+      "^(.+) morgen ab (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "{1} zajtra od {2}"
     ],
     [
-      "^(.+) am (Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) ab (\\d{1,2}:\\d\\d)$",
+      "^(.+) am (Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) ab (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "{1} v {2} od {3}"
     ],
     [
-      "^(.+) ab (\\d{1,2}:\\d\\d)$",
+      "^(.+) ab (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "{1} od {2}"
     ],
     [
@@ -5539,6 +5562,10 @@
     [
       "^Regen ab (\\d+) Uhr$",
       "Dážď od {1}:00"
+    ],
+    [
+      "^Regen ab (\\d{1,2} [AP]M)$",
+      "Dážď od {1}"
     ],
     [
       "^(.+) frei$",
@@ -5733,7 +5760,7 @@
       "{1} min do východu slnka"
     ],
     [
-      "^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) (\\d{1,2}:\\d\\d)$",
+      "^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) (\\d{1,2}:\\d\\d(?: [AP]M)?)$",
       "{1} {2}"
     ],
     [

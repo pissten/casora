@@ -9,6 +9,12 @@
 // Devices without keys (e.g. Zigbee plugs) are helped by device_class.
 // Variables set in the dashboard always win – the finder only fills gaps.
 
+// Relative times are core's (window.casoraAgo, window.casoraSinceWord, window.casoraSinceMinute). With core late (casora-local.js starts the
+// modules after 15 s anyway) they stay empty instead of throwing; core puts its own over these when it arrives.
+if (typeof window.casoraAgo !== 'function') window.casoraAgo = function () { return ''; };
+if (typeof window.casoraSinceWord !== 'function') window.casoraSinceWord = function () { return ''; };
+if (typeof window.casoraSinceMinute !== 'function') window.casoraSinceMinute = function () { return ''; };
+
 // Entity ids of one device, sorted: an index built once per entity registry object instead of scanning every entity
 // for every device (fridge finder on a house with hundreds of devices: each device scanned all entities, and the
 // Studio asked that for every entity – the Studio hung). HA replaces hass.entities on every registry change, so the
@@ -660,13 +666,15 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     e.ask.catch(function () {});
     Promise.resolve(hass.connection.subscribeMessage(function (msg) {
       var list = msg && msg.events;
-      if (!Array.isArray(list)) { if (e.events) return; list = []; }
+      var failed = !Array.isArray(list);
+      if (failed) { if (e.events) return; list = []; }
       // The views read the REST shape ({ dateTime } or { date }); the subscription sends strings and all_day.
       var rows = list.map(function (ev) {
         var key = ev.all_day ? 'date' : 'dateTime', start = {}, end = {};
         start[key] = ev.start; end[key] = ev.end;
         return Object.assign({}, ev, { start: start, end: end });
       });
+      if (failed) rows.failed = true;   // an error as the first push: no events, not an empty calendar
       // The first push answers the promise the views already hold; a later one is a new answer (rev: the views' key).
       // After a failed subscribe the views hold the rejected promise: the rev makes them read again.
       if (e.events) e.ask = Promise.resolve(rows); else e.first.res(rows);
@@ -677,7 +685,7 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
       e.unsub = unsub; calendarTrim(hass, entity);
     }, function (err) {
       e.first.rej(err); calendarTrim(hass, entity);
-      // The same steps as the old waste fetch: 5 s, 15 s, then every minute, while the window is still wanted.
+      // Again after 5 s, 15 s, then every minute, while the window is still wanted.
       e.fails = (e.fails || 0) + 1;
       if (calendarStore[e.key] === e) setTimeout(function () { if (calendarStore[e.key] === e) calendarOpen(hass, entity, span, e); }, e.fails > 2 ? 60000 : e.fails > 1 ? 15000 : 5000);
     });
@@ -716,25 +724,17 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     verdicts[id] = { key: key, waste: waste };
     return changed;
   };
-  // One request per calendar at a time: the greeting redraws often, so a pending fetch is reused, not repeated.
+  // The events come from the calendar store, so the greeting redrawing often asks Home Assistant once per window.
   window.casoraWasteScan = function (hass, ids) {
-    if (!hass || !hass.callApi) return Promise.resolve(false);
-    var span = window.casoraCalendarWindow(hass), key = wasteWindowKey(span);
-    var pending = window._casoraWasteCalendarScans = window._casoraWasteCalendarScans || {};
-    var verdicts = window._casoraWasteCals = window._casoraWasteCals || {};
-    var q = '?start=' + encodeURIComponent(span.s.toISOString()) + '&end=' + encodeURIComponent(span.e.toISOString());
+    if (!hass || !hass.connection) return Promise.resolve(false);
+    var span = window.casoraCalendarWindow(hass);
     var work = (ids || []).filter(Boolean).map(function (id) {
-      if (pending[id]) return pending[id];
-      if (verdicts[id] && verdicts[id].key === key) return null;
-      pending[id] = hass.callApi('GET', 'calendars/' + id + q).then(function (events) {
-        delete pending[id];
-        return window.casoraWasteJudge(hass, id, events || [], span);
+      return window.casoraCalendarEvents(hass, id, span).then(function (events) {
+        return events.failed ? false : window.casoraWasteJudge(hass, id, events, span);
       }, function () {
-        delete pending[id];
         return false; // Keep the last verdict after a failed fetch.
       });
-      return pending[id];
-    }).filter(Boolean);
+    });
     return Promise.all(work).then(function (results) {
       var changed = results.some(Boolean);
       if (changed && window.casoraKickAll) window.casoraKickAll('calendar');
@@ -1741,6 +1741,20 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
   }
   window.casoraNotAnOpening = notAnOpening;
 
+  // ── Throughput: every sensor in Mbit/s (#426) ────
+  // The network tile, badge and popup compare and draw sensors of any data-rate unit (FRITZ!Box: kB/s).
+  // Unknown or missing unit: the number as it is.
+  window.casoraMbitFactor = function (unit) {
+    var m = /^\s*([kKmMgGtT]?)(i?)(bit\/s|bits\/s|b\/s|bps|B\/s|Bps)\s*$/.exec(String(unit == null ? '' : unit));
+    if (!m) return 1;
+    var step = m[2] ? 1024 : 1000, pow = { '': 0, k: 1, m: 2, g: 3, t: 4 }[m[1].toLowerCase()];
+    return Math.pow(step, pow) * (m[3].charAt(0) === 'B' ? 8 : 1) / 1e6;
+  };
+  window.casoraMbit = function (st) {
+    var n = parseFloat(st && st.state);
+    return isNaN(n) ? null : n * window.casoraMbitFactor((st.attributes || {}).unit_of_measurement);
+  };
+
   // ── Doorbell: one rule for the bell rows and the Studio exclusion list ────
   // Reolink: binary_sensor with translation_key visitor (no device_class, the ID may be renamed, on only briefly).
   function isReolinkVisitor(hass, id) {
@@ -1750,12 +1764,33 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
   }
   // The Reolink visitor sensor rule, shared with the Reolink doorbell module (24-klingel.js KL.is).
   window.casoraIsReolinkVisitor = isReolinkVisitor;
+  // Does this sensor or event stand for the press of a doorbell? The name counts only for what is left after the
+  // device's own name: on a camera called "Doorbell" every ID starts with "doorbell_", also motion and person (#399).
+  var RING_WORD = /(^|_)(ding|doorbell|chime|button)(_|$)/;
+  var SEEN_WORD = /(^|_)(motion|bewegung|person|people|human|face|gesicht|vehicle|fahrzeug|car|auto|animal|tier|pet|package|paket|occupancy|sound|audio|object|line|zone)(_|$)/;
+  var SEEN_CLASS = { motion: 1, moving: 1, sound: 1, vibration: 1, presence: 1, battery: 1, connectivity: 1, problem: 1, update: 1 };
+  function ringSlug(x) {
+    return String(x || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss')
+      .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  }
+  window.casoraRings = function (hass, id) {
+    var st = hass && hass.states && hass.states[id], a = (st && st.attributes) || {}, e = reg(hass)[id] || {};
+    if (a.device_class === 'doorbell' || isReolinkVisitor(hass, id)) return true;
+    if (SEEN_CLASS[a.device_class]) return false;
+    var tk = '_' + String(e.translation_key || '') + '_';
+    if (e.translation_key && !RING_WORD.test(tk) && SEEN_WORD.test(tk)) return false;
+    var name = String(id).slice(String(id).indexOf('.') + 1).toLowerCase(), d = e.device_id && ((hass && hass.devices) || {})[e.device_id];
+    var own = d ? [d.name_by_user, d.name].map(ringSlug).filter(function (x) { return x && name.indexOf(x + '_') === 0; })
+      .sort(function (x, y) { return y.length - x.length; })[0] : null;
+    if (own) return RING_WORD.test(name.slice(own.length + 1));
+    return RING_WORD.test(name) && !SEEN_WORD.test(name);
+  };
   // Is this entity a doorbell? Used by the bell rows (casora-core.js) and the Studio list (notifySources).
   window.casoraIsDoorbell = function (hass, id) {
     var st = hass && hass.states && hass.states[id], a = (st && st.attributes) || {};
     if (id.indexOf('event.') === 0) return a.device_class === 'doorbell';
     if (id.indexOf('binary_sensor.') !== 0) return false;
-    return isReolinkVisitor(hass, id) || (a.device_class === 'occupancy' && /doorbell|ding|chime/i.test(id));
+    return isReolinkVisitor(hass, id) || (a.device_class === 'occupancy' && window.casoraRings(hass, id));
   };
 
   // ── Bell: which entities can create an entry at all (1.1.2) ────
@@ -1948,7 +1983,8 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
   /* The day wording, written once: "Heute" / "Morgen" / weekday / date. day: a Date, or the day count (0 = today).
      Days are the Display zone's (o.hass, else the root hass): the word stands next to a time shown in it. A day of the
      Home zone (a due date) comes in as its count. o.now: the clock (Date); o.tr: translator for the two words;
-     o.weekday(d): text for the days 2..6 ahead and, with o.back, up to o.back-1 days behind today; o.date(d): the rest (default "d.m.");
+     o.weekday(d): text for the days 2..6 ahead and, with o.back, up to o.back-1 days behind today; o.date(d): the rest (default
+     casoraDayMonth);
      o.past 'today': a day before today says "Heute". A day count gives the two words, else ''.
      Anything else (undefined, a string, an invalid Date) gives ''. */
   window.casoraDayWord = function (day, o) {
@@ -1966,9 +2002,16 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     if (!d) return '';
     var back = o.back || 0;
     if (o.weekday && ((n > 1 && n < 7) || (n < 0 && n > -back))) return o.weekday(d);
-    if (o.date) return o.date(d);
-    var w = window.casoraWall(d, o.hass);
-    return w.day + '.' + w.month + '.';
+    return o.date ? o.date(d) : window.casoraDayMonth(d, o.hass);
+  };
+  // A date that is no word: German keeps day.month. in digits, every other language gets casoraShortDate. The one place
+  // for that rule. o.pad: two digits each; o.year: with the year.
+  window.casoraDayMonth = function (t, hass, o) {
+    o = o || {};
+    var w = window.casoraWall(t, hass);
+    if (!/^de/i.test(window.casoraLocale ? window.casoraLocale() : 'de-DE')) return window.casoraShortDate(t, hass) + (o.year ? ' ' + w.year : '');
+    var two = function (n) { return o.pad ? String(n).padStart(2, '0') : n; };
+    return two(w.day) + '.' + two(w.month) + '.' + (o.year ? String(w.year).slice(-2) : '');
   };
   // The countdown in words, one rule for the Day line and the Agenda tile: "noch 55 Min." (running, target = its end) or
   // "in 1 Std. 20 Min." (ahead, target = its start) under 2 hours; '' from 2 hours on, and for an event ahead that
@@ -2027,7 +2070,7 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
     });
     var parts = [];
     if (best) {
-      var bw0 = window.casoraWall(best.d, hass), hm = best.allDay ? '' : ' ' + String(bw0.hour).padStart(2, '0') + ':' + String(bw0.minute).padStart(2, '0');
+      var hm = best.allDay ? '' : ' ' + window.casoraClockAt(best.d, hass);
       parts.push((best.on && !best.allDay ? tr('Jetzt') : word(best.d) + hm) + ' ' + best.title);
     }
     // The line is no-i18n (the calendar title is the user's own): the bin name is translated here, as on the waste tile.
@@ -2036,8 +2079,7 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
       // the zones; the labels are read off the UTC date too.
       var base = ymdMs(W.today);
       var bw = window.casoraDayWord(new Date(base + bins[0].days * 86400000), { now: new Date(base), hass: { locale: { time_zone: 'server' }, config: { time_zone: 'UTC' } }, tr: tr, past: 'today',
-        weekday: function (x) { return x.toLocaleDateString((hass.locale && hass.locale.language) || hass.language || 'de', { weekday: 'long', timeZone: 'UTC' }); },
-        date: function (x) { return x.getUTCDate() + '.' + (x.getUTCMonth() + 1) + '.'; } });
+        weekday: function (x) { return x.toLocaleDateString((hass.locale && hass.locale.language) || hass.language || 'de', { weekday: 'long', timeZone: 'UTC' }); } });
       parts.push(bw + ' ' + tr(bins[0].label));
     }
     return parts.join(' · ');
@@ -4587,7 +4629,7 @@ window.casoraIsPlant = window.casoraIsPlant || function (hass, id) {
   var bad = function (s) { return s == null || s === '' || s === 'unknown' || s === 'unavailable'; };
   var str = function (states, id) { var s = id && states[id] && states[id].state; return bad(s) ? null : String(s); };
   var num = function (states, id) { var s = str(states, id), n = s == null ? NaN : parseFloat(s); return isFinite(n) ? n : null; };
-  var clock = function (d) { return d.toLocaleTimeString(window.casoraLocale ? window.casoraLocale() : 'de-DE', { hour: '2-digit', minute: '2-digit', timeZone: window.casoraTimeZone() }); };
+  var clock = function (d) { return window.casoraClockAt(d); };
   // Operation state → [word, running]. Home Connect Alt writes the key (BSH.Common.EnumType.OperationState.Run).
   var STATES = { inactive: ['Aus', false], ready: ['Bereit', false], delayedstart: ['Startet später', true], run: ['Läuft', true],
     pause: ['Pausiert', true], actionrequired: ['Eingriff nötig', true], finished: ['Fertig', false], error: ['Fehler', false],

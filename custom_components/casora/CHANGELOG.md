@@ -4,7 +4,112 @@ Casora grew out of [Hemma](https://github.com/willsanderson/Hemma) 2.1.2 (MIT) a
 developed independently since 26.09.2026. Hemma's earlier entries are in the Git history.
 The German version is in [CHANGELOG.de.md](CHANGELOG.de.md).
 
+## 26.12.46 – 26.12.2026
+
+### Improved
+- **Media library (#481):** Tap a song in an album or playlist and the music plays on from there to the end (Music Assistant, Home Assistant 2026.11 or newer). Thanks to @ejetzass.
+- **Media library (#480):** Search results say whether they are a song, album, artist, playlist or podcast. Thanks to @ejetzass.
+- **12 or 24 hours (#476):** The remaining times on the dashboard now follow the time format in your Home Assistant profile. Thanks to @ejetzass.
+
+### Fixed
+- **"For how long" (#477):** After 36 hours it says "for 1 day" instead of "for 2 days", and the network popup shows minutes in the first hour instead of 0 hours. Thanks to @ejetzass.
+- **Studio (#478):** "Last checked" and the scenes preview count hours and days like the dashboard. Thanks to @ejetzass.
+
+## 26.12.45 – 26.12.2026
+
+### Improved
+- **Page load (#472):** The tiles show as soon as they are built and sorted. On the phone the page waits for Now playing, so nothing below it jumps down any more. Thanks to @ejetzass.
+- **Now playing (#470):** A speaker that is in Home Assistant through Sonos and through Music Assistant shows only once, in the media badge too. Thanks to @ejetzass.
+
+### Fixed
+- **Mower popup (#474):** Four texts at the dial are no longer cut off on the phone in French, Italian, Norwegian and Slovak. Thanks to @ejetzass.
+
+## 26.12.44 – 26.12.2026
+
+### New
+- **Details on running tiles (#425):** Washing machine, dryer and dishwasher now show state, program, time left and end taking turns in one line, on small phone tiles too. Under Studio › Settings › Tapping & tablet you can choose several lines or only the state instead, for the whole dashboard or per tile.
+- **Move music to another speaker (#464):** "Move here" in the player popup sends the playing music to another speaker (Music Assistant). Thanks to @ejetzass.
+- **Animate room changes (#455):** A new switch in the Studio under Tapping & tablet. Switched off, the room is there at once. Thanks to @ejetzass.
+
+### Improved
+- **First load (#460):** If you use Casora in another language than German, no German text flashes up while it loads. Thanks to @ejetzass.
+- **Faster page load (#467):** Casora no longer copies the card templates again for every card. Thanks to @ejetzass.
+- **Media library (#463):** Going back keeps the search, its results and the place in the list. Thanks to @ejetzass.
+- **Relative times (#466):** "5 min ago", "yesterday" and the like follow the same rules everywhere. Thanks to @ejetzass.
+
+### Fixed
+- **Dishwasher:** When it is paused or needs your help, the tile says exactly that, no longer the phase it stopped in.
+- **Thermostat dial (#461):** With a large font on an Android phone, "Target temperature" is no longer cut off.
+- **Now playing (#469):** In designs without the Casora look, a tap on the only or the last card on the phone opens its popup again. Games and Discord now open the game popup on the phone and in the wave menu, no longer a player with "Volume 0 %". Thanks to @ejetzass.
+- **Mower popup (#468):** The next start is no longer cut off in the dial; it stands in full in the row below. Thanks to @ejetzass.
+- **Pet popup (#450):** The marker on the map has its round background again. Thanks to @ejetzass.
+- **Gaming tile (#465):** Slovak and Norwegian now use the right word for a video game. Thanks to @ejetzass.
+
+## 26.12.43 – 25.12.2026
+
+### New
+- **Player popup (#440):** keys for shuffle and repeat, for players that support them. An active key is filled with color. Thanks to @ejetzass.
+
+### Fixed
+- **Now playing (#462):** a tap on a player opens that player's own popup everywhere, with the media library. On Home it opened the media list, and on the phone and in the now playing menu a popup without the library. Thanks to @ejetzass.
+
+## 26.12.42 – 25.12.2026
+
+### Improved
+- **Agenda tile (#454):** a narrow tile shows the whole start time instead of cutting it off. Thanks to @ejetzass.
+- **Relative times (#441)** in the person and camera popups and in seven tiles count like the bell: rounded hours and calendar days. Thanks to @ejetzass.
+- **Studio times (#452)** follow the 12 or 24 hour setting of your profile. Thanks to @ejetzass.
+- **Media library (#437)** says "Loading…" while a search runs, and tells you when the library does not respond. Thanks to @ejetzass.
+- **Under the hood:** clean-up and more reliable tests (#443, #444, #445, #453, #457, #458). Thanks to @ejetzass.
+
+### Fixed
+- **Fahrenheit (#461):** the thermostat popup showed °C although Home Assistant is set to Fahrenheit. The limits, the step and the start temperature of a thermostat that reports none now fit Fahrenheit too, and the aquarium tile shows the unit of its sensors. Thanks to @domemshur.
+- **Phone (#459):** no empty band above the title on the iPhone when the bottom bar loads late. Thanks to @ejetzass.
+- **Person popup (#442):** the marker on the map has its round background again. Thanks to @ejetzass.
+- **Units:** the energy tile reads milliwatts (#448), and the weather on the room photo reads wind in Beaufort (#447). Thanks to @ejetzass.
+- **Charts (#446):** on the days the clock changes, every bar of the 24 hour view is one real hour. Thanks to @ejetzass.
+- **Layout (#451):** cards stay in place when the list has not changed. Thanks to @ejetzass.
+- **Translations:** no German words left in the switch and network popups (#456) and on the pet tile (#439), "match" instead of "game" in the football popup (#438), and the Studio preview uses the same words as the dashboard (#449). Thanks to @ejetzass.
+
+## 26.12.41 – 23.12.2026
+
+**Happy holidays!** Thank you for an amazing year, for every issue, idea and pull request. In the new year we really get going again, with lots of new ideas. We wish you happy holidays and a great start to the new year!
+
+![Happy holidays from Casora](https://raw.githubusercontent.com/SH1FT-W/casora/main/docs/images/news-26.12.36-holidays.webp)
+
+### New
+- **Washing machine, dryer and dishwasher (#425):** while a program runs, the tile also shows the program, the phase, the time left and when it is done. At rest it stays as calm as before. Thanks to @andreasgoetzke.
+- **Big camera picture (#399):** zoom with two fingers or the mouse wheel, and drag to move the picture. A double tap or double click switches between close up and the whole picture. Thanks to @carsten862.
+
+### Improved
+- **Short dates follow the dashboard language (#435)** in the to-do list, the greeting line and football. Thanks to @ejetzass.
+- **Low battery (#434):** lawn mower, doorbell, pet and weather station follow the limit set in the Studio. Thanks to @ejetzass.
+- **Screensavers:** a calendar has the same color everywhere (#432), and in the Day line a plate grows into the free space on its right, so less text is cut off (#431). Thanks to @ejetzass.
+- **Waste check, waste tile and meal plan (#428)** follow Home Assistant's live calendar updates. Thanks to @ejetzass.
+
+### Fixed
+- **Doorbell (#399):** a camera named "Doorbell" no longer says "Someone rang" on mere motion, on the tile, the badge and the bell. Thanks to @carsten862.
+- **Camera popup (#399):** the big view shows the whole picture instead of cutting it off at the top and bottom, a click on the doorbell's picture opens it big too, and on the phone a tap on the picture no longer leads back to the overview.
+- **Network (#426):** sensors in kB/s, MB/s or other units are converted. Tile, popup and chart all show Mbit/s now. Thanks to @carsten862.
+- **Bell (#427):** a single camera detection opens on tap, and "3 batteries low" opens the battery overview even without a battery tile on the dashboard. Thanks to @carsten862.
+- **Energy flow (#429):** the lines also move at 5 watts and less. Thanks to @carsten862.
+- **Chart (#430):** 7 and 30 days of a meter add up exactly the days of the bars. Thanks to @ejetzass.
+- **Pollen warning (#433):** only the pollen sensors are sorted. Thanks to @ejetzass.
+
+## 26.12.40 – 23.12.2026
+
+**Happy holidays!** Thank you for an amazing year, for every issue, idea and pull request. In the new year we really get going again, with lots of new ideas. We wish you happy holidays and a great start to the new year!
+
+![Happy holidays from Casora](https://raw.githubusercontent.com/SH1FT-W/casora/main/docs/images/news-26.12.36-holidays.webp)
+
+### Fixed
+- **Phone bar and room bar in dark mode:** the symbol of the page you are on (Home, the open room) is white again like all the others. Since 26.12.38 it was black. This applies to every Casora design; in Casora Salbei, Marine, Dämmerung and Farbe the circle behind it is a little deeper, so the white stays easy to see.
+
 ## 26.12.39 – 23.12.2026
+
+**Happy holidays!** Thank you for an amazing year, for every issue, idea and pull request. For this update we used Casora the way you do: on the phone, at the wall tablet, only with the keyboard and in the Studio for the first time. Most of what follows comes from that. In the new year we really get going again, with lots of new ideas. We wish you happy holidays and a great start to the new year!
+
+![Happy holidays from Casora](https://raw.githubusercontent.com/SH1FT-W/casora/main/docs/images/news-26.12.36-holidays.webp)
 
 ### Improved
 - **Screensavers, all thirteen looked over** on tablets lying and standing, by day and night, in several languages:

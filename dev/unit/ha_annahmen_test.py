@@ -813,6 +813,44 @@ class MediaLibrary(unittest.TestCase):
         for key in ("title", "media_class", "media_content_id", "media_content_type", "can_play", "can_expand", "thumbnail", "children"):
             self.assertIn(key, node)
 
+    def test_music_assistant_play_on(self) -> None:
+        """Casora: scripts/local/59-media-library.js L.playOn (music_assistant.play_media with media_id, media_type,
+        enqueue "replace", start_item), L.isMA (platform "music_assistant" in hass.entities). start_item from HA 2026.11 on."""
+        import yaml
+        from homeassistant.components.media_player import MediaClass
+
+        def read(name: str) -> str:
+            with open(os.path.join(COMPONENTS, "music_assistant", name), encoding="utf-8") as fh:
+                return fh.read()
+
+        # The package itself needs music_assistant_client, which the venv does not carry: the constant is read as text.
+        self.assertIn('DOMAIN = "music_assistant"', read("const.py"))
+        fields = yaml.safe_load(read("services.yaml"))["play_media"]["fields"]
+        for name in ("media_id", "media_type", "enqueue"):
+            self.assertIn(name, fields)
+        self.assertIn("replace", fields["enqueue"]["selector"]["select"]["options"])
+        self.assertEqual((MediaClass.ALBUM, MediaClass.PLAYLIST), ("album", "playlist"))
+        browser = read("media_browser.py")
+        self.assertIn("media_class=MediaType.ALBUM,", browser)
+        self.assertIn("media_class=MediaClass.PLAYLIST,", browser)
+        if tuple(int(x) for x in HA_VERSION.split(".")[:2]) < (2026, 11):
+            self.skipTest("start_item comes with Home Assistant 2026.11 (docs/ha-annahmen.md)")
+        self.assertIn("start_item", fields)
+        self.assertIn("START_ITEM): cv.string", read("services.py"))
+
+
+class MediaModes(unittest.TestCase):
+    """Casora: scripts/casora-core.js mediaMode (shuffle and repeat keys in the media popups)."""
+
+    def test_features_attributes_and_services(self) -> None:
+        from homeassistant.components import media_player as mp
+        from homeassistant import const
+        f = mp.MediaPlayerEntityFeature
+        self.assertEqual((f.SHUFFLE_SET, f.REPEAT_SET), (32768, 262144))
+        self.assertEqual((mp.ATTR_MEDIA_SHUFFLE, mp.ATTR_MEDIA_REPEAT), ("shuffle", "repeat"))
+        self.assertEqual((const.SERVICE_SHUFFLE_SET, const.SERVICE_REPEAT_SET), ("shuffle_set", "repeat_set"))
+        self.assertEqual(sorted(m.value for m in mp.RepeatMode), ["all", "off", "one"])
+
 
 class HazardPushStates(unittest.TestCase):
     """Alarm push for hazard detectors (#377). Casora: hazard_push.py CLASSES/is_active watches binary_sensor with

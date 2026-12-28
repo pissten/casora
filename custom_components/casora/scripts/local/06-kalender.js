@@ -46,11 +46,7 @@
   var ymd = function (d) { return d.toISOString().slice(0, 10); };
   var parseYmd = function (s) { var p = String(s).split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); };
   // 12 or 24 hours as in the profile, like the clock.
-  var hm = function (d) {
-    var h = d.getUTCHours();
-    if (window.casoraUse12 && window.casoraUse12()) return ((h % 12) || 12) + ':' + String(d.getUTCMinutes()).padStart(2, '0') + ' ' + (h >= 12 ? 'PM' : 'AM');
-    return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
-  };
+  var hm = function (d) { return window.casoraWallText(d.getUTCHours(), d.getUTCMinutes()); };
   var evStart = function (e) { return wall(e.start); };
   var evEnd = function (e) { return wall(e.end); };
   var diffDays = function (d) { return Math.round((day0(d) - today0()) / 86400000); };
@@ -134,15 +130,28 @@
     // Startup gap: until the shared rule file has loaded, the tile shows no event rather than throwing.
     return window.casoraCalendarBest ? window.casoraCalendarBest(events, now, timedFirst) : null;
   };
-  // The tile's text in two forms: full, and short (the countdown alone, for a tile too narrow for the title; '' when none).
+  // When a timed event starts, for the short form. With 12 hours "Morgen 9:00 AM" and a date with a time were cut and
+  // hid AM or PM: there tomorrow takes the weekday, and a date stands alone (7 days ahead or more, dayWord's limit).
+  var shortStart = function (d) {
+    var n = diffDays(d);
+    if (!n) return hm(d);
+    if (window.casoraUse12 && window.casoraUse12()) {
+      if (n === 1) return weekday(d, false) + ' ' + hm(d);
+      if (n >= 7) return shortDate(d);
+    }
+    return dayWord(d, false) + ' ' + hm(d);
+  };
+  // The tile's text in two forms: full, and short for a tile too narrow for the title: the countdown, else when the
+  // event starts (shortStart; all day the day); '' for a running event without countdown.
   K.tileForms = function (states, variables) {
     var n = K.next(states, variables, null, null, window.casoraCalendarTimedFirst ? window.casoraCalendarTimedFirst() : false);
     if (!n) return { full: 'Keine Termine', short: '' };
     var cd = n.allDay ? '' : window.casoraCountdown(n.on, n.on ? n.end : n.start, Date.now());
-    var st = evStart(n), w = n.on ? 'Heute' : dayWord(st, false);
+    var st = evStart(n), w = n.on ? 'Heute' : dayWord(st, false), when = w + (n.allDay ? '' : ' ' + hm(st));
+    var startsAt = n.allDay ? when : n.on ? '' : shortStart(st);
     return {
-      full: n.on && !n.allDay ? 'Jetzt · ' + n.name + (cd ? ' · ' + cd : '') : (cd || w + (n.allDay ? '' : ' ' + hm(st))) + ' · ' + n.name,
-      short: cd && (n.on ? 'Jetzt · ' + cd : cd)
+      full: n.on && !n.allDay ? 'Jetzt · ' + n.name + (cd ? ' · ' + cd : '') : (cd || when) + ' · ' + n.name,
+      short: cd ? (n.on ? 'Jetzt · ' + cd : cd) : startsAt
     };
   };
   K.tile = function (states, variables) { return K.tileForms(states, variables).full; };
@@ -830,9 +839,9 @@
     var two = function (n) { return String(n).padStart(2, '0'); };
     var plusHour = function (date, time) {
       var q = time.split(':'), x = parseYmd(date); x.setUTCHours(+q[0] + 1, +q[1]);
-      return { date: ymd(x), time: two(x.getUTCHours()) + ':' + two(x.getUTCMinutes()) };
+      return { date: ymd(x), time: two(x.getUTCHours()) + ':' + two(x.getUTCMinutes()) };   // display-zone: value, an input field
     };
-    var hour = Math.min(wall(new Date()).getUTCHours() + 1, 23), startDate = day || ymd(today0()), startTime = two(hour) + ':00', end = plusHour(startDate, startTime);
+    var hour = Math.min(wall(new Date()).getUTCHours() + 1, 23), startDate = day || ymd(today0()), startTime = two(hour) + ':00', end = plusHour(startDate, startTime);   // display-zone: value, the input fields of a new event
     var pick = cals.filter(function (c) { return !K.hide[c.entity]; })[0] || cals[0];
     var row = function (label, html) { return '<div class="f"><label>' + esc(Tr(label)) + '</label>' + html + '</div>'; };
     var whenHtml = function (label, k, date, time) {

@@ -473,6 +473,12 @@ def build_classes(hass: HomeAssistant) -> dict[str, type]:
         async def async_select_source(self, source: str) -> None:
             self.put(None, source=source)
 
+        async def async_set_shuffle(self, shuffle: bool) -> None:
+            self.put(None, shuffle=shuffle)
+
+        async def async_set_repeat(self, repeat) -> None:
+            self.put(None, repeat=str(repeat))
+
         # Grouping (medien.py speakers): group_members as the store keeps it, leader first, on every member.
         @property
         def group_members(self):
@@ -517,6 +523,12 @@ def build_classes(hass: HomeAssistant) -> dict[str, type]:
                 self.put(None, queue_added=media_id)
                 return
             self.put("playing", media_content_id=media_id, media_content_type=media_type, media_title=f"Test {media_id}")
+
+        # Whole-service search (medien.py SEARCH): media_player/search_media answers with medien.search().
+        async def async_search_media(self, query):
+            from homeassistant.components.media_player import BrowseMedia, SearchMedia
+            from .medien import search
+            return SearchMedia(result=[BrowseMedia(**d) for d in search(query.search_query)])
 
     class MVacuum(MockEntity, StateVacuumEntity):
         async def async_start(self) -> None:

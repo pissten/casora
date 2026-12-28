@@ -1,14 +1,15 @@
 // @zustand: arbeit
 // @parallel: allein
-// @deckt: custom_components/casora/scripts/local/59-media-library.js custom_components/casora/scripts/local/47-media-extra.js#sec,has
+// @deckt: custom_components/casora/scripts/local/59-media-library.js custom_components/casora/scripts/local/47-media-extra.js#sec,has custom_components/casora/scripts/casora-core.js#mediaMode
 // 22.12.2026: music could only be continued in the media popup, never chosen. Expected: a player that can be browsed has
 // the row „Mediathek“; it leads through Home Assistant's media tree, plays with one tap, puts tracks into the queue,
 // says so when a folder is empty or does not answer, and leads back to the popup. Players without a library: no row.
+// The same speaker has shuffle and repeat: both keys switch and follow the player's state; a player without has none.
 import { open, usePage, dashboard, casoraDashboard, check, need, finish, shot } from './lib.mjs';
 
 const dash = await casoraDashboard();
 await need('a Casora dashboard', dash);
-const BAD = 'media_player.testlautsprecher_bad', KUE = 'media_player.testlautsprecher_kueche';
+const BAD = 'media_player.testlautsprecher_bad', KUE = 'media_player.testlautsprecher_kueche', BUERO = 'media_player.testlautsprecher_buero';
 for (const o of [{ width: 1280, height: 900, dark: false, theme: 'Casora' }, { width: 390, height: 844, dark: true, theme: 'Casora', touch: true, isMobile: true }]) {
   const wo = o.width + 'px: ';
   const { page } = await open(o);
@@ -27,9 +28,29 @@ for (const o of [{ width: 1280, height: 900, dark: false, theme: 'Casora' }, { w
   const tap = async (loc) => { await loc.scrollIntoViewIfNeeded(); await (o.touch ? loc.tap() : loc.click()); };
 
   const back = async () => { await tap(page.locator('.header-back:visible').first()); await page.waitForTimeout(500); };
+  const keys = page.locator('.hm-b.mode:visible');
+  const modes = () => page.evaluate((id) => { const a = document.querySelector('home-assistant').hass.states[id].attributes; return [a.shuffle, a.repeat]; }, BAD);
+  const call = (service, data) => page.evaluate(([s, d, id]) => document.querySelector('home-assistant').hass.callService('media_player', s, d, { entity_id: id }), [service, data, BAD]);
+  await call('shuffle_set', { shuffle: false });
+  await call('repeat_set', { repeat: 'off' });
   await popup(KUE);
   await check(wo + 'player without a library: no row', (await row()) === null);
+  await check(wo + 'player without shuffle and repeat: no keys', (await keys.count()) === 0);
   await popup(BAD);
+  const sizes = await keys.evaluateAll((all) => all.map((k) => { const r = k.getBoundingClientRect(), p = k.parentNode.getBoundingClientRect(); return [r.width, r.height, r.left >= p.left - 1 && r.right <= p.right + 1]; }));
+  await check(wo + 'shuffle and repeat keys, at least 44 px, inside the row', sizes.length === 2 && sizes.every(([w, h, inside]) => w >= 44 && h >= 44 && inside), sizes);
+  const signs = await keys.locator('ha-icon').evaluateAll((all) => all.map((i) => i.getBoundingClientRect().width));
+  await check(wo + 'their signs at 22 px', signs.length === 2 && signs.every((w) => Math.round(w) === 22), signs);
+  const press = async (i) => { await tap(keys.nth(i)); await page.waitForTimeout(1200); return modes(); };
+  await check(wo + 'a tap switches shuffle on', (await press(0))[0] === true);
+  for (const next of ['all', 'one', 'off']) await check(wo + 'repeat goes to ' + next, (await press(1))[1] === next);
+  await call('shuffle_set', { shuffle: false });
+  await call('repeat_set', { repeat: 'one' });
+  await page.waitForTimeout(1500);
+  await check(wo + 'a change from outside shows in the open popup', (await keys.nth(0).getAttribute('aria-pressed')) === 'false'
+    && (await keys.nth(1).locator('ha-icon').getAttribute('icon')) === 'mdi:repeat-once');
+  await call('repeat_set', { repeat: 'off' });
+  await shot('shuffle repeat ' + o.width);
   await check(wo + 'player with a library: row „Mediathek“', /Mediathek|Media library/.test((await row()) || ''), await row());
   await tap(page.locator('[data-casora-library]').first());
   await lib().locator('.row').first().waitFor({ timeout: 15000 });
@@ -61,7 +82,9 @@ for (const o of [{ width: 1280, height: 900, dark: false, theme: 'Casora' }, { w
   await page.waitForTimeout(1200);
   await check(wo + '„Zur Warteschlange“ adds and keeps playing', (await state()).q === 'track/9/5' && (await state()).id === 'track/9/3', await state());
   await shot('tracks ' + o.width);
-  await page.goBack(); await page.waitForTimeout(700); await page.goBack(); await page.waitForTimeout(700);
+  await page.goBack(); await page.waitForTimeout(700);
+  await check(wo + 'back from the tracks: the filter of the album list is still there', (await lib().locator('.find').inputValue()) === 'strassen' && (await lib().locator('.cv').count()) === 1);
+  await page.goBack(); await page.waitForTimeout(700);
   await check(wo + 'the browser’s back leads up level by level', (await lib().locator('.row').count()) === 4);
   await tap(lib().locator('.go', { hasText: 'Neu hinzugefügt' }));
   await lib().locator('.msg').waitFor({ timeout: 15000 });
@@ -76,5 +99,24 @@ for (const o of [{ width: 1280, height: 900, dark: false, theme: 'Casora' }, { w
   await page.waitForTimeout(2000);
   await check(wo + '‹ on the start page: the media popup again', !!(await row()));
   await page.evaluate((id) => document.querySelector('home-assistant').hass.callService('media_player', 'media_stop', {}, { entity_id: id }), BAD);
+  // Whole-service search (the office speaker, not the bathroom one: its search field is a list filter in the steps above).
+  // One word under each result of a search with all five types; radio and audiobook get none; the words come back after going back.
+  await popup(BUERO);
+  await check(wo + 'office speaker: row „Mediathek“', /Mediathek|Media library/.test((await row()) || ''), await row());
+  await tap(page.locator('[data-casora-library]').first());
+  await lib().locator('.find').waitFor({ timeout: 15000 });
+  await lib().locator('.find').fill('ruhig');
+  await lib().locator('.row').nth(6).waitFor({ timeout: 15000 });
+  await check(wo + 'search results: one list of seven, no pictures', (await lib().locator('.row').count()) === 7 && (await lib().locator('.cv').count()) === 0);
+  const words = await lib().locator('.row .ty').allTextContents();
+  await check(wo + 'a word under song, album, artist, playlist and podcast; none under radio and audiobook',
+    words.length === 5 && /^Album$/.test(words[0]) && /^Song$/.test(words[1]) && /^(Künstler|Artist)$/.test(words[2])
+    && /^Playlist$/.test(words[3]) && /^Podcast$/.test(words[4])
+    && (await lib().locator('.row').nth(5).locator('.ty').count()) === 0 && (await lib().locator('.row').nth(6).locator('.ty').count()) === 0, words);
+  await tap(lib().locator('.go').first());  // the album „Testensemble - Ruhige Räume“
+  await lib().locator('.num').first().waitFor({ timeout: 15000 });
+  await page.goBack(); await page.waitForTimeout(700);
+  await check(wo + 'back from the album: the search and its words are still there',
+    (await lib().locator('.find').inputValue()) === 'ruhig' && (await lib().locator('.row').count()) === 7 && (await lib().locator('.ty').count()) === 5);
 }
 await finish();

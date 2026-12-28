@@ -11,11 +11,12 @@
 //   4. every card template rendered like button-card 7 does (variables, fields, nested cards with and without
 //      do_not_eval, actions, popup content) against a house where every name, state, title and area is such a
 //      template: none of them runs, and no do_not_eval card holds a template it would have needed the parent for.
-// @deckt: casora-core.js#casoraNoEval,_casoraNPRef,_casoraNPRec, 09-weich-wiedergabe.js#open, 01-basis.js#openViaCard,casoraPopupTitle, 05-weich-mehr.js#own,layout, 02-devices.js#own, 23-frigate.js, 24-klingel.js, 28-free-tile.js, 29-eigene-badges.js#cardConfig, 30-fridge.js, casora-chart.js
+// @deckt: casora-core.js#casoraNoEval,_casoraNPRef,_casoraNPRec, 09-weich-wiedergabe.js#open,openRec, 01-basis.js#openViaCard,casoraPopupTitle, 05-weich-mehr.js#own,layout, 02-devices.js#own, 23-frigate.js, 24-klingel.js, 28-free-tile.js, 29-eigene-badges.js#cardConfig, 30-fridge.js, casora-chart.js
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as CHK from '../../tools/noeval-check.mjs';
 import { loadDashboardScripts } from './lib/dashboard_scripts.mjs';
+import { noop, stub, withStub, quiet } from './lib/dom_env.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => fs.readFileSync(new URL(p, ROOT), 'utf8');
@@ -96,37 +97,10 @@ const bcIsTpl = (v) => { if (typeof v !== 'string') return false; const r = v.tr
 }
 
 // ── Browser-like environment with the dashboard scripts ───────────────────────────────────────────────────────────
-const noop = () => {};
-const stub = () => new Proxy(function () {}, {
-  get: (t, k) => (k === Symbol.toPrimitive ? () => '' : k === 'then' ? () => stub() : stub()),
-  apply: () => stub(), construct: () => stub(),
-});
 const G = globalThis;
-// An object whose missing members are stubs.
-const withStub = (o) => new Proxy(o, { get: (t, k) => (k in t ? t[k] : stub()) });
-G.window = G;
-G.document = stub();
-G.customElements = { get: () => null, define: noop, whenDefined: () => new Promise(noop) };
-G.HTMLElement = class { attachShadow() { return stub(); } };
-G.location = { pathname: '/casora/home', search: '', hash: '', origin: 'http://ha.local' };
-G.matchMedia = () => ({ matches: false, addEventListener: noop, addListener: noop });
-G.addEventListener = noop; G.removeEventListener = noop;
+// Timers do nothing here: the scripts run once and nothing they schedule should fire.
 G.setTimeout = () => 0; G.setInterval = () => 0; G.clearTimeout = noop; G.clearInterval = noop;
 G.requestAnimationFrame = () => 0;
-G.getComputedStyle = () => ({ getPropertyValue: () => '' });
-G.MutationObserver = class { observe() {} disconnect() {} };
-G.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} };
-G.IntersectionObserver = class { observe() {} disconnect() {} unobserve() {} };
-G.CustomEvent = class { constructor(t, d) { this.type = t; Object.assign(this, d); } };
-G.innerWidth = 1400; G.innerHeight = 900;
-Object.defineProperty(G, 'localStorage', { value: { getItem: () => null, setItem: noop, removeItem: noop }, configurable: true });
-Object.defineProperty(G, 'navigator', { value: { userAgent: 'node', language: 'de', vibrate: noop }, configurable: true });
-G.fetch = () => Promise.reject(new Error('offline'));
-const quiet = (f) => {
-  const k = ['info', 'warn', 'log', 'error', 'debug'], saved = k.map((x) => console[x]);
-  k.forEach((x) => { console[x] = noop; });
-  try { return f(); } finally { k.forEach((x, i) => { console[x] = saved[i]; }); }
-};
 {
   const k = ['info', 'warn', 'log', 'error', 'debug'], saved = k.map((x) => console[x]);
   k.forEach((x) => { console[x] = noop; });
@@ -338,7 +312,7 @@ const expectClean = (what, f) => {
   try { quiet(f); } catch (e) { failures.push(what + ': threw ' + e.message); return; }
   if (pwned()) failures.push(what + ': ran "' + PWN + '"');
 };
-// Now playing: records from the house, the cards that show them (phone row + rail, desktop stack, chip, controls).
+// Now playing: records from the house, the cards that show them (phone row + rail, desktop stack, controls).
 const NPV = { pause_timeout_minutes: 10, show_media_player_1: true, media_player_1: 'media_player.x' };
 expectClean('now playing: records hold the hostile title', () => {
   const list = window._casoraNP(states, NPV);
@@ -346,19 +320,9 @@ expectClean('now playing: records hold the hostile title', () => {
 });
 expectClean('now playing: phone row (casora_mobile_now_playing)', () => mountCard({ type: 'custom:button-card', template: 'casora_mobile_now_playing', variables: { media_player_1: 'media_player.x' } }, 'np-phone', 0));
 expectClean('now playing: desktop (casora_now_playing)', () => mountCard({ type: 'custom:button-card', template: 'casora_now_playing', variables: { media_player_1: 'media_player.x', show_media_player_1: true } }, 'np-desk', 0));
-expectClean('now playing: phone tap on a row (09-weich-wiedergabe open)', () => {
-  const rec = window._casoraNP(states, NPV)[0];
-  let cfg = null;
-  const prev = window._casoraNotifyOpenViaCard;
-  window._casoraNotifyOpenViaCard = (id, done, c) => { cfg = c; };
-  try { window._casoraNPSoft._open({ kind: 'phone', list: [rec], card: null }, rec.key); } finally { window._casoraNotifyOpenViaCard = prev; }
-  assert.ok(cfg, 'a card config was built');
-  const cap = capture();
-  try { mountCard(cfg, 'np-tap', 0); } finally { cap.done(); }
-  assert.ok(STATS.popups > 0, 'the popup content was rendered');
-});
-// The hidden card that opens a popup (bell, light group row): its config carries no name.
-expectClean('hidden popup card (01-basis openViaCard)', () => {
+// openViaCard (01-basis.js) with the document, the config cache and the guard stubbed: the cards it builds are returned,
+// not shown. f runs the calls; each built card is mounted by the caller.
+const buildCards = (f) => {
   const made = [];
   const prevDoc = G.document;
   G.document = withStub({
@@ -367,12 +331,59 @@ expectClean('hidden popup card (01-basis openViaCard)', () => {
     body: { appendChild: noop },
   });
   const prevCfg = window._casoraCfgOnce, prevGuard = window.casoraUserGuard, prevTap = window._casoraTapTile;
-  window._casoraCfgOnce = () => ({ then: (f) => { f({ views: [], button_card_templates: { casora_light: {}, casora_media: {} } }); return { catch: noop }; } });
+  window._casoraCfgOnce = () => ({ then: (g) => { g({ views: [], button_card_templates: { casora_light: {}, casora_media: {} } }); return { catch: noop }; } });
   window.casoraUserGuard = null; window._casoraTapTile = null;
+  try { f(); } finally { G.document = prevDoc; window._casoraCfgOnce = prevCfg; window.casoraUserGuard = prevGuard; window._casoraTapTile = prevTap; }
+  return made;
+};
+// A player's phone tap goes through openViaCard (real), which builds the player's own card (casora_media, no name in its
+// config) in the document: that card is what gets mounted, so the hostile title would run here if it reached a config.
+expectClean('now playing: phone tap on a player (09-weich-wiedergabe open, openViaCard builds its card)', () => {
+  const rec = window._casoraNP(states, NPV)[0];
+  assert.equal(rec.kind, 'player', 'the record is a player');
+  const made = buildCards(() => window._casoraNPSoft._open({ kind: 'phone', list: [rec], card: null }, rec.key));
+  assert.equal(made.length, 1, 'one card built for the player');
+  assert.equal(made[0].template, 'casora_media', 'the player template');
+  const cap = capture();
+  try { mountCard(made[0], 'np-tap', 0); } finally { cap.done(); }
+  assert.ok(STATS.popups > 0, 'the popup content was rendered');
+});
+// The phone tap on an activity row (game, Discord, PSN) builds the casora_game card of the record: its title and picture
+// go in guarded (casoraNoEval), so a title shaped "[[[ … ]]]" does not run when the card renders.
+expectClean('now playing: phone tap on an activity row (casora_game, title and picture guarded)', () => {
+  states['sensor.psn_1'] = { entity_id: 'sensor.psn_1', state: 'playing', attributes: { full_title: PWN, friendly_name: PWN },
+    last_changed: '2026-11-04T08:00:00Z', last_updated: '2026-11-04T08:00:00Z', context: {} };
   try {
+    const rec = window._casoraNP(states, { show_psn_1: true, psn_1: 'sensor.psn_1', pause_timeout_minutes: 10 })[0];
+    assert.ok(rec && rec.kind !== 'player', 'the record is an activity row');
+    const made = buildCards(() => window._casoraNPSoft._open({ kind: 'phone', list: [rec], card: null }, rec.key));
+    assert.equal(made.length, 1, 'one card built for the row');
+    assert.equal(made[0].template, 'casora_game', 'the game template');
+    assert.equal(made[0].entity, 'sensor.psn_1', 'with the row\'s entity');
+    assert.notEqual(made[0].variables.game, PWN, 'the title is not the raw "[[[ … ]]]" text');
+    assert.equal(made[0].variables.game.indexOf('\u200b'), 0, 'the title is guarded');
+    const cap = capture();
+    try { mountCard(made[0], 'np-tap-activity', 0); } finally { cap.done(); }
+  } finally { delete states['sensor.psn_1']; }
+});
+// A row's popup card takes the player's own icon and volume from the Studio (CASORA_SETTINGS.media.players). A value
+// that is a template must not run: openViaCard guards it (casoraNoEval) before the card is built.
+expectClean('now playing: row popup with a hostile icon and volume setting (openViaCard, casoraNoEval)', () => {
+  const rec = window._casoraNP(states, NPV)[0];
+  const prevSettings = window.CASORA_SETTINGS;
+  window.CASORA_SETTINGS = { media: { players: { [rec.entity]: { icon: PWN, volume_entity: PWN } } } };
+  let made;
+  try { made = buildCards(() => window._casoraNPSoft._open({ kind: 'room', list: [rec], card: null }, rec.key)); } finally { window.CASORA_SETTINGS = prevSettings; }
+  assert.equal(made.length, 1, 'one card built for the row');
+  const cap = capture();
+  try { mountCard(made[0], 'np-setting', 0); } finally { cap.done(); }
+});
+// The hidden card that opens a popup (bell, light group row): its config carries no name.
+expectClean('hidden popup card (01-basis openViaCard)', () => {
+  const made = buildCards(() => {
     window._casoraNotifyOpenViaCard('light.y', noop);
     window._casoraNotifyOpenViaCard('media_player.x', noop);
-  } finally { G.document = prevDoc; window._casoraCfgOnce = prevCfg; window.casoraUserGuard = prevGuard; window._casoraTapTile = prevTap; }
+  });
   assert.equal(made.length, 2, 'hidden cards built');
   for (const c of made) {
     assert.ok(!('name' in c), 'no name override on the hidden card: ' + JSON.stringify(c));

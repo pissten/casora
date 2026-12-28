@@ -24,7 +24,6 @@
   var esc = window.casoraEsc || function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var T = function (x) { return window.casoraTr ? window.casoraTr(x) : x; };
   var PER = function () { return window._casoraPerson; };
-  var LOW = 20;
 
   var STATE = {
     operational: 'Aktiv', not_reporting: 'Meldet sich nicht', inaccurate_position: 'Ungenaue Position',
@@ -57,13 +56,14 @@
   // level: 0 fine, 2 needs attention (battery low, tracker silent or switched off).
   P.status = function (c, states, hass) {
     var S = states || {}, st = S[c.tracker];
-    var s = { place: 'Nicht verfügbar', home: false, dead: true, battery: null, charging: false, level: 0, live: false,
+    var s = { place: 'Nicht verfügbar', home: false, dead: true, battery: null, low: false, charging: false, level: 0, live: false,
       state: null, stateText: null, saving: false, away: null, zone: null, accuracy: null };
     if (!st) return s;
     var a = st.attributes || {};
     var val = function (id) { return id && S[id] && !bad(S[id].state) ? S[id].state : null; };
     s.battery = num(val(c.battery));
     if (s.battery == null) s.battery = num(a.battery_level);
+    s.low = s.battery != null && window.casoraBattery.level(s.battery) !== 'ok';
     s.charging = val(c.charging) === 'on';
     s.live = val(c.live) === 'on';
     s.saving = val(c.saving) === 'on';
@@ -77,7 +77,7 @@
     s.place = PER() ? PER().place(st.state) : st.state;
     if (!s.home && st.state === 'not_home' && PER() && hass) s.away = PER().away(hass, c.tracker);
     var silent = s.state === 'not_reporting' || s.state === 'system_shutdown_user';
-    if ((s.battery != null && s.battery < LOW && !s.charging) || silent) s.level = 2;
+    if ((s.low && !s.charging) || silent) s.level = 2;
     return s;
   };
   P.of = function (entity, hass, states) {
@@ -99,7 +99,8 @@
     if (s.dead) return s.place;
     if (s.state === 'not_reporting' || s.state === 'system_shutdown_user') return s.stateText;
     var pct = s.battery != null ? Math.round(s.battery) + ' %' : null;
-    if (s.level === 2 && pct) return 'Akku schwach · ' + pct;
+    // T() here: as one text, the pattern "Akku …" would take the whole line and keep "schwach" German.
+    if (s.level === 2 && pct) return T('Akku schwach') + ' · ' + pct;
     var tail = s.away != null && s.away > 150 && PER() ? PER().km(s.away) : pct;
     return (s.live ? 'Live · ' : '') + s.place + (tail ? ' · ' + tail : '');
   };
@@ -133,7 +134,9 @@
       info: { card: K.secCard(watch, call('info'), states) }, hist: { card: K.secCard(watch, call('hist'), states) } };
     if (c.active || c.rest || c.sleepDay || c.sleepNight) f.today = { card: K.secCard(watch, call('today'), states) };
     var mapStyle = [{ 'border-radius': 'var(--casora-popup-row-radius, 26px)' }, { overflow: 'hidden' }, { 'isolation': 'isolate' },
-      { background: 'var(--casora-soft-row-fill, rgba(140,115,90,0.07))' }];
+      { background: 'var(--casora-soft-row-fill, rgba(140,115,90,0.07))' },
+      // HA paints the pet marker's round ground with this; the popup sets it to transparent.
+      { '--card-background-color': 'var(--primary-background-color, #fff)' }];
     /* Popup v3 „Bühne“: place stage + switches as quick choice on the left, the map on top of the right column.
        Soft, no localStorage casora_popup_variant other than 'v3'. */
     var v3 = !!(UI.stage && UI.soft && UI.soft()) && (function () { try { var v = localStorage.getItem('casora_popup_variant'); return !v || v === 'v3'; } catch (e) { return true; } })();
@@ -287,8 +290,8 @@
     if (part === 'info') {
       var rows = [];
       if (s.battery != null) rows.push({ entity: c.battery || c.tracker, icon: s.charging ? 'mdi:battery-charging' : 'mdi:battery',
-        iconTone: s.battery < LOW ? 'bad' : s.battery <= 30 ? 'warn' : 'good', label: 'Akku',
-        sub: c.charging ? (s.charging ? 'Lädt' : 'Lädt nicht') : null, value: Math.round(s.battery) + ' %', valueTone: s.battery < LOW ? 'bad' : null });
+        iconTone: s.low ? 'bad' : s.battery <= 30 ? 'warn' : 'good', label: 'Akku',
+        sub: c.charging ? (s.charging ? 'Lädt' : 'Lädt nicht') : null, value: Math.round(s.battery) + ' %', valueTone: s.low ? 'bad' : null });
       if (s.stateText) rows.push({ entity: c.state, icon: s.state === 'operational' ? 'mdi:check-circle-outline' : 'mdi:alert-circle-outline',
         iconTone: s.state === 'operational' ? 'accent' : 'warn', label: 'Tracker',
         sub: s.accuracy != null ? 'GPS · auf ' + Math.round(s.accuracy) + ' m genau' : null, value: s.stateText });
