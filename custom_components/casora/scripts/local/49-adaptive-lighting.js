@@ -245,6 +245,15 @@
     targetH.callService('switch', 'toggle', { entity_id: swId });
   }
 
+  var AL_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true" style="display:block;flex:none;">'
+    + '<path d="M5.2 18.8L18.8 5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
+    + '<path d="M9.6 4.1a4.2 4.2 0 1 0 3.7 5.7A3.2 3.2 0 0 1 9.6 4.1Z" fill="currentColor"/>'
+    + '<circle cx="5.2" cy="5.5" r=".95" fill="currentColor"/>'
+    + '<circle cx="11.8" cy="3.7" r=".7" fill="currentColor"/>'
+    + '<path d="M11.6 15.6a3.4 3.4 0 0 0 4.8-4.8Z" fill="currentColor"/>'
+    + '<path d="M17.9 12.2h1.9M17 15.2l1.4 1.4M14.3 17.1v1.9M12 16.9l-1.2 1.2M18 9.2l1.2-1.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
+    + '</svg>';
+
   var api = window._casoraAdaptive = window._casoraAdaptive || {};
   api.switches = switches;
   api.index = index;
@@ -254,6 +263,7 @@
   api.rowForSwitch = rowForSwitch;
   api.togglePause = togglePause;
   api.toggleSwitch = toggleSwitch;
+  api.glyphSvg = AL_SVG;
   if (!window.document || window.document.nodeType !== 9) return;
   if (api._booted) return;
   api._booted = true;
@@ -273,23 +283,23 @@
 
   var CSS = [
     '.cs-al{position:absolute;z-index:6;display:inline-flex;align-items:center;gap:5px;',
-    'min-height:30px;padding:5px 9px;border-radius:999px;pointer-events:auto;cursor:pointer;user-select:none;-webkit-user-select:none;',
-    'background:color-mix(in srgb, var(--casora-entity-name, currentColor) 10%, transparent);',
-    'border:1px solid color-mix(in srgb, var(--casora-entity-name, currentColor) 12%, transparent);',
+    'height:32px;padding:0 10px;border-radius:999px;box-sizing:border-box;pointer-events:auto;cursor:pointer;user-select:none;-webkit-user-select:none;',
+    'background:rgba(140,115,90,.12);',
+    'border:1px solid rgba(140,115,90,.22);',
     'color:var(--casora-entity-name, var(--primary-text-color));line-height:0;',
-    'transition:background .16s ease, transform .12s ease, opacity .16s ease;}',
-    '.cs-al::after{content:\'\';position:absolute;inset:-7px;}',
+    'transition:background .16s ease, border-color .16s ease, transform .12s ease, opacity .16s ease;}',
+    '.cs-al::after{content:\'\';position:absolute;inset:-6px;}',
     '.cs-al:active{transform:scale(.94);}',
-    '.cs-al[data-paused="0"]{background:rgba(255,159,10,.18);border-color:rgba(255,159,10,.30);}',
-    '.cs-al[data-paused="0"] .cs-al-mark{color:var(--casora-color-orange, #e07a00);opacity:1;}',
-    '.cs-al.cs-al-slot{top:calc(var(--casora-icon-center-y, 38px) - 15px);',
+    '.cs-al[data-paused="0"]{background:rgba(255,159,10,.16);border-color:rgba(255,159,10,.34);}',
+    '.cs-al-mark{width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;color:var(--casora-color-orange, #e07a00);opacity:.72;}',
+    '.cs-al[data-paused="0"] .cs-al-mark{opacity:1;}',
+    '.cs-al.cs-al-slot{top:calc(var(--casora-icon-center-y, 38px) - 16px);',
     'right:var(--casora-entity-inner-pad-current, var(--casora-entity-inner-pad-desktop, 20px));}',
-    '.cs-al-mark{--mdc-icon-size:16px;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;opacity:.75;}',
-    '.cs-al-go{border:0;padding:0;margin:0;width:22px;height:22px;border-radius:999px;background:transparent;',
+    '.cs-al-go{border:0;padding:0;margin:0;width:18px;height:18px;border-radius:999px;background:transparent;',
     'display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:inherit;}',
     '.cs-al-go ha-icon{--mdc-icon-size:17px;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;}',
     '@media (max-width:767px),(max-height:500px),(max-height:600px) and (hover:hover){',
-    'ha-card:has(>.cs-al) #name{margin-inline-end:56px;}}',
+    'ha-card:has(>.cs-al) #name{margin-inline-end:64px;}}',
   ].join('');
 
   // Find the Adaptive Lighting control in the event path (shadow DOM included).
@@ -335,9 +345,11 @@
       row.classList.add('cs-al-slot');
       return;
     }
+    var rr = row.getBoundingClientRect();
+    var rowH = rr.height > 10 ? rr.height : 32;
     row.classList.remove('cs-al-slot');
-    row.style.top = Math.round(ar.bottom - hr.top + 5) + 'px';
-    row.style.right = Math.max(8, Math.round(hr.right - ar.right)) + 'px';
+    row.style.top = Math.round((ar.top + ar.bottom) / 2 - hr.top - rowH / 2) + 'px';
+    row.style.right = Math.max(8, Math.round(hr.right - ar.left + 8)) + 'px';
   }
 
   function paint(row, spec) {
@@ -448,7 +460,7 @@
     row.className = 'cs-al cs-al-slot';
     row.setAttribute('role', 'button');
     row.tabIndex = 0;
-    row.innerHTML = '<ha-icon class="cs-al-mark" icon="mdi:theme-light-dark"></ha-icon>'
+    row.innerHTML = '<span class="cs-al-mark">' + AL_SVG + '</span>'
       + '<span class="cs-al-go"><ha-icon icon="mdi:pause"></ha-icon></span>';
     host.appendChild(row);
     if (typeof ResizeObserver === 'function') {
@@ -563,16 +575,18 @@
           if (!targetSr.querySelector('style.cs-al-row-css')) {
             var stEl = document.createElement('style');
             stEl.className = 'cs-al-row-css';
-            stEl.textContent = '.cs-al-row-btn{position:relative;z-index:3;width:36px;height:36px;border-radius:999px;border:0;padding:0;margin-inline-end:6px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;background:rgba(140,115,90,0.14);color:var(--primary-text-color);transition:background .15s ease,transform .12s ease;}'
-              + '.cs-al-row-btn[data-active="1"]{background:rgba(255,159,10,0.22);color:var(--casora-color-orange,#e07a00);}'
-              + '.cs-al-row-btn:active{transform:scale(.92);}'
-              + '.cs-al-row-btn ha-icon{--mdc-icon-size:18px;width:18px;height:18px;}';
+            stEl.textContent = '.cs-al-row-btn{position:relative;z-index:3;height:32px;border-radius:999px;border:1px solid rgba(140,115,90,0.22);padding:0 10px;margin-inline-end:10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;flex:none;background:rgba(140,115,90,0.12);color:var(--primary-text-color);line-height:0;box-sizing:border-box;transition:background .15s ease,border-color .15s ease,transform .12s ease;}'
+              + '.cs-al-row-btn[data-active="1"]{background:rgba(255,159,10,0.16);border-color:rgba(255,159,10,0.34);}'
+              + '.cs-al-row-btn:active{transform:scale(.94);}'
+              + '.cs-al-row-btn .cs-al-rm{display:inline-flex;width:16px;height:16px;color:var(--casora-color-orange,#e07a00);opacity:.72;}'
+              + '.cs-al-row-btn[data-active="1"] .cs-al-rm{opacity:1;}'
+              + '.cs-al-row-btn ha-icon{--mdc-icon-size:17px;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;}';
             targetSr.appendChild(stEl);
           }
           btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'cs-al-row-btn';
-          btn.innerHTML = '<ha-icon icon="mdi:pause"></ha-icon>';
+          btn.innerHTML = '<span class="cs-al-rm">' + AL_SVG + '</span><ha-icon icon="mdi:pause"></ha-icon>';
           btn.addEventListener('click', function (ev) {
             ev.stopPropagation();
             if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
